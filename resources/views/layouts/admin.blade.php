@@ -15,8 +15,8 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
 <meta name="theme-color" content="#0a0000">
 <meta name="csrf" content="{{ csrf_token() }}">
 <link rel="stylesheet" href="{{ rd_asset('app.css') }}">
-<link rel="stylesheet" href="{{ rd_asset('admin.css') }}">
 <link rel="stylesheet" href="{{ rd_asset('school.css') }}">
+<link rel="stylesheet" href="{{ rd_asset('admin.css') }}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
 <body class="adm {{ $bodyClass ?? '' }}">
@@ -24,6 +24,7 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
   <a class="brand" href="/admin"><img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span></a>
   <nav class="adm__nav" aria-label="Administración">
     @foreach ($nav as $href => $label)
+      @if ($href === '/admin/equipo')<div class="adm__navsep"></div>@endif
       <a href="{{ $href }}" {!! $isActive($href) ? 'aria-current="page"' : '' !!}>{{ $label }}@if ($href === '/admin' && $alertCount)<b class="navbadge" title="Avisos pendientes">{{ $alertCount }}</b>@endif</a>
     @endforeach
   </nav>

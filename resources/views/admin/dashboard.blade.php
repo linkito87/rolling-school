@@ -10,17 +10,19 @@
 </div>
 
 @if (count($alerts))
-  <div class="alerts" aria-label="Avisos">
+  <section class="alerts" aria-labelledby="avisos">
+    <div class="alerts__head"><h2 class="h3" id="avisos">Pendiente de hacer</h2><span class="small muted">{{ count($alerts) }} {{ count($alerts) === 1 ? 'aviso' : 'avisos' }}</span></div>
     @foreach ($alerts as $a)
-      <a class="alert alert--{{ $a['level'] }}" href="{{ $a['url'] }}">
-        <span class="alert__ico">{{ $a['level'] === 'info' ? 'i' : '!' }}</span>
-        <div><strong>{{ $a['title'] }}</strong>@if ($a['hint'])<small>{{ $a['hint'] }}</small>@endif</div>
-        @if ($a['count'] > 1 || ! in_array($a['key'], ['stripe', 'webhook', 'mail'], true))<span class="alert__n">{{ $a['count'] }}</span>@endif
+      <a class="alerts__row alerts__row--{{ $a['level'] }}" href="{{ $a['url'] }}">
+        <span class="alerts__dot" aria-hidden="true"></span>
+        <span><strong>{{ $a['title'] }}</strong>@if ($a['hint'])<small>{{ $a['hint'] }}</small>@endif</span>
+        <span class="alerts__n">{{ in_array($a['key'], ['stripe', 'webhook', 'mail'], true) ? '' : $a['count'] }}</span>
+        <span class="alerts__go">Ver</span>
       </a>
     @endforeach
-  </div>
+  </section>
 @else
-  <div class="alert alert--info"><span class="alert__ico">✓</span><div><strong>Todo en orden.</strong> No hay nada pendiente.</div></div>
+  <div class="alert alert--done"><span class="alert__ico">✓</span><div><strong>Todo al día.</strong> No hay nada pendiente.</div></div>
 @endif
 
 <div class="kpis">

@@ -3,15 +3,15 @@
 @section('content')
 <div class="adm__head">
   <h1 class="h1">Pagos</h1>
-  <a class="btn btn--sm btn--ghost" href="/admin/pagos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Exportar Excel</a>
+  <a class="btn btn--ghost" href="/admin/pagos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Excel de pagos</a>
 </div>
 
 <form class="filters" method="get">
   <input type="search" name="q" value="{{ request('q') }}" placeholder="Nº de recibo, titular…">
   <select name="estado" data-autosubmit><option value="">Todos los estados</option>@foreach (\App\Models\Payment::STATUSES as $k => $v)<option value="{{ $k }}" @selected(request('estado') === $k)>{{ $v }}</option>@endforeach</select>
   <select name="tipo" data-autosubmit><option value="">Todos los tipos</option>@foreach (\App\Models\Payment::KINDS as $k => $v)<option value="{{ $k }}" @selected(request('tipo') === $k)>{{ $v }}</option>@endforeach</select>
-  <input type="month" name="mes" value="{{ request('mes') }}" style="flex:0 1 180px" data-autosubmit>
-  <button class="btn btn--sm btn--dark" type="submit">Filtrar</button>
+  <label class="filters__date">Mes <input type="month" name="mes" value="{{ request('mes') }}" data-autosubmit></label>
+  <div class="filters__end"><button class="btn" type="submit">Buscar</button></div>
 </form>
 
 <div class="card">

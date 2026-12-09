@@ -3,20 +3,23 @@
 @section('content')
 <div class="adm__head">
   <h1 class="h1">Clases</h1>
-  <div class="actions">
-    <form method="get" class="inline-form">
-      <select name="modalidad" data-autosubmit>
-        <option value="">Todas las modalidades</option>
-        @foreach (config('school.modalities') as $k => $v)<option value="{{ $k }}" @selected(request('modalidad') === $k)>{{ $v }}</option>@endforeach
-      </select>
+  <a class="btn" href="/admin/clases/nueva">Nueva clase</a>
+</div>
+
+<div class="filters">
+  <form method="get">
+    <select name="modalidad" data-autosubmit aria-label="Modalidad">
+      <option value="">Todas las modalidades</option>
+      @foreach (config('school.modalities') as $k => $v)<option value="{{ $k }}" @selected(request('modalidad') === $k)>{{ $v }}</option>@endforeach
+    </select>
+  </form>
+  <div class="filters__end">
+    <a class="btn btn--ghost" href="/admin/clases?{{ http_build_query(array_merge(request()->query(), ['export' => 'xlsx'])) }}">Excel de clases</a>
+    <form method="get" action="/admin/exportar/asistencia" class="exportm">
+      <input type="month" name="mes" value="{{ now()->format('Y-m') }}" aria-label="Mes a exportar">
+      <button class="btn btn--ghost" type="submit">Excel de asistencia</button>
+      <button class="btn btn--ghost" type="submit" formaction="/admin/exportar/ausencias">Excel de ausencias</button>
     </form>
-    <a class="btn btn--sm btn--ghost" href="/admin/clases?{{ http_build_query(array_merge(request()->query(), ['export' => 'xlsx'])) }}">Exportar clases</a>
-    <form method="get" action="/admin/exportar/asistencia" class="inline-form exportm">
-      <input type="month" name="mes" value="{{ now()->format('Y-m') }}" aria-label="Mes">
-      <button class="btn btn--sm btn--ghost" type="submit">Asistencia</button>
-      <button class="btn btn--sm btn--ghost" type="submit" formaction="/admin/exportar/ausencias">Ausencias</button>
-    </form>
-    <a class="btn btn--sm" href="/admin/clases/nueva">+ Nueva clase</a>
   </div>
 </div>
 

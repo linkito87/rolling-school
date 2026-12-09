@@ -4,8 +4,8 @@
 <div class="adm__head">
   <h1 class="h1">Cuotas</h1>
   <div class="actions">
-    <a class="btn btn--sm btn--ghost" href="/admin/cuotas?export=xlsx">Exportar Excel</a>
-    <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Cobrar ahora todas las cuotas vencidas y reintentar las rechazadas?">@csrf<button class="btn btn--sm" type="submit">Cobrar vencidas ahora</button></form>
+    <a class="btn btn--ghost" href="/admin/cuotas?export=xlsx">Excel de cuotas</a>
+    <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Cobrar ahora todas las cuotas vencidas y reintentar las rechazadas?">@csrf<button class="btn" type="submit">Cobrar vencidas ahora</button></form>
   </div>
 </div>
 

@@ -4,9 +4,9 @@
 <div class="adm__head">
   <h1 class="h1">Alumnos</h1>
   <div class="actions">
-    <a class="btn btn--sm btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Exportar alumnos</a>
-    <a class="btn btn--sm btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Exportar titulares</a>
-    <a class="btn btn--sm" href="/admin/alumnos/nuevo">+ Nuevo alumno</a>
+    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Excel de alumnos</a>
+    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Excel de titulares</a>
+    <a class="btn" href="/admin/alumnos/nuevo">Nuevo alumno</a>
   </div>
 </div>
 
@@ -55,10 +55,12 @@
     <option value="caduca" @selected(request('tarjeta') === 'caduca')>Caduca pronto</option>
   </select>
   <label class="filters__date">Alta desde <input type="date" name="desde" value="{{ request('desde') }}" data-autosubmit></label>
-  <button class="btn btn--sm btn--dark" type="submit">Buscar</button>
-  @if (count(request()->except('page')))<a class="btn btn--sm btn--ghost" href="/admin/alumnos">Limpiar</a>@endif
+  <div class="filters__end">
+    @if (count(request()->except('page')))<a class="btn btn--ghost" href="/admin/alumnos">Quitar filtros</a>@endif
+    <button class="btn" type="submit">Buscar</button>
+  </div>
 </form>
-<p class="small muted">{{ $students->total() }} {{ $students->total() === 1 ? 'alumno' : 'alumnos' }}</p>
+<div class="listmeta"><span>{{ $students->total() }} {{ $students->total() === 1 ? 'alumno' : 'alumnos' }}</span></div>
 
 <div class="card">
   <div class="tablewrap">

@@ -1,6 +1,6 @@
 /* Rolling School — service worker: caché de recursos estáticos y página sin conexión.
    Las páginas siempre se piden a la red (datos al día); si no hay red, se muestra la última copia. */
-var VERSION = 'rs-v1';
+var VERSION = 'rs-v2';
 var STATIC = ['/assets/app.css', '/assets/school.css', '/assets/app.js', '/assets/monitor.js', '/assets/logo.svg',
   '/assets/fonts/antonio-latin-700-normal.woff2', '/assets/fonts/barlow-condensed-latin-500-normal.woff2', '/assets/fonts/barlow-condensed-latin-700-normal.woff2'];
 
@@ -17,9 +17,12 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.indexOf('/api/') !== -1) { return; }
   if (url.pathname.indexOf('/assets/') === 0) {
-    e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(req).then(function (res) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); return res; });
-      return hit || net;
+    // La URL lleva ?v=<versión>: si cambia el fichero, cambia la URL y se pide a la red.
+    e.respondWith(caches.match(req).then(function (hit) {
+      return hit || fetch(req).then(function (res) {
+        if (res.ok) { var copy = res.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
+        return res;
+      });
     }));
     return;
   }

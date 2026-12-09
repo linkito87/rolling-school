@@ -2,10 +2,14 @@
 
 @php
 $fee = config('school.enrollment_fee_cents');
-$cfg = ['prices' => $prices, 'fee' => $fee, 'remaining' => $prorata['remaining'], 'weeks' => $prorata['weeks'],
-  'prorataLabel' => 'Cuota '.$prorata['remaining'].'/'.$prorata['weeks'].' semanas de '.$prorata['month'],
-  'modalities' => config('school.modalities')];
-$old = old('students', []);
+$cfg = ['prices' => $prices, 'fee' => $fee, 'prorata' => $prorata, 'modalities' => config('school.modalities')];
+$q = request()->query();
+$preset = array_filter([
+  'modality' => array_key_exists($q['modalidad'] ?? '', config('school.modalities')) ? $q['modalidad'] : null,
+  'weekly' => in_array($q['clases'] ?? '', ['1', '2'], true) ? $q['clases'] : null,
+  'period' => array_key_exists($q['pago'] ?? '', config('school.periods')) ? $q['pago'] : null,
+]);
+$old = old('students', $preset ? [$preset] : []);
 @endphp
 
 @section('content')
@@ -14,7 +18,7 @@ $old = old('students', []);
   <div class="wrap">
     <p class="banner__kicker">Inscripción curso {{ today()->month >= 7 ? today()->year : today()->year - 1 }}–{{ today()->month >= 7 ? today()->year + 1 : today()->year }}</p>
     <h1 class="h1">Empieza a patinar</h1>
-    <p class="lead">Rellena tus datos y los de cada alumno. Pagas la matrícula y la parte proporcional de este mes, y después te reservamos la clase de prueba.</p>
+    <p class="lead">Tus datos, los de cada alumno y el pago. Cuando esté hecho, te avisamos de tu clase de prueba.</p>
   </div>
 </section>
 <section class="wrap section">
@@ -60,7 +64,7 @@ $old = old('students', []);
         <div data-lines></div>
         <div class="total"><span>Hoy pagas</span><strong data-total>—</strong></div>
         <button class="btn btn--lg btn--block" type="submit"><span class="spinner"></span><span class="btn__label">Continuar al pago</span></button>
-        <p class="legal">El día {{ config('school.billing_day') }} de cada mes (o de cada trimestre/año) se cobra la cuota en la misma tarjeta. Si empiezas a mitad de mes, se prorratea por semanas.</p>
+        <p class="legal">Hoy pagas solo las semanas que quedan hasta el siguiente cobro. Después, la cuota se cobra en la misma tarjeta el día {{ config('school.billing_day') }} del mes, del trimestre o de octubre, según la forma de pago.</p>
       </div>
     </aside>
   </form>

@@ -142,4 +142,48 @@
       });
     });
   }
+
+  /* ---------- Apariciones al hacer scroll y parallax ---------- */
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reveals = $$('[data-reveal]');
+  if (reveals.length && 'IntersectionObserver' in window && !reduced) {
+    document.documentElement.classList.add('js');
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    reveals.forEach(function (el) { io.observe(el); });
+  }
+  var par = $$('[data-parallax]');
+  if (par.length && !reduced) {
+    var ticking = false;
+    var move = function () {
+      par.forEach(function (img) {
+        var r = img.parentNode.getBoundingClientRect();
+        var p = (r.top + r.height / 2 - window.innerHeight / 2) / window.innerHeight;
+        img.style.transform = 'translateY(' + Math.max(-16, Math.min(0, -8 - p * 8)).toFixed(2) + '%)';
+      });
+      ticking = false;
+    };
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; window.requestAnimationFrame(move); } }, { passive: true });
+    move();
+  }
+
+  /* ---------- Selector de precios de la portada ---------- */
+  var planner = $('[data-planner]');
+  if (planner) {
+    var pc = JSON.parse(planner.getAttribute('data-planner'));
+    var priceEl = $('[data-plan-price]', planner), unitEl = $('[data-plan-unit]', planner), noteEl = $('[data-plan-note]', planner);
+    var pick = function (n) { return (planner.querySelector('input[name="' + n + '"]:checked') || {}).value; };
+    var refresh = function (animate) {
+      var row = ((pc.prices[pick('modalidad')] || {})[pick('clases')] || {});
+      var per = pick('pago');
+      $$('[data-seg-price]', planner).forEach(function (s) { var c = row[s.getAttribute('data-seg-price')]; s.textContent = c ? RD.money(c) : ''; });
+      priceEl.textContent = row[per] ? RD.money(row[per]) : '—';
+      unitEl.textContent = pc.unit[per] || '';
+      noteEl.textContent = pc.note[per] || '';
+      if (animate && !reduced) { priceEl.classList.remove('is-flip'); void priceEl.offsetWidth; priceEl.classList.add('is-flip'); }
+    };
+    planner.addEventListener('change', function () { refresh(true); });
+    refresh(false);
+  }
 })();

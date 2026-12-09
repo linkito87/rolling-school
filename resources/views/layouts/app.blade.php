@@ -21,13 +21,13 @@
       <img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span>
     </a>
     <nav class="top__nav" aria-label="Principal">
-      <a href="/#tarifas" class="hide-sm">Tarifas</a>
+      <a href="/#precios" class="hide-sm">Precios</a>
       @if ($u)
         @if ($u->isAdmin())<a href="/admin">Admin</a>@elseif ($u->isMonitor())<a href="/monitor">Monitor</a>@endif
         <a class="btn btn--sm" href="/app">Mi app</a>
       @else
         <a href="/entrar">Entrar</a>
-        <a class="btn btn--sm hide-sm" href="/inscripcion">Inscríbete</a>
+        <a class="btn btn--sm" href="/inscripcion">Inscríbete</a>
       @endif
     </nav>
   </div>

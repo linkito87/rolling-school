@@ -8,7 +8,6 @@
   var tpl = document.getElementById('student-tpl');
   var summary = document.querySelector('[data-summary]');
   var counter = list.children.length;
-  var months = { mensual: 1, trimestral: 3, anual: 12 };
   var periodTxt = { mensual: 'al mes', trimestral: 'al trimestre', anual: 'al año' };
 
   function add() {
@@ -69,18 +68,19 @@
         if (tag) { tag.textContent = c ? RD.money(c) : '—'; }
       });
       var price = (((cfg.prices[m] || {})[w] || {})[p]) || 0;
-      var prorata = Math.round(price / (months[p] || 1) * cfg.remaining / cfg.weeks);
+      var pr = cfg.prorata[p] || cfg.prorata.mensual;
+      var prorata = Math.round(price * pr.remaining / pr.weeks);
       var name = (val(card, 'first_name') || 'Alumno ' + (i + 1));
       today += prorata + cfg.fee;
-      lines.push({ name: name, prorata: prorata, price: price, p: p, w: w, m: m });
+      lines.push({ name: name, prorata: prorata, price: price, p: p, w: w, m: m, pr: pr });
     });
     if (!summary) { return; }
     var html = '';
     lines.forEach(function (l) {
       html += '<div class="sum__kid"><strong>' + escapeHtml(l.name) + '</strong><small>' + escapeHtml(cfg.modalities[l.m] || '') + ' · ' + l.w + (l.w === '1' ? ' clase' : ' clases') + '/semana</small></div>';
       if (cfg.fee) { html += '<div class="sum__row"><span>Matrícula</span><span>' + RD.money(cfg.fee) + '</span></div>'; }
-      html += '<div class="sum__row"><span>' + cfg.prorataLabel + '</span><span>' + RD.money(l.prorata) + '</span></div>';
-      html += '<div class="sum__row sum__row--muted"><span>Después: ' + RD.money(l.price) + ' ' + (periodTxt[l.p] || '') + '</span><span></span></div>';
+      html += '<div class="sum__row"><span>Cuota ' + escapeHtml(l.pr.label) + '</span><span>' + RD.money(l.prorata) + '</span></div>';
+      html += '<div class="sum__row sum__row--muted"><span>Desde el ' + escapeHtml(l.pr.next) + ': ' + RD.money(l.price) + ' ' + (periodTxt[l.p] || '') + '</span><span></span></div>';
     });
     summary.querySelector('[data-lines]').innerHTML = html;
     summary.querySelector('[data-total]').textContent = RD.money(today);

@@ -23,6 +23,7 @@ $others = array_filter($roster, fn ($r) => $r['kind'] !== 'regular');
   <span class="muted">Toca para marcar asistencia</span>
   <span class="rollcount" data-count>0</span>
 </div>
+<div class="rollbar" aria-hidden="true"><i data-rollbar></i></div>
 
 <div data-roster="{{ $session->id }}">
   <div class="roll">

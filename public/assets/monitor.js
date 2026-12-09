@@ -29,6 +29,8 @@
     var rows = root.querySelectorAll('.att');
     var on = root.querySelectorAll('.att.is-on').length;
     if (counter) { counter.textContent = on + ' / ' + rows.length; }
+    var bar = document.querySelector('[data-rollbar]');
+    if (bar) { bar.style.width = (rows.length ? Math.round(on * 100 / rows.length) : 0) + '%'; }
   }
 
   function toggle(row) {

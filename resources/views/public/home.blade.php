@@ -1,14 +1,21 @@
 @extends('layouts.app', ['bodyClass' => 'is-home'])
 
 @php
-$per = ['mensual' => 'mes', 'trimestral' => 'trimestre', 'anual' => 'año'];
 $fee = config('school.enrollment_fee_cents');
 $biz = config('school.business');
+$day = config('school.billing_day');
 $img = fn ($f) => rd_asset('img/'.$f);
+$modalities = config('school.modalities');
+$periodUnit = ['mensual' => 'al mes', 'trimestral' => 'al trimestre', 'anual' => 'al año'];
+$periodNote = [
+  'mensual' => "Se cobra el día $day de cada mes.",
+  'trimestral' => "Por trimestres naturales (enero, abril, julio y octubre). Si empiezas a mitad, pagas solo las semanas que quedan.",
+  'anual' => "Del 1 de octubre al 30 de septiembre. Si empiezas a mitad de curso, pagas solo las semanas que quedan.",
+];
 @endphp
 
 @section('content')
-{{-- Portada: la pista en movimiento --}}
+{{-- Portada --}}
 <section class="stage">
   <video class="stage__video" autoplay muted loop playsinline preload="metadata"
          poster="{{ $img('pista-poster.webp') }}" data-stage-video aria-hidden="true">
@@ -16,69 +23,77 @@ $img = fn ($f) => rd_asset('img/'.$f);
   </video>
   <div class="stage__shade"></div>
   <div class="wrap stage__in">
-    <p class="stage__where">Rolling School · Estación de Chamartín, Madrid</p>
-    <h1 class="stage__title">Aprende<br>a patinar<br>en Rolling</h1>
-    <p class="stage__lead">Clases de patinaje clásico y en línea para niños y adultos, de iniciación a avanzado, en la pista de Rolling Dance.</p>
+    <p class="stage__where">Rolling School · Chamartín, Madrid</p>
+    <h1 class="stage__title"><span>Ven a</span> <span>patinar</span></h1>
+    <p class="stage__lead">Clases de patinaje clásico y en línea para niños y adultos. Aunque no te hayas puesto nunca unos patines.</p>
     <div class="stage__ctas">
-      <a class="btn btn--lg" href="/inscripcion">Inscríbete</a>
-      <a class="btn btn--lg btn--ghost-light" href="/entrar">Ya soy alumno</a>
+      <a class="btn btn--xl btn--go" href="/inscripcion">Empezar inscripción</a>
+      <a class="stage__link" href="#precios">Ver precios</a>
     </div>
   </div>
   <button class="stage__pause" type="button" data-stage-toggle aria-pressed="false">
     <span class="sr">Pausar el vídeo</span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M8 5v14M16 5v14"/><path class="i-play" d="M7 5l12 7-12 7z"/></svg>
   </button>
-  <ul class="stage__facts wrap" aria-label="La escuela en datos">
-    <li><b>14</b><span>clases a la semana</span></li>
-    <li><b>6–15</b><span>alumnos por grupo</span></li>
-    <li><b>0 €</b><span>en material: patines y protecciones incluidos</span></li>
-  </ul>
 </section>
+
+{{-- Cinta en movimiento, como los rótulos de la pista --}}
+<div class="ticker" aria-hidden="true">
+  <div class="ticker__track">
+    @for ($k = 0; $k < 2; $k++)
+      <span>Patinaje clásico</span><i></i><span>Patinaje en línea</span><i></i><span>Niños</span><i></i><span>Adultos</span><i></i><span>Desde cero</span><i></i><span>Material incluido</span><i></i>
+    @endfor
+  </div>
+</div>
 
 {{-- Modalidades --}}
-<section class="modes2" aria-labelledby="modalidades">
-  <h2 id="modalidades" class="sr">Modalidades</h2>
-  <a class="tile" href="/inscripcion">
-    <img src="{{ $img('clasico.webp') }}" srcset="{{ $img('clasico-450.webp') }} 450w, {{ $img('clasico.webp') }} 900w" sizes="(min-width: 760px) 50vw, 100vw" alt="Patines clásicos de cuatro ruedas" loading="lazy" width="900" height="1195" class="tile__img tile__img--top">
-    <div class="tile__body">
-      <h3 class="tile__title">Patinaje clásico</h3>
-      <p>Patín de cuatro ruedas. Equilibrio, técnica y coreografía al ritmo de la pista. Ideal para empezar desde cero.</p>
-      <span class="tile__go">Apúntate</span>
+<section class="pick" aria-labelledby="modalidades">
+  <div class="wrap">
+    <h2 id="modalidades" class="big" data-reveal>¿Clásico o en línea?</h2>
+    <div class="pick__grid">
+      <article class="mcard" data-reveal>
+        <div class="mcard__photo"><img src="{{ $img('clasico.webp') }}" srcset="{{ $img('clasico-450.webp') }} 450w, {{ $img('clasico.webp') }} 900w" sizes="(min-width: 760px) 45vw, 100vw" alt="Patines clásicos de cuatro ruedas" loading="lazy" width="900" height="1195"></div>
+        <div class="mcard__body">
+          <h3 class="mcard__title">Patinaje clásico</h3>
+          <p>El patín de cuatro ruedas de toda la vida. Equilibrio, técnica y coreografías con música. Es el mejor para empezar.</p>
+          <a class="btn btn--lg btn--block" href="/inscripcion?modalidad=clasico">Inscribirme en clásico</a>
+        </div>
+      </article>
+      <article class="mcard" data-reveal>
+        <div class="mcard__photo"><img src="{{ $img('linea.webp') }}" srcset="{{ $img('linea-600.webp') }} 600w, {{ $img('linea.webp') }} 1200w" sizes="(min-width: 760px) 45vw, 100vw" alt="Niñas y niños en una clase de patinaje en línea" loading="lazy" width="1200" height="675"></div>
+        <div class="mcard__body">
+          <h3 class="mcard__title">Patinaje en línea</h3>
+          <p>Ruedas en fila. Más velocidad: aprenderás a frenar, girar y controlar, y luego a hacer trucos.</p>
+          <a class="btn btn--lg btn--block" href="/inscripcion?modalidad=linea">Inscribirme en línea</a>
+        </div>
+      </article>
     </div>
-  </a>
-  <a class="tile" href="/inscripcion">
-    <img src="{{ $img('linea.webp') }}" srcset="{{ $img('linea-600.webp') }} 600w, {{ $img('linea.webp') }} 1200w" sizes="(min-width: 760px) 50vw, 100vw" alt="Niñas y niños en una clase de patinaje en línea" loading="lazy" width="1200" height="675" class="tile__img">
-    <div class="tile__body">
-      <h3 class="tile__title">Patinaje en línea</h3>
-      <p>Ruedas en línea. Velocidad, control, frenadas y trucos con seguridad, de iniciación a avanzado.</p>
-      <span class="tile__go">Apúntate</span>
-    </div>
-  </a>
+  </div>
 </section>
 
-{{-- Cómo funciona: es una secuencia real, por eso va numerada --}}
+{{-- Cómo empezar --}}
 <section class="flow">
   <div class="wrap flow__in">
     <div>
-      <h2 class="h1 flow__title">De la inscripción a la pista</h2>
+      <h2 class="big" data-reveal>Cómo empezar</h2>
       <ol class="flow__steps">
-        <li><h3>Inscríbete online</h3><p>Elige modalidad, clases por semana y forma de pago. Desde la misma cuenta puedes apuntar a tus hijos.</p></li>
-        <li><h3>Haz la clase de prueba</h3><p>Te reservamos una clase para ver tu nivel. No necesitas traer nada: te dejamos patines y protecciones.</p></li>
-        <li><h3>Recibe tu grupo</h3><p>Te asignamos día, hora y nivel. Lo tienes todo en la app: clases, pagos y recibos.</p></li>
-        <li><h3>Recupera si faltas</h3><p>Avisa desde la app (hasta {{ config('school.cancel_limit_per_month') }} clases al mes) y recupera la clase en otro grupo durante el mes siguiente.</p></li>
+        <li data-reveal><h3>Te inscribes</h3><p>Aquí mismo. Si vas a apuntar a tus hijos, los añades todos desde tu cuenta.</p></li>
+        <li data-reveal><h3>Clase de prueba</h3><p>Vienes un día, te vemos patinar y sabemos en qué nivel empiezas. Los patines y las protecciones los ponemos nosotros.</p></li>
+        <li data-reveal><h3>Tu grupo</h3><p>Te decimos día, hora y grupo. Lo tienes todo en la app.</p></li>
+        <li data-reveal><h3>Si un día no puedes venir</h3><p>Lo avisas en la app y recuperas la clase en otro grupo.</p></li>
       </ol>
     </div>
-    <figure class="flow__photo">
-      <img src="{{ $img('clase.webp') }}" srcset="{{ $img('clase-800.webp') }} 800w, {{ $img('clase.webp') }} 1600w" sizes="(min-width: 900px) 45vw, 100vw" alt="Monitora dando clase a un grupo en la pista de Rolling" loading="lazy" width="1600" height="900">
+    <figure class="flow__photo" data-reveal>
+      <img src="{{ $img('clase.webp') }}" srcset="{{ $img('clase-800.webp') }} 800w, {{ $img('clase.webp') }} 1600w" sizes="(min-width: 900px) 45vw, 100vw" alt="Monitora dando clase a un grupo en la pista de Rolling" loading="lazy" width="1600" height="900" data-parallax>
     </figure>
   </div>
 </section>
 
-{{-- Galería: se desliza con el dedo o con las flechas --}}
+{{-- La pista --}}
 <section class="reel" aria-labelledby="la-pista">
   <div class="wrap reel__head">
-    <h2 id="la-pista" class="h1">La pista</h2>
-    <p>Parqué, luces y música en el ático de la estación de Chamartín.</p>
+    <h2 id="la-pista" class="big" data-reveal>La pista</h2>
+    <p data-reveal>En el ático de la estación de Chamartín.</p>
     <div class="reel__nav">
       <button type="button" class="reel__btn" data-reel="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button type="button" class="reel__btn" data-reel="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -99,51 +114,60 @@ $img = fn ($f) => rd_asset('img/'.$f);
   </div>
 </section>
 
-{{-- Lo práctico --}}
+{{-- Antes de venir --}}
 <section class="knows">
   <div class="wrap knows__in">
-    <div class="knows__text">
-      <h2 class="h1">Lo que tienes que saber</h2>
+    <div>
+      <h2 class="big" data-reveal>Antes de venir</h2>
       <dl class="knows__list">
-        <div><dt>Material</dt><dd>Patines y protecciones incluidos, sin coste. Ven con ropa deportiva.</dd></div>
-        <div><dt>Familias</dt><dd>Las madres y padres pueden quedarse dentro de Rolling durante la clase.</dd></div>
-        <div><dt>Curso</dt><dd>Como el año escolar: de mediados de septiembre a mediados de junio.</dd></div>
-        <div><dt>Grupos</dt><dd>Por modalidad, edad y nivel, de 6 a 15 alumnos.</dd></div>
+        <div data-reveal><dt>Material</dt><dd>Te dejamos patines y protecciones. Tú trae ropa cómoda.</dd></div>
+        <div data-reveal><dt>Familias</dt><dd>Si acompañas a tus hijos, puedes quedarte dentro mientras dan la clase.</dd></div>
+        <div data-reveal><dt>Curso</dt><dd>De septiembre a junio, con las vacaciones del calendario escolar.</dd></div>
+        <div data-reveal><dt>Grupos</dt><dd>Entre 6 y 15 alumnos, por edad y nivel.</dd></div>
       </dl>
     </div>
-    <img class="knows__img" src="{{ $img('patines-color.webp') }}" srcset="{{ $img('patines-color-600.webp') }} 600w, {{ $img('patines-color.webp') }} 1200w" sizes="(min-width: 900px) 40vw, 100vw" alt="" loading="lazy" width="1200" height="492">
+    <img class="knows__img" data-reveal src="{{ $img('patines-color.webp') }}" srcset="{{ $img('patines-color-600.webp') }} 600w, {{ $img('patines-color.webp') }} 1200w" sizes="(min-width: 900px) 40vw, 100vw" alt="" loading="lazy" width="1200" height="492">
   </div>
 </section>
 
-{{-- Tarifas --}}
-<section class="pricing" id="tarifas">
+{{-- Precios: eliges y te lleva a la inscripción con el plan puesto --}}
+<section class="prices" id="precios" aria-labelledby="precios-t">
   <div class="wrap">
-    <div class="pricing__head">
-      <h2 class="h1">Tarifas</h2>
-      <div class="pricetabs" role="tablist" data-pricetabs aria-label="Modalidad">
-        @foreach (config('school.modalities') as $key => $label)
-          <button type="button" role="tab" data-mod="{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $label }}</button>
-        @endforeach
+    <h2 id="precios-t" class="big" data-reveal>Precios</h2>
+    <form class="planner" action="/inscripcion" method="get" data-planner='@json(['prices' => $prices, 'unit' => $periodUnit, 'note' => $periodNote])'>
+      <div class="planner__opts">
+        <fieldset class="seg">
+          <legend>Modalidad</legend>
+          <div class="seg__row">
+            @foreach ($modalities as $key => $label)
+              <label><input type="radio" name="modalidad" value="{{ $key }}" @checked($loop->first)><span>{{ $label }}</span></label>
+            @endforeach
+          </div>
+        </fieldset>
+        <fieldset class="seg">
+          <legend>Clases a la semana</legend>
+          <div class="seg__row">
+            @foreach ([1, 2] as $w)
+              <label><input type="radio" name="clases" value="{{ $w }}" @checked($w === 1)><span>{{ $w }} {{ $w === 1 ? 'clase' : 'clases' }}</span></label>
+            @endforeach
+          </div>
+        </fieldset>
+        <fieldset class="seg">
+          <legend>Forma de pago</legend>
+          <div class="seg__row seg__row--3">
+            @foreach (config('school.period_labels') as $key => $label)
+              <label><input type="radio" name="pago" value="{{ $key }}" @checked($loop->first)><span>{{ $label }}<small data-seg-price="{{ $key }}">{{ isset($prices['clasico'][1][$key]) ? money($prices['clasico'][1][$key]) : '' }}</small></span></label>
+            @endforeach
+          </div>
+        </fieldset>
       </div>
-    </div>
-    @foreach (config('school.modalities') as $key => $label)
-      <div class="plans" data-mod-panel="{{ $key }}" @unless($loop->first) hidden @endunless>
-        @foreach ([1, 2] as $w)
-          @php $p = $prices[$key][$w] ?? []; @endphp
-          <article class="plan {{ $w === 2 ? 'plan--hot' : '' }}">
-            <h3 class="plan__name">{{ $w }} {{ $w === 1 ? 'clase' : 'clases' }} a la semana</h3>
-            <p class="plan__price">{{ isset($p['mensual']) ? money($p['mensual']) : '—' }}<small>al mes</small></p>
-            <ul class="plan__list">
-              @foreach (['trimestral', 'anual'] as $period)
-                <li><span>Pago {{ mb_strtolower(period_label($period)) }}</span><strong>{{ isset($p[$period]) ? money($p[$period]) : '—' }} / {{ $per[$period] }}</strong></li>
-              @endforeach
-            </ul>
-            <a class="btn btn--block {{ $w === 2 ? '' : 'btn--ghost-light' }}" href="/inscripcion">Elegir {{ $w }} {{ $w === 1 ? 'clase' : 'clases' }}</a>
-          </article>
-        @endforeach
+      <div class="planner__out" aria-live="polite">
+        <p class="planner__price"><strong data-plan-price>{{ isset($prices['clasico'][1]['mensual']) ? money($prices['clasico'][1]['mensual']) : '—' }}</strong> <span data-plan-unit>al mes</span></p>
+        <p class="planner__note" data-plan-note>{{ $periodNote['mensual'] }}</p>
+        <p class="planner__fee">Matrícula para nuevos alumnos: {{ money($fee) }}. IVA incluido.</p>
+        <button class="btn btn--xl btn--go btn--block" type="submit">Inscribirme</button>
       </div>
-    @endforeach
-    <p class="fineprint">IVA incluido. Matrícula para nuevos alumnos: {{ money($fee) }}. Las cuotas se cobran automáticamente el día {{ config('school.billing_day') }} de cada mes. Si empiezas a mitad de mes, solo pagas las semanas que quedan.</p>
+    </form>
   </div>
 </section>
 
@@ -151,10 +175,10 @@ $img = fn ($f) => rd_asset('img/'.$f);
 <section class="finale">
   <img class="finale__bg" src="{{ $img('pista-roja.webp') }}" srcset="{{ $img('pista-roja-800.webp') }} 800w, {{ $img('pista-roja.webp') }} 1600w" sizes="100vw" alt="" loading="lazy" width="1600" height="1066">
   <div class="wrap finale__in">
-    <h2 class="finale__title">¿Te vemos en la pista?</h2>
-    <p>Si tienes dudas sobre el nivel o el grupo, escríbenos o llámanos.</p>
-    <div class="finale__ctas">
-      <a class="btn btn--lg" href="/inscripcion">Inscríbete</a>
+    <h2 class="finale__title" data-reveal>¿Tienes dudas?</h2>
+    <p data-reveal>Llámanos o escríbenos y te ayudamos a elegir grupo.</p>
+    <div class="finale__ctas" data-reveal>
+      <a class="btn btn--xl btn--go" href="/inscripcion">Empezar inscripción</a>
       <a class="btn btn--lg btn--ghost-light" href="tel:{{ preg_replace('/\s+/', '', $biz['phone'] ?? '') }}">Llamar al {{ $biz['phone'] ?? '' }}</a>
     </div>
     <p class="finale__contact">

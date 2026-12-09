@@ -3,7 +3,7 @@
 @section('content')
 <div class="pagehead">
   <p class="eyebrow">Hola, {{ explode(' ', auth()->user()->name ?: '')[0] ?: 'patinador/a' }}</p>
-  <h1 class="h1">Tu escuela</h1>
+  <h1 class="h1">{{ $students->count() > 1 ? 'Vuestras clases' : 'Tus clases' }}</h1>
 </div>
 
 @foreach ($open as $p)
@@ -40,10 +40,10 @@
       @endif
 
       @foreach ($next[$s->id] as $n)
-        <div class="next">
+        <div class="next {{ $loop->first ? 'next--main' : '' }}">
           @include('member._datebadge', ['date' => $n['date']])
           <div class="next__main">
-            <strong>{{ $n['kind'] === 'trial' ? 'Clase de prueba' : ($n['kind'] === 'recovery' ? 'Recuperación' : 'Próxima clase') }}</strong>
+            <strong>{{ $n['kind'] === 'trial' ? 'Clase de prueba' : ($n['kind'] === 'recovery' ? 'Recuperación' : ($loop->first ? 'Próxima clase' : 'Clase')) }}</strong>
             <small>{{ DAY_NAMES[$n['date']->dayOfWeekIso] }} {{ fmt_day($n['date']) }} · {{ $n['group']->time() }}{{ $n['group']->location ? ' · '.$n['group']->location : '' }}</small>
           </div>
           @if ($n['session']?->cancelled)<span class="tag tag--ko">Sin clase</span>@endif

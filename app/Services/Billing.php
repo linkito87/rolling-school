@@ -89,8 +89,9 @@ class Billing
             }
             $item->update([
                 'amount_cents' => Proration::amount($sub->amount_cents, $sub->months(), $today),
-                'description' => 'Cuota '.$item->student->first_name.' · '.Proration::label($today),
-                'period_start' => $today->toDateString(), 'period_end' => $today->copy()->endOfMonth()->toDateString(),
+                'description' => 'Cuota '.$item->student->first_name.' · '.Proration::label($today, $sub->months()),
+                'period_start' => $today->toDateString(),
+                'period_end' => Proration::blockEnd($today, $sub->months())->toDateString(),
             ]);
         }
         $payment->update(['amount_cents' => (int) $payment->items()->sum('amount_cents')]);

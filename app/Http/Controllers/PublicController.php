@@ -35,7 +35,7 @@ class PublicController extends Controller
         return view('public.signup', [
             'title' => 'Inscripción',
             'prices' => Price::matrix(),
-            'prorata' => ['remaining' => Proration::remainingWeeks($today), 'weeks' => Proration::weeksInMonth($today), 'month' => fmt_month($today)],
+            'prorata' => Proration::summary($today),
             'me' => Auth::user(),
             'stripeJs' => false,
         ]);

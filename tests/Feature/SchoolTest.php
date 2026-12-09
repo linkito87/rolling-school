@@ -59,7 +59,17 @@ class SchoolTest extends TestCase
         $this->assertSame(5, Proration::remainingWeeks(Carbon::parse('2026-12-01')));
         $this->assertSame(4, Proration::weeksInMonth(Carbon::parse('2027-02-10'))); // feb 2027: lunes 1 a domingo 28
         $this->assertSame(3600, Proration::amount(4500, 1, Carbon::parse('2026-12-09'))); // 45 € × 4/5
-        $this->assertSame(1250, Proration::amount(15000, 3, Carbon::parse('2027-02-22'))); // trimestre 150 € → 50 €/mes × 1/4
+        // Trimestre natural: ene–mar 2027 toca 14 semanas (lun 28 dic → lun 29 mar); desde el 22 feb quedan 6
+        $this->assertSame('2027-01-01', Proration::blockStart(Carbon::parse('2027-02-22'), 3)->toDateString());
+        $this->assertSame('2027-03-31', Proration::blockEnd(Carbon::parse('2027-02-22'), 3)->toDateString());
+        $this->assertSame(14, Proration::weeksInBlock(Carbon::parse('2027-02-22'), 3));
+        $this->assertSame(6, Proration::remainingWeeks(Carbon::parse('2027-02-22'), 3));
+        $this->assertSame(5914, Proration::amount(13800, 3, Carbon::parse('2027-02-22'))); // 138 € × 6/14
+        // Anual: curso del 1 de octubre al 30 de septiembre
+        $this->assertSame('2026-10-01', Proration::blockStart(Carbon::parse('2027-02-10'), 12)->toDateString());
+        $this->assertSame('2027-09-30', Proration::blockEnd(Carbon::parse('2027-02-10'), 12)->toDateString());
+        $this->assertSame('2027-10-01', Proration::blockStart(Carbon::parse('2027-10-01'), 12)->toDateString());
+        $this->assertSame('2026-09-30', Proration::blockEnd(Carbon::parse('2026-09-20'), 12)->toDateString());
     }
 
     /* ---------- Inscripción pública ---------- */
@@ -150,6 +160,23 @@ class SchoolTest extends TestCase
         // Pagar el cobro fallido reactiva la suscripción
         $billing->markPaid($renewal->refresh(), null, 'efectivo');
         $this->assertSame('active', $sub->refresh()->status);
+    }
+
+    public function test_annual_plan_is_prorated_until_october(): void
+    {
+        [$user, $kids] = $this->family(1, 'anual');
+        $billing = app(Billing::class);
+        $payment = $billing->createSignupPayment($user, $kids, false);
+        $item = $payment->items()->where('kind', 'prorata')->first();
+        $this->assertSame('2027-09-30', $item->period_end->toDateString());
+        $billing->markPaid($payment, null, 'efectivo');
+        $this->assertSame('2027-10-05', $kids[0]->subscription->refresh()->next_charge_on->toDateString());
+
+        Carbon::setTestNow('2027-10-05 09:00');
+        $billing->runRenewals();
+        $renewal = Payment::where('kind', 'renewal')->first();
+        $this->assertSame('2027-10-01', $renewal->items[0]->period_start->toDateString());
+        $this->assertSame('2028-09-30', $renewal->items[0]->period_end->toDateString());
     }
 
     public function test_scheduled_cancellation_stops_billing(): void

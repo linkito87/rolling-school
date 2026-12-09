@@ -41,7 +41,7 @@
   <section class="card">
     <h2 class="h3">Pago inicial</h2>
     <label class="switch"><input type="checkbox" name="enrollment" value="1" @checked(old('enrollment', true))> Cobrar matrícula ({{ money(config('school.enrollment_fee_cents')) }})</label>
-    <p class="small muted">Se añade la cuota proporcional de este mes ({{ $prorata }}). El importe se recalcula el día que el titular pague.</p>
+    <p class="small muted">Se añade la parte proporcional de la cuota hasta el siguiente cobro (mensual: {{ $prorata }}; trimestral y anual, por semanas hasta el siguiente trimestre o hasta el 1 de octubre). El importe se recalcula el día que el titular pague.</p>
     <label class="switch"><input type="checkbox" name="send" value="1" @checked(old('send', true))> Enviar email al titular para que añada su tarjeta y pague</label>
   </section>
 

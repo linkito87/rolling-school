@@ -309,7 +309,7 @@ input[disabled] { background: var(--cream); color: var(--muted); }
 }
 
 /* ---------- Candado temporal ---------- */
-.lock { background: var(--black); }
+.lock { background: linear-gradient(rgba(10,0,0,.6), rgba(10,0,0,.8)), url(img/g-pista-7.webp) center / cover no-repeat fixed var(--black); }
 .lock__main { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 1.6rem; padding: 1.5rem; }
 .lock .brand { color: #fff; }
 .lock .brand__name { font-size: 1.9rem; }

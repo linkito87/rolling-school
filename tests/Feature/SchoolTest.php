@@ -78,8 +78,8 @@ class SchoolTest extends TestCase
         $user = User::where('email', 'marta@example.com')->first();
         $this->assertCount(2, $user->students);
         $this->assertTrue($user->students->firstWhere('first_name', 'Marta')->is_self);
-        // 2 matrículas + 45×4/5 + 75×4/5
-        $this->assertSame(2000 * 2 + 3600 + 6000, $payment->amount_cents);
+        // 2 matrículas + 50×4/5 + 92×4/5
+        $this->assertSame(2000 * 2 + 4000 + 7360, $payment->amount_cents);
         $this->get('/pago/'.$payment->token)->assertOk()->assertSee('Matrícula');
     }
 
@@ -268,7 +268,7 @@ class SchoolTest extends TestCase
             'birthdate' => '2016-01-01', 'modality' => 'linea', 'weekly' => 1, 'period' => 'mensual', 'send' => '1',
         ])->assertRedirect();
         $payment = Payment::first();
-        $this->assertSame(3600, $payment->amount_cents); // sin matrícula
+        $this->assertSame(4000, $payment->amount_cents); // 50×4/5, sin matrícula
         Mail::assertSent(Notice::class, fn ($m) => $m->hasTo('nuevo@example.com') && $m->url === $payment->payUrl());
 
         $student = Student::first();

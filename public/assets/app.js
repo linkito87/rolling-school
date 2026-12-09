@@ -114,4 +114,32 @@
       $('button', install).addEventListener('click', function () { ev.prompt(); install.hidden = true; });
     });
   }
+
+  /* ---------- Portada: cabecera sólida al bajar, vídeo y galería ---------- */
+  var top = $('.is-home .top');
+  if (top) {
+    var solid = function () { top.classList.toggle('is-solid', window.scrollY > 40); };
+    window.addEventListener('scroll', solid, { passive: true });
+    solid();
+  }
+  var video = $('[data-stage-video]'), vbtn = $('[data-stage-toggle]');
+  if (video && vbtn) {
+    var setPaused = function (p) {
+      if (p) { video.pause(); } else { var pr = video.play(); if (pr && pr.catch) { pr.catch(function () {}); } }
+      vbtn.setAttribute('aria-pressed', p ? 'true' : 'false');
+      $('.sr', vbtn).textContent = p ? 'Reproducir el vídeo' : 'Pausar el vídeo';
+    };
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { video.removeAttribute('autoplay'); setPaused(true); }
+    vbtn.addEventListener('click', function () { setPaused(!video.paused); });
+  }
+  var track = $('[data-reel-track]');
+  if (track) {
+    $$('[data-reel]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var item = track.querySelector('.reel__item');
+        var step = item ? item.getBoundingClientRect().width + 16 : 400;
+        track.scrollBy({ left: step * parseInt(b.getAttribute('data-reel'), 10), behavior: 'smooth' });
+      });
+    });
+  }
 })();

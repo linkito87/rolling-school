@@ -1,7 +1,9 @@
 @extends('layouts.app')
 
 @section('content')
-<section class="wrap auth">
+<section class="auth--photo">
+  <div class="auth__side"><img src="{{ rd_asset('img/g-pista-2.webp') }}" alt="" width="900" height="600"><p class="auth__quote">Ya casi<br>estás</p></div>
+  <div class="auth__main">
   <div class="card auth__card">
     <h1 class="h2">Revisa tu email</h1>
     <p class="muted">Hemos enviado un código de 6 cifras a <strong>{{ $email }}</strong>. Caduca en 10 minutos.</p>
@@ -19,6 +21,7 @@
       <button class="link" type="submit">envíalo de nuevo</button>
     </form>
     <p class="legal"><a href="/entrar">Usar otro email</a></p>
+  </div>
   </div>
 </section>
 @endsection

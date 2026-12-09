@@ -9,12 +9,16 @@ $old = old('students', []);
 @endphp
 
 @section('content')
+<section class="banner">
+  <img class="banner__bg" src="{{ rd_asset('img/clase.webp') }}" srcset="{{ rd_asset('img/clase-800.webp') }} 800w, {{ rd_asset('img/clase.webp') }} 1600w" sizes="100vw" alt="" width="1600" height="900">
+  <div class="wrap">
+    <p class="banner__kicker">Inscripción curso {{ today()->month >= 7 ? today()->year : today()->year - 1 }}–{{ today()->month >= 7 ? today()->year + 1 : today()->year }}</p>
+    <h1 class="h1">Empieza a patinar</h1>
+    <p class="lead">Rellena tus datos y los de cada alumno. Pagas la matrícula y la parte proporcional de este mes, y después te reservamos la clase de prueba.</p>
+  </div>
+</section>
 <section class="wrap section">
-  <p class="eyebrow eyebrow--amber">Inscripción {{ today()->year }}–{{ today()->year + 1 }}</p>
-  <h1 class="h1">Empieza a patinar</h1>
-  <p class="lead muted">Rellena tus datos y los de cada alumno. Pagas la matrícula y la parte proporcional de este mes, y después te reservamos la clase de prueba.</p>
-
-  <form method="post" action="/inscripcion" class="signup mt" data-signup='@json($cfg)'>
+  <form method="post" action="/inscripcion" class="signup" data-signup='@json($cfg)'>
     @csrf
     <div>
       <section class="stepcard">

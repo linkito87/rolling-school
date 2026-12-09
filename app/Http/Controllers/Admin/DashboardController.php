@@ -7,7 +7,10 @@ use App\Models\ClassGroup;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Subscription;
+use App\Services\Alerts;
 use App\Services\Billing;
+use App\Services\Finance;
+use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
 {
@@ -33,7 +36,11 @@ class DashboardController extends Controller
             'today' => ClassGroup::where('active', true)->where('weekday', $today->dayOfWeekIso)->with('level', 'monitor')->orderBy('starts_at')->get(),
             'nextBilling' => today()->day <= config('school.billing_day') ? today()->day(config('school.billing_day')) : today()->addMonthNoOverflow()->day(config('school.billing_day')),
             'stripe' => Billing::stripeConfigured(),
-            'alerts' => \App\Services\Alerts::all(),
+            'alerts' => Alerts::all(),
+            'money' => Finance::month($shown = (preg_match('/^\d{4}-\d{2}$/', (string) request('mes')) ? Carbon::parse(request('mes').'-01') : today())),
+            'shown' => $shown,
+            'forecast' => Finance::forecastMonth(today()->addMonthNoOverflow()),
+            'season' => Finance::season(),
         ]);
     }
 

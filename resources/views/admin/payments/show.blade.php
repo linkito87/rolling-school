@@ -20,7 +20,9 @@
       <dt>Creado</dt><dd>{{ fmt_date($payment->created_at, true) }}</dd>
       <dt>Pagado</dt><dd>{{ fmt_date($payment->paid_at, true) }}{{ $payment->method ? ' · '.$payment->method : '' }}</dd>
       <dt>Intentos</dt><dd>{{ $payment->attempts }}{{ $payment->last_attempt_at ? ' · último '.fmt_date($payment->last_attempt_at, true) : '' }}</dd>
-      @if ($payment->failure_message)<dt>Error</dt><dd>{{ $payment->failure_message }}</dd>@endif
+      @if ($payment->collector)<dt>Cobrado por</dt><dd>{{ $payment->collector->displayName() }}</dd>@endif
+      @if ($payment->refunded_cents)<dt>Devuelto</dt><dd>{{ money($payment->refunded_cents) }} · {{ fmt_date($payment->refunded_at, true) }}{{ $payment->refunder ? ' · '.$payment->refunder->displayName() : '' }}<small class="muted" style="display:block">{{ $payment->refund_reason }}</small></dd>@endif
+      @if ($payment->failure_message && $payment->isOpen())<dt>Error</dt><dd>{{ $payment->failure_message }}</dd>@endif
       @if ($payment->stripe_payment_intent)<dt>Stripe</dt><dd><code>{{ $payment->stripe_payment_intent }}</code></dd>@endif
     </dl>
   </section>
@@ -28,17 +30,25 @@
     <h2 class="h3">Acciones</h2>
     @if ($payment->isOpen())
       <div class="stack">
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/cobrar" data-confirm="¿Cobrar ahora con la tarjeta guardada ({{ $payment->user->cardLabel() }})?">@csrf<button class="btn btn--sm btn--block" type="submit">Cobrar con tarjeta guardada</button></form>
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/reenviar">@csrf<button class="btn btn--sm btn--ghost btn--block" type="submit">Enviar enlace de pago</button></form>
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/pagado" data-confirm="¿Marcar como cobrado fuera de Stripe?">
+        @if ($payment->user->hasCard())
+          <form method="post" action="/admin/pagos/{{ $payment->id }}/cobrar" data-confirm="¿Cobrar {{ money($payment->amount_cents) }} con la tarjeta {{ $payment->user->cardLabel() }}?">@csrf<button class="btn btn--block" type="submit">Cobrar con tarjeta ({{ $payment->user->cardLabel() }})</button></form>
+        @endif
+        <form method="post" action="/admin/pagos/{{ $payment->id }}/pagado" class="paycash" data-confirm="¿Confirmas que has cobrado {{ money($payment->amount_cents) }} en mano?">
           @csrf
-          <div class="row"><select name="method" style="flex:1"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option><option value="bizum">Bizum</option><option value="datáfono">Datáfono</option></select><button class="btn btn--sm btn--ghost" type="submit">Marcar pagado</button></div>
+          <label class="field"><span>Cobrar en mano</span>
+            <select name="method">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}">{{ ucfirst($m) }}</option>@endforeach</select></label>
+          <button class="btn btn--ghost btn--block" type="submit">Marcar como cobrado</button>
         </form>
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/anular" data-confirm="¿Anular este cobro?">@csrf<button class="link link--danger" type="submit">Anular cobro</button></form>
+        <form method="post" action="/admin/pagos/{{ $payment->id }}/reenviar">@csrf<button class="btn btn--ghost btn--block" type="submit">Enviar enlace de pago por email</button></form>
+        @if ($payment->status === 'failed')
+          <form method="post" action="/admin/pagos/{{ $payment->id }}/pendiente" data-confirm="Dejará de reintentarse con la tarjeta y quedará pendiente de pago. ¿Seguir?">@csrf<button class="btn btn--ghost btn--block" type="submit">Dejar pendiente de pago</button></form>
+        @endif
+        <form method="post" action="/admin/pagos/{{ $payment->id }}/anular" data-confirm="¿Anular este cobro? No se cobrará.">@csrf<button class="link link--danger" type="submit">Anular cobro</button></form>
       </div>
       <p class="small muted mt-s">Enlace de pago: <code style="overflow-wrap:anywhere">{{ $payment->payUrl() }}</code></p>
-    @elseif ($payment->status === 'paid')
-      <form method="post" action="/admin/pagos/{{ $payment->id }}/devolver" data-confirm="¿Devolver {{ money($payment->amount_cents) }}? {{ $payment->stripe_payment_intent ? 'Se reembolsará en la tarjeta.' : '' }}">@csrf<button class="btn btn--sm btn--danger btn--ghost" type="submit">Devolver pago</button></form>
+    @elseif ($payment->refundable() > 0)
+      <a class="btn btn--danger" href="/admin/pagos/{{ $payment->id }}/devolver">Devolver…</a>
+      <p class="small muted mt-s">Puedes devolver todo o una parte. Te pediremos confirmar tu identidad.</p>
     @else
       <p class="muted">Sin acciones disponibles.</p>
     @endif

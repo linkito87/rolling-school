@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Subscription extends Model
 {
     protected $fillable = ['student_id', 'weekly', 'period', 'amount_cents', 'status',
-        'current_period_start', 'current_period_end', 'next_charge_on', 'ends_on'];
+        'current_period_start', 'current_period_end', 'next_charge_on', 'ends_on', 'billing_mode'];
+
+    public const MODES = ['card' => 'Tarjeta (cobro automático)', 'manual' => 'Manual (efectivo o transferencia)'];
 
     public const STATUSES = [
         'incomplete' => 'Pendiente de pago', 'active' => 'Activa', 'past_due' => 'Impagada',

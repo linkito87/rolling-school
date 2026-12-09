@@ -14,13 +14,36 @@ class ConfigTest extends TestCase
 
     private function admin(): User
     {
+        config(['school.superadmin' => 'jefa@example.com']);
+        $this->withSession(['confirmed_at' => time()]);
+
         return User::create(['email' => 'jefa@example.com', 'name' => 'Jefa', 'role' => 'admin']);
+    }
+
+    public function test_only_superadmin_changes_config_and_cannot_be_demoted(): void
+    {
+        $boss = $this->admin();
+        $other = User::create(['email' => 'admin2@example.com', 'name' => 'Otro', 'role' => 'admin']);
+        $this->actingAs($other)->get('/admin/configuracion')->assertStatus(403);
+        $this->actingAs($other)->post('/admin/configuracion/correo', ['mail__host' => 'x'])->assertStatus(403);
+        $this->actingAs($other)->get('/admin/cuotas')->assertOk();
+        $this->actingAs($other)->post('/admin/equipo/'.$boss->id.'/rol', ['role' => 'member'])->assertSessionHas('error');
+        $this->assertTrue($boss->refresh()->isAdmin());
+    }
+
+    public function test_sensitive_actions_require_recent_confirmation(): void
+    {
+        config(['school.superadmin' => 'jefa@example.com']);
+        $boss = User::create(['email' => 'jefa@example.com', 'name' => 'Jefa', 'role' => 'admin']);
+        $this->actingAs($boss)->withSession(['confirmed_at' => time() - 3600])
+            ->post('/admin/configuracion/correo', ['mail__host' => 'x'])->assertRedirect('/cuenta/confirmar');
+        $this->actingAs($boss)->get('/cuenta/confirmar')->assertOk()->assertSee('Enviarme un código');
     }
 
     public function test_admin_saves_smtp_and_secret_is_encrypted(): void
     {
         $admin = $this->admin();
-        foreach (array_keys(\App\Support\Settings::GROUPS) as $g) {
+        foreach (array_keys(Settings::GROUPS) as $g) {
             $this->actingAs($admin)->get('/admin/configuracion?tab='.$g)->assertOk();
         }
         $this->actingAs($admin)->post('/admin/configuracion/correo', [

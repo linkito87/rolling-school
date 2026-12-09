@@ -4,7 +4,7 @@
 <div class="adm__head">
   <h1 class="h1">Resumen</h1>
   <div class="actions">
-    <a class="btn btn--sm" href="/admin/alumnos/nuevo">+ Nuevo alumno</a>
+    <a class="btn btn--sm" href="/admin/alumnos/nuevo">+ Nueva alta</a>
     <a class="btn btn--sm btn--ghost" href="/admin/clases/nueva">+ Nueva clase</a>
   </div>
 </div>
@@ -29,10 +29,34 @@
   <a class="kpi" href="/admin/alumnos?estado=active"><span>Alumnos activos</span><strong>{{ $kpi['active'] }}</strong></a>
   <a class="kpi" href="/admin/alumnos?estado=trial"><span>En prueba</span><strong>{{ $kpi['trial'] }}</strong></a>
   <a class="kpi" href="/admin/alumnos?estado=pending_payment"><span>Pendientes de pago</span><strong>{{ $kpi['pending'] }}</strong></a>
-  <a class="kpi" href="/admin/cuotas"><span>Impagados</span><strong>{{ $kpi['past_due'] }}</strong></a>
-  <div class="kpi"><span>Cobrado este mes</span><strong>{{ money($kpi['income']) }}</strong></div>
-  <div class="kpi"><span>Próximo cobro</span><strong class="kpi__sm">{{ fmt_date($nextBilling) }}</strong><small>{{ money($kpi['expected']) }} previstos</small></div>
+  <a class="kpi {{ $kpi['past_due'] ? 'kpi--ko' : '' }}" href="/admin/cuotas"><span>Impagados</span><strong>{{ $kpi['past_due'] }}</strong></a>
 </div>
+
+<section class="money" aria-labelledby="dinero">
+  <div class="money__head">
+    <h2 class="h3" id="dinero">Dinero</h2>
+    <form method="get" class="money__month"><label class="filters__date">Mes <input type="month" name="mes" value="{{ $shown->format('Y-m') }}" max="{{ today()->format('Y-m') }}" data-autosubmit></label></form>
+  </div>
+  <div class="money__row">
+    <div><span>Cobrado en {{ $shown->translatedFormat('F') }}</span><strong>{{ money($money['collected']) }}</strong></div>
+    <div><span>Devuelto</span><strong class="{{ $money['refunded'] ? 'is-neg' : '' }}">{{ $money['refunded'] ? '−'.money($money['refunded']) : money(0) }}</strong></div>
+    <div class="money__net"><span>Neto</span><strong>{{ money($money['net']) }}</strong></div>
+    <div class="money__fc"><span>Previsto en {{ today()->addMonthNoOverflow()->translatedFormat('F') }}</span><strong>{{ money($forecast['amount']) }}</strong><small>{{ $forecast['count'] }} {{ $forecast['count'] === 1 ? 'cuota' : 'cuotas' }} el día {{ config('school.billing_day') }}</small></div>
+  </div>
+  <div class="money__season">
+    <span class="money__label">Temporada {{ $season['label'] }} <small>hasta el {{ fmt_date($season['end']) }}, con las {{ $season['students'] }} altas actuales</small></span>
+    <div class="money__bar" role="img" aria-label="Cobrado {{ money($season['collected']) }}, pendiente {{ money($season['open']) }}, por cobrar {{ money($season['projected']) }}">
+      @php $t = max(1, $season['total']); @endphp
+      <i class="is-paid" style="width:{{ round($season['collected'] / $t * 100, 1) }}%"></i><i class="is-open" style="width:{{ round($season['open'] / $t * 100, 1) }}%"></i><i class="is-next" style="width:{{ round($season['projected'] / $t * 100, 1) }}%"></i>
+    </div>
+    <dl class="money__legend">
+      <div><dt><i class="is-paid"></i>Cobrado (neto)</dt><dd>{{ money($season['collected']) }}</dd></div>
+      <div><dt><i class="is-open"></i>Pendiente de cobro</dt><dd>{{ money($season['open']) }}</dd></div>
+      <div><dt><i class="is-next"></i>Cuotas por cobrar</dt><dd>{{ money($season['projected']) }}</dd></div>
+      <div class="money__total"><dt>Previsión de la temporada</dt><dd>{{ money($season['total']) }}</dd></div>
+    </dl>
+  </div>
+</section>
 
 <div class="adm__grid">
   <div>

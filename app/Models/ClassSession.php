@@ -10,11 +10,11 @@ use Illuminate\Support\Carbon;
 /** Una clase en una fecha concreta. */
 class ClassSession extends Model
 {
-    protected $fillable = ['class_group_id', 'date', 'cancelled'];
+    protected $fillable = ['class_group_id', 'date', 'cancelled', 'cancel_reason', 'cancelled_at', 'holiday_id'];
 
     protected function casts(): array
     {
-        return ['date' => 'date', 'cancelled' => 'boolean'];
+        return ['date' => 'date', 'cancelled' => 'boolean', 'cancelled_at' => 'datetime'];
     }
 
     /** Se guarda siempre como Y-m-d para poder buscar por fecha en cualquier base de datos. */
@@ -23,9 +23,22 @@ class ClassSession extends Model
         $this->attributes['date'] = Carbon::parse($value)->toDateString();
     }
 
+    /** Sesión de esa fecha si existe. En un festivo se crea (ya cancelada) para que se vea en todas partes. */
     public static function findFor(int $groupId, Carbon|string $date): ?self
     {
-        return static::where('class_group_id', $groupId)->where('date', Carbon::parse($date)->toDateString())->first();
+        return static::where('class_group_id', $groupId)->where('date', Carbon::parse($date)->toDateString())->first()
+            ?? (Holiday::onDate($date) ? ClassGroup::find($groupId)?->sessionOn($date) : null);
+    }
+
+    public function holiday(): BelongsTo
+    {
+        return $this->belongsTo(Holiday::class);
+    }
+
+    /** Texto corto de por qué no hay clase. */
+    public function offLabel(): string
+    {
+        return $this->holiday_id ? 'Festivo' : 'Cancelada';
     }
 
     public function group(): BelongsTo

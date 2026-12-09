@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\SecurityController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,23 @@ Route::get('/entrar/codigo', [AuthController::class, 'codeForm']);
 Route::post('/entrar/codigo', [AuthController::class, 'verifyCode'])->middleware('throttle:15,1');
 Route::post('/entrar/reenviar', [AuthController::class, 'resendCode'])->middleware('throttle:5,1');
 Route::post('/salir', [AuthController::class, 'logout']);
+Route::post('/entrar/passkey/opciones', [SecurityController::class, 'loginOptions'])->middleware('throttle:20,1');
+Route::post('/entrar/passkey', [SecurityController::class, 'loginVerify'])->middleware('throttle:10,1');
+
+/* Acceso de cada usuario (todos los roles) */
+Route::middleware('auth')->prefix('cuenta')->group(function () {
+    Route::get('/seguridad', [SecurityController::class, 'index']);
+    Route::get('/confirmar', [SecurityController::class, 'confirmForm']);
+    Route::post('/confirmar/enviar', [SecurityController::class, 'confirmSendCode'])->middleware('throttle:5,1');
+    Route::post('/confirmar/codigo', [SecurityController::class, 'confirmCode'])->middleware('throttle:10,1');
+    Route::post('/confirmar/passkey/opciones', [SecurityController::class, 'confirmOptions'])->middleware('throttle:20,1');
+    Route::post('/confirmar/passkey', [SecurityController::class, 'confirmPasskey'])->middleware('throttle:10,1');
+    Route::middleware('confirmed')->group(function () {
+        Route::post('/passkeys/opciones', [SecurityController::class, 'createOptions'])->middleware('throttle:20,1');
+        Route::post('/passkeys', [SecurityController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('/passkeys/{passkey}/borrar', [SecurityController::class, 'destroy'])->whereNumber('passkey');
+    });
+});
 
 /* App del alumno / titular (PWA) */
 Route::middleware('auth')->prefix('app')->group(function () {
@@ -87,7 +105,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/clases/{group}', [Admin\GroupController::class, 'edit'])->whereNumber('group');
     Route::post('/clases/{group}', [Admin\GroupController::class, 'update'])->whereNumber('group');
     Route::post('/clases/{group}/eliminar', [Admin\GroupController::class, 'destroy'])->whereNumber('group');
-    Route::post('/sesiones/{group}/{date}/cancelar', [Admin\GroupController::class, 'toggleSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/sesiones/{group}/{date}/cancelar', [Admin\GroupController::class, 'cancelSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/sesiones/{group}/{date}/reactivar', [Admin\GroupController::class, 'restoreSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/clases/{group}/disponibilidad', [Admin\GroupController::class, 'availability'])->whereNumber('group');
+    Route::get('/calendario', [Admin\CalendarController::class, 'index']);
+    Route::post('/calendario/festivos', [Admin\CalendarController::class, 'storeHoliday']);
+    Route::post('/calendario/festivos/{holiday}/borrar', [Admin\CalendarController::class, 'destroyHoliday'])->whereNumber('holiday');
+    Route::post('/calendario/cancelar', [Admin\CalendarController::class, 'cancel']);
 
     Route::get('/pagos', [Admin\PaymentController::class, 'index']);
     Route::get('/pagos/{payment}', [Admin\PaymentController::class, 'show'])->whereNumber('payment');
@@ -95,7 +119,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/pagos/{payment}/pagado', [Admin\PaymentController::class, 'markPaid'])->whereNumber('payment');
     Route::post('/pagos/{payment}/anular', [Admin\PaymentController::class, 'void'])->whereNumber('payment');
     Route::post('/pagos/{payment}/reenviar', [Admin\PaymentController::class, 'resend'])->whereNumber('payment');
-    Route::post('/pagos/{payment}/devolver', [Admin\PaymentController::class, 'refund'])->whereNumber('payment')->middleware('throttle:10,1');
+    Route::post('/pagos/{payment}/pendiente', [Admin\PaymentController::class, 'hold'])->whereNumber('payment');
+    Route::middleware('confirmed')->group(function () {
+        Route::get('/pagos/{payment}/devolver', [Admin\PaymentController::class, 'refundForm'])->whereNumber('payment');
+        Route::post('/pagos/{payment}/devolver', [Admin\PaymentController::class, 'refund'])->whereNumber('payment')->middleware('throttle:10,1');
+    });
     Route::get('/pagos/{payment}/recibo', [Admin\PaymentController::class, 'receipt'])->whereNumber('payment');
 
     Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
@@ -106,7 +134,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/exportar/asistencia', [Admin\ExportController::class, 'attendance']);
     Route::get('/exportar/ausencias', [Admin\ExportController::class, 'absences']);
 
-    Route::get('/configuracion', [Admin\ConfigController::class, 'index']);
-    Route::post('/configuracion/correo/prueba', [Admin\ConfigController::class, 'testMail'])->middleware('throttle:5,1');
-    Route::post('/configuracion/{group}', [Admin\ConfigController::class, 'save'])->where('group', '[a-z]+');
+    Route::middleware('role:superadmin')->group(function () {
+        Route::get('/configuracion', [Admin\ConfigController::class, 'index']);
+        Route::post('/configuracion/correo/prueba', [Admin\ConfigController::class, 'testMail'])->middleware('throttle:5,1');
+        Route::post('/configuracion/{group}', [Admin\ConfigController::class, 'save'])->where('group', '[a-z]+')->middleware('confirmed');
+        Route::get('/actividad', [Admin\ConfigController::class, 'activity']);
+    });
 });

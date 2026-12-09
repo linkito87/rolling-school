@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.app', ['scripts' => ['passkey.js']])
 
 @section('content')
 <section class="auth--photo">
@@ -6,7 +6,13 @@
   <div class="auth__main">
   <div class="card auth__card">
     <h1 class="h2">Entra en tu app</h1>
-    <p class="muted">Sin contraseñas: te enviamos un código de 6 cifras a tu email.</p>
+    <p class="muted">Sin contraseñas: con tu passkey o con un código de 6 cifras que te enviamos por email.</p>
+
+    <div data-passkey-box class="stack">
+      <button class="btn btn--block btn--dark" type="button" data-passkey="login" hidden><span class="spinner"></span><span class="btn__label">Entrar con passkey</span></button>
+      <p class="form-error" data-passkey-error role="alert" hidden></p>
+    </div>
+    <p class="authsep"><span>o con un código por email</span></p>
 
     <form method="post" action="/entrar" class="stack">
       @csrf

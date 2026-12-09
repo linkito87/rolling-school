@@ -14,7 +14,7 @@ $others = array_filter($roster, fn ($r) => $r['kind'] !== 'regular');
 </div>
 
 @if ($session->cancelled)
-  <div class="alert alert--ko"><span class="alert__ico">!</span><div>Esta clase está cancelada por la escuela.</div></div>
+  <div class="alert alert--ko"><span class="alert__ico">!</span><div>{{ $session->holiday_id ? 'Festivo: no hay clase.' : 'Esta clase está cancelada por la escuela.' }}@if ($session->cancel_reason) <br><small>{{ $session->holiday_id ? $session->cancel_reason : 'Motivo: '.$session->cancel_reason }}</small>@endif</div></div>
 @endif
 
 <div class="offline" data-offline hidden></div>

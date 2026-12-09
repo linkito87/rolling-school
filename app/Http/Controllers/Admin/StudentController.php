@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassGroup;
+use App\Models\ClassSession;
+use App\Models\Holiday;
 use App\Models\Level;
 use App\Models\Price;
 use App\Models\Student;
@@ -11,6 +13,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing;
 use App\Services\Proration;
+use App\Support\Audit;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -106,7 +109,7 @@ class StudentController extends Controller
         $guardian = $request->query('titular') ? User::find($request->query('titular')) : null;
 
         return view('admin.students.create', [
-            'title' => 'Nuevo alumno', 'guardian' => $guardian, 'prices' => Price::matrix(), 'levels' => Level::ordered(),
+            'title' => 'Nueva alta', 'guardian' => $guardian, 'prices' => Price::matrix(), 'levels' => Level::ordered(),
             'prorata' => Proration::label(today()),
         ]);
     }
@@ -130,6 +133,9 @@ class StudentController extends Controller
             'notes' => 'nullable|string|max:2000',
             'enrollment' => 'nullable|boolean',
             'send' => 'nullable|boolean',
+            'cobro' => 'nullable|in:tarjeta,enmano,pendiente',
+            'method' => ['nullable', Rule::in(Billing::MANUAL_METHODS)],
+            'manual' => 'nullable|boolean',
         ]);
         if ($request->boolean('self') && ! empty($data['birthdate']) && Carbon::parse($data['birthdate'])->age < config('school.adult_age')) {
             return back()->withInput()->with('error', 'Un menor no puede ser su propio titular: indica los datos del tutor legal.');
@@ -147,19 +153,30 @@ class StudentController extends Controller
                 'email' => $request->boolean('self') ? $guardian->email : null, 'modality' => $data['modality'],
                 'level_id' => $data['level_id'] ?? null, 'notes' => $data['notes'] ?? null, 'status' => 'pending_payment',
             ]);
-            $this->billing->subscribe($student, (int) $data['weekly'], $data['period']);
+            $sub = $this->billing->subscribe($student, (int) $data['weekly'], $data['period']);
+            if (($data['cobro'] ?? 'tarjeta') !== 'tarjeta' && $request->boolean('manual')) {
+                $sub->update(['billing_mode' => 'manual']);
+            }
             $payment = $this->billing->createSignupPayment($guardian, [$student], $request->boolean('enrollment'), Auth::user());
 
             return [$student, $payment];
         });
 
-        if ($request->boolean('send')) {
+        $data['cobro'] ??= 'tarjeta';
+        if ($data['cobro'] === 'enmano') {
+            $this->billing->markPaid($payment, null, $data['method'] ?? 'efectivo', null, Auth::user());
+            Audit::log('payment.cash', $payment->refresh()->number, money($payment->amount_cents).' · alta '.$student->fullName());
+
+            return redirect('/admin/alumnos/'.$student->id)->with('ok', 'Alta hecha y cobrada en '.($data['method'] ?? 'efectivo').' ('.money($payment->amount_cents).'). Recibo enviado a '.$student->guardian->email.'.');
+        }
+        $send = $data['cobro'] === 'tarjeta' && $request->boolean('send');
+        if ($send) {
             $this->billing->sendPaymentRequest($payment);
         }
 
-        return redirect('/admin/alumnos/'.$student->id)->with('ok', $request->boolean('send')
-            ? 'Alumno creado. Hemos enviado a '.$student->guardian->email.' el enlace para añadir la tarjeta y pagar '.money($payment->amount_cents).'.'
-            : 'Alumno creado. El cobro inicial de '.money($payment->amount_cents).' queda pendiente.');
+        return redirect('/admin/alumnos/'.$student->id)->with('ok', $send
+            ? 'Alta creada. Hemos enviado a '.$student->guardian->email.' el enlace para añadir la tarjeta y pagar '.money($payment->amount_cents).'.'
+            : 'Alta creada. El cobro inicial de '.money($payment->amount_cents).' queda pendiente.');
     }
 
     public function show(Student $student)
@@ -170,6 +187,9 @@ class StudentController extends Controller
         $trialDates = [];
         foreach ($groups as $g) {
             foreach (array_slice($g->datesBetween(today(), today()->addWeeks(4)), 0, 4) as $d) {
+                if (Holiday::onDate($d) || ClassSession::where('class_group_id', $g->id)->where('date', $d->toDateString())->where('cancelled', true)->exists()) {
+                    continue; // sin clase ese día
+                }
                 $trialDates[] = ['group' => $g, 'date' => $d];
             }
         }
@@ -207,6 +227,9 @@ class StudentController extends Controller
         [$groupId, $date] = explode('|', (string) $request->input('slot')) + [null, null];
         $group = ClassGroup::findOrFail((int) $groupId);
         $session = $group->sessionOn((string) $date);
+        if ($session->cancelled || ! $group->active) {
+            return back()->with('error', 'Ese día no hay clase ('.($session->cancel_reason ?: 'clase desactivada').'). Elige otra fecha.');
+        }
         $student->update(['trial_session_id' => $session->id]);
         if ($request->boolean('notify')) {
             $this->billing->notify($student->guardian, 'Tu clase de prueba', [
@@ -257,14 +280,14 @@ class StudentController extends Controller
         $data = $request->validate([
             'weekly' => 'required|integer|in:1,2', 'period' => ['required', Rule::in(array_keys(config('school.periods')))],
             'amount' => 'nullable|numeric|min:0|max:10000', 'status' => ['required', Rule::in(array_keys(Subscription::STATUSES))],
-            'next_charge_on' => 'nullable|date', 'ends_on' => 'nullable|date',
+            'next_charge_on' => 'nullable|date', 'ends_on' => 'nullable|date', 'billing_mode' => ['required', Rule::in(array_keys(Subscription::MODES))],
         ]);
         $planChanged = $data['weekly'] != $sub->weekly || $data['period'] !== $sub->period;
         $price = Price::for($student->modality, (int) $data['weekly'], $data['period']);
         $amount = ($data['amount'] ?? '') !== '' && ! $planChanged ? (int) round($data['amount'] * 100) : ($price?->amount_cents ?? $sub->amount_cents);
         $sub->update([
             'weekly' => $data['weekly'], 'period' => $data['period'], 'amount_cents' => $amount, 'status' => $data['status'],
-            'next_charge_on' => $data['next_charge_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null,
+            'next_charge_on' => $data['next_charge_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null, 'billing_mode' => $data['billing_mode'],
         ]);
 
         return back()->with('ok', 'Suscripción actualizada.');

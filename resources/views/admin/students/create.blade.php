@@ -2,7 +2,7 @@
 
 @section('content')
 <a class="back" href="/admin/alumnos">← Alumnos</a>
-<div class="adm__head"><h1 class="h1">Nuevo alumno</h1></div>
+<div class="adm__head"><h1 class="h1">Nueva alta</h1></div>
 
 <form method="post" action="/admin/alumnos" class="adm__form">
   @csrf
@@ -42,9 +42,24 @@
     <h2 class="h3">Pago inicial</h2>
     <label class="switch"><input type="checkbox" name="enrollment" value="1" @checked(old('enrollment', true))> Cobrar matrícula ({{ money(config('school.enrollment_fee_cents')) }})</label>
     <p class="small muted">Se añade la parte proporcional de la cuota hasta el siguiente cobro (mensual: {{ $prorata }}; trimestral y anual, por semanas hasta el siguiente trimestre o hasta el 1 de octubre). El importe se recalcula el día que el titular pague.</p>
-    <label class="switch"><input type="checkbox" name="send" value="1" @checked(old('send', true))> Enviar email al titular para que añada su tarjeta y pague</label>
+    <span class="field"><span>Cómo paga</span></span>
+    <div class="radios">
+      <label><input type="radio" name="cobro" value="tarjeta" @checked(old('cobro', 'tarjeta') === 'tarjeta')><span>Con tarjeta</span></label>
+      <label><input type="radio" name="cobro" value="enmano" @checked(old('cobro') === 'enmano')><span>Ya lo ha pagado en mano</span></label>
+      <label><input type="radio" name="cobro" value="pendiente" @checked(old('cobro') === 'pendiente')><span>Lo dejo pendiente de pago</span></label>
+    </div>
+    <div class="cobro cobro--tarjeta">
+      <label class="switch"><input type="checkbox" name="send" value="1" @checked(old('send', true))> Enviar email al titular para que añada su tarjeta y pague</label>
+      <p class="small muted">Las cuotas siguientes se cobrarán solas en esa tarjeta el día {{ config('school.billing_day') }}.</p>
+    </div>
+    <div class="cobro cobro--enmano">
+      <label class="field field--short"><span>Forma de pago</span><select name="method">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}" @selected(old('method') === $m)>{{ ucfirst($m) }}</option>@endforeach</select></label>
+    </div>
+    <div class="cobro cobro--enmano cobro--pendiente">
+      <label class="switch"><input type="checkbox" name="manual" value="1" @checked(old('manual', true))> Cobrar también las próximas cuotas en mano (no se cobrarán con tarjeta: quedarán pendientes de pago cada mes)</label>
+    </div>
   </section>
 
-  <button class="btn btn--lg" type="submit">Crear alumno</button>
+  <button class="btn btn--lg" type="submit">Dar de alta</button>
 </form>
 @endsection

@@ -30,7 +30,7 @@
       <small>{{ $g->level?->name ?? 'Todos los niveles' }}{{ $g->location ? ' · '.$g->location : '' }}{{ $all && $g->monitor ? ' · '.$g->monitor->displayName() : '' }}</small>
     </span>
     @if ($r['session']?->cancelled)
-      <span class="tag tag--ko">Cancelada</span>
+      <span class="tag tag--ko" title="{{ $r['session']->cancel_reason }}">{{ $r['session']->offLabel() }}</span>
     @else
       <span class="classrow__count">{{ $r['checked'] }}/{{ $r['expected'] }}</span>
     @endif
@@ -38,4 +38,5 @@
 @empty
   <div class="empty"><p>No hay clases {{ $all ? '' : 'tuyas ' }}este día.</p></div>
 @endforelse
+<p class="small center mt"><a href="/cuenta/seguridad">Tu acceso y passkeys</a></p>
 @endsection

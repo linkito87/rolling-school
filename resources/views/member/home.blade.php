@@ -45,8 +45,9 @@
           <div class="next__main">
             <strong>{{ $n['kind'] === 'trial' ? 'Clase de prueba' : ($n['kind'] === 'recovery' ? 'Recuperación' : ($loop->first ? 'Próxima clase' : 'Clase')) }}</strong>
             <small>{{ DAY_NAMES[$n['date']->dayOfWeekIso] }} {{ fmt_day($n['date']) }} · {{ $n['group']->time() }}{{ $n['group']->location ? ' · '.$n['group']->location : '' }}</small>
+            @if ($n['session']?->cancelled && $n['session']->cancel_reason)<small class="sess__why">{{ $n['session']->holiday_id ? $n['session']->cancel_reason : 'Motivo: '.$n['session']->cancel_reason }}</small>@endif
           </div>
-          @if ($n['session']?->cancelled)<span class="tag tag--ko">Sin clase</span>@endif
+          @if ($n['session']?->cancelled)<span class="tag tag--ko">{{ $n['session']->holiday_id ? 'Festivo' : 'Sin clase' }}</span>@endif
         </div>
       @endforeach
 

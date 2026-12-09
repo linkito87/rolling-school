@@ -7,6 +7,7 @@ use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Level;
 use App\Models\User;
+use App\Services\Calendar;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -67,12 +68,12 @@ class GroupController extends Controller
             'capacity' => 'required|integer|min:1|max:200', 'monitor_id' => 'nullable|exists:users,id', 'location' => 'nullable|string|max:80',
         ]);
 
-        return $data + ['active' => $request->boolean('active')];
+        return $data;
     }
 
     public function store(Request $request)
     {
-        $group = ClassGroup::create($this->validated($request));
+        $group = ClassGroup::create($this->validated($request) + ['active' => true]);
 
         return redirect('/admin/clases/'.$group->id)->with('ok', 'Clase creada.');
     }
@@ -94,12 +95,37 @@ class GroupController extends Controller
         return redirect('/admin/clases')->with('ok', 'Clase eliminada.');
     }
 
-    /** Cancela o recupera una fecha concreta (festivos, etc.). */
-    public function toggleSession(ClassGroup $group, string $date)
+    /** Cancela una fecha concreta con un motivo: se avisa a los apuntados. */
+    public function cancelSession(Request $request, ClassGroup $group, string $date, Calendar $calendar)
     {
+        $data = $request->validate(['reason' => 'required|string|min:4|max:250']);
         $session = $group->sessionOn($date);
-        $session->update(['cancelled' => ! $session->cancelled]);
+        if ($session->date->lt(today())) {
+            return back()->with('error', 'No se puede cancelar una clase pasada.');
+        }
+        [$ok, $msg] = $calendar->cancelSession($session, $data['reason'], $request->user());
 
-        return back()->with('ok', $session->cancelled ? 'Clase del '.fmt_date($session->date).' cancelada.' : 'Clase del '.fmt_date($session->date).' reactivada.');
+        return back()->with($ok ? 'ok' : 'error', $msg);
+    }
+
+    public function restoreSession(Request $request, ClassGroup $group, string $date, Calendar $calendar)
+    {
+        [$ok, $msg] = $calendar->restoreSession($group->sessionOn($date), $request->user());
+
+        return back()->with($ok ? 'ok' : 'error', $msg);
+    }
+
+    /** Desactiva la clase semanal con un motivo (se avisa a sus alumnos) o la vuelve a activar. */
+    public function availability(Request $request, ClassGroup $group, Calendar $calendar)
+    {
+        if ($group->active) {
+            $data = $request->validate(['reason' => 'required|string|min:4|max:250']);
+            $n = $calendar->disableGroup($group, $data['reason'], $request->user());
+
+            return back()->with('ok', 'Clase desactivada.'.($n ? ' Se ha avisado a '.$n.' '.($n === 1 ? 'alumno' : 'alumnos').'.' : ''));
+        }
+        $calendar->enableGroup($group, $request->user());
+
+        return back()->with('ok', 'Clase activada de nuevo.');
     }
 }

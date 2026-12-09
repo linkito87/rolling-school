@@ -54,10 +54,11 @@
           <div class="next__main">
             <strong>{{ $x['group']->time() }}</strong>
             <small>{{ modality_label($x['group']->modality) }} · {{ $x['group']->level?->name ?? 'Todos los niveles' }}{{ $x['group']->location ? ' · '.$x['group']->location : '' }}</small>
+            @if ($x['session']?->cancelled && $x['session']->cancel_reason)<small class="sess__why">{{ $x['session']->holiday_id ? $x['session']->cancel_reason : 'Motivo: '.$x['session']->cancel_reason }}</small>@endif
           </div>
           <div class="sess__actions">
             @if ($x['session']?->cancelled)
-              <span class="tag tag--ko">Sin clase</span>
+              <span class="tag tag--ko">{{ $x['session']->holiday_id ? 'Festivo' : 'Sin clase' }}</span>
             @elseif ($x['kind'] === 'trial')
               <span class="tag tag--trial">Prueba</span>
             @elseif ($x['kind'] === 'recovery')

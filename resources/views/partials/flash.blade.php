@@ -1,3 +1,6 @@
+@if (session('info'))
+  <div class="flash flash--info" role="status">{{ session('info') }}</div>
+@endif
 @if (session('ok'))
   <div class="flash flash--ok" role="status">{{ session('ok') }}</div>
 @endif

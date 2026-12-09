@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\RequireConfirmed;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SiteLock;
 use Illuminate\Foundation\Application;
@@ -17,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: fn () => Route::group([], base_path('routes/external.php')),
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['role' => EnsureRole::class]);
+        $middleware->alias(['role' => EnsureRole::class, 'confirmed' => RequireConfirmed::class]);
         $middleware->web(append: [SecurityHeaders::class, SiteLock::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => '/entrar?next='.rawurlencode($request->getRequestUri()));
         $middleware->trustProxies(at: explode(',', env('TRUSTED_PROXIES', '127.0.0.1'))); // Plesk: nginx delante de Apache

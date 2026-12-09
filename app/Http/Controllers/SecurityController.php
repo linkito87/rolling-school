@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Passkey;
+use App\Services\LoginService;
+use App\Services\Passkeys;
+use App\Support\Audit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+/** Acceso de cada usuario: passkeys, código por email y confirmación de identidad. */
+class SecurityController extends Controller
+{
+    public function __construct(private Passkeys $passkeys, private LoginService $login) {}
+
+    public function index(Request $request)
+    {
+        $user = $request->user();
+
+        return view('account.security', [
+            'title' => 'Tu acceso', 'user' => $user, 'keys' => $user->passkeys()->get(),
+            'layout' => $user->isAdmin() ? 'layouts.admin' : 'layouts.pwa',
+        ]);
+    }
+
+    public function createOptions(Request $request)
+    {
+        return response()->json($this->passkeys->createOptions($request->user()));
+    }
+
+    public function store(Request $request)
+    {
+        $name = (string) $request->input('name', '');
+        [$ok, $error] = $this->passkeys->register($request->user(), (array) $request->input('credential', []), $name);
+        if (! $ok) {
+            return response()->json(['error' => $error], 422);
+        }
+        Audit::log('passkey.add', $request->user()->email, $name);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function destroy(Request $request, Passkey $passkey)
+    {
+        abort_unless($passkey->user_id === $request->user()->id, 404);
+        $passkey->delete();
+        Audit::log('passkey.remove', $request->user()->email, $passkey->name);
+
+        return back()->with('ok', 'Passkey eliminada.');
+    }
+
+    /* ---------- Entrar con passkey ---------- */
+
+    public function loginOptions()
+    {
+        return response()->json($this->passkeys->getOptions(null, 'login'));
+    }
+
+    public function loginVerify(Request $request)
+    {
+        $key = $this->passkeys->verify((array) $request->input('credential', []), 'login');
+        if (! $key) {
+            return response()->json(['error' => 'No hemos podido comprobar la passkey. Entra con el código por email.'], 422);
+        }
+        $this->login->login($key->user);
+        session(['confirmed_at' => time()]);
+        Audit::log('login.passkey', $key->user->email, $key->name, $key->user_id);
+
+        return response()->json(['redirect' => $this->login->redirectAfterLogin()->getTargetUrl()]);
+    }
+
+    /* ---------- Confirmar identidad antes de una acción delicada ---------- */
+
+    public function confirmForm(Request $request)
+    {
+        return view('account.confirm', [
+            'title' => 'Confirma que eres tú', 'user' => $request->user(),
+            'hasPasskey' => $request->user()->passkeys()->exists(), 'codeSent' => (bool) session('confirm_code_sent'),
+            'layout' => $request->user()->isAdmin() ? 'layouts.admin' : 'layouts.pwa',
+        ]);
+    }
+
+    public function confirmSendCode(Request $request)
+    {
+        [$ok, $error] = $this->login->sendOtp($request->user()->email, $request->ip());
+        if ($ok) {
+            session(['confirm_code_sent' => true]);
+        }
+
+        return redirect('/cuenta/confirmar')->with($ok ? 'ok' : 'error', $ok ? 'Te hemos enviado un código a '.$request->user()->email.'.' : $error);
+    }
+
+    public function confirmCode(Request $request)
+    {
+        [$ok, $error] = $this->login->verifyOtp($request->user()->email, (string) $request->input('code'));
+        if (! $ok) {
+            return redirect('/cuenta/confirmar')->with('error', $error);
+        }
+
+        return $this->confirmed('código');
+    }
+
+    public function confirmOptions(Request $request)
+    {
+        return response()->json($this->passkeys->getOptions($request->user(), 'confirm'));
+    }
+
+    public function confirmPasskey(Request $request)
+    {
+        $key = $this->passkeys->verify((array) $request->input('credential', []), 'confirm', $request->user());
+        if (! $key) {
+            return response()->json(['error' => 'No hemos podido comprobar la passkey.'], 422);
+        }
+        $this->confirmed('passkey');
+
+        return response()->json(['redirect' => safe_next(session()->pull('confirm_next'), '/cuenta/seguridad')]);
+    }
+
+    private function confirmed(string $how)
+    {
+        session(['confirmed_at' => time()]);
+        session()->forget('confirm_code_sent');
+        Audit::log('confirm', Auth::user()->email, $how);
+
+        return redirect(safe_next(session()->pull('confirm_next'), '/cuenta/seguridad'))->with('ok', 'Identidad confirmada.');
+    }
+}

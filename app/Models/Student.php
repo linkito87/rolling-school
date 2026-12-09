@@ -88,10 +88,10 @@ class Student extends Model
         return $this->absences()->whereNull('recovery_session_id')->whereDate('recover_until', '>=', today())->with('session.group')->get();
     }
 
-    /** Avisos de ausencia hechos en el mes natural de $date. */
+    /** Avisos de ausencia hechos en el mes natural de $date (las cancelaciones de la escuela no cuentan). */
     public function absencesInMonth(Carbon $date): int
     {
-        return $this->absences()->whereBetween('created_at', [$date->copy()->startOfMonth(), $date->copy()->endOfMonth()])->count();
+        return $this->absences()->where('by_school', false)->whereBetween('created_at', [$date->copy()->startOfMonth(), $date->copy()->endOfMonth()])->count();
     }
 
     /** Próximas clases (fijas y recuperaciones reservadas) en los próximos $days días. */

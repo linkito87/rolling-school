@@ -19,6 +19,11 @@
   @endif
 </section>
 
+<a class="card seclink" href="/cuenta/seguridad">
+  <span><strong>Tu acceso y passkeys</strong><small>Entra con la huella o la cara en lugar de esperar el código.</small></span>
+  <span aria-hidden="true">›</span>
+</a>
+
 <section class="card">
   <h2 class="h3">Datos del titular</h2>
   <form method="post" action="/app/perfil">

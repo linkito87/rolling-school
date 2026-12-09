@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -30,14 +31,18 @@ class UserController extends Controller
 
     public function team()
     {
-        return view('admin.users.team', ['title' => 'Equipo', 'team' => User::whereIn('role', ['monitor', 'admin'])->withCount('classGroups')->orderBy('name')->get()]);
+        return view('admin.users.team', ['title' => 'Equipo', 'team' => User::where(fn ($q) => $q->whereIn('role', ['monitor', 'admin'])->orWhereIn('email', array_filter(array_merge(config('school.admins'), [config('school.superadmin')]))))->withCount('classGroups')->orderBy('name')->get()]);
     }
 
     public function addMember(Request $request)
     {
         $data = $request->validate(['email' => 'required|email:filter|max:190', 'name' => 'nullable|string|max:120', 'role' => 'required|in:monitor,admin']);
         $user = User::forVerifiedEmail($data['email'], $data['name'] ?? null);
+        if ($user->isSuperAdmin()) {
+            return back()->with('error', 'Esa persona es el superadmin.');
+        }
         $user->update(['role' => $data['role']]);
+        Audit::log('team.add', $user->email, $data['role']);
 
         return back()->with('ok', $user->email.' ya es '.mb_strtolower(User::ROLES[$data['role']]).'. Puede entrar con su email en '.url('/entrar').'.');
     }
@@ -45,10 +50,15 @@ class UserController extends Controller
     public function role(Request $request, User $user)
     {
         $role = $request->validate(['role' => ['required', Rule::in(array_keys(User::ROLES))]])['role'];
+        if ($user->isSuperAdmin()) {
+            return back()->with('error', 'El superadmin no se puede cambiar ni quitar desde aquí.');
+        }
         if ($user->id === $request->user()->id && $role !== 'admin') {
             return back()->with('error', 'No puedes quitarte a ti mismo el rol de administrador.');
         }
+        $old = $user->role;
         $user->update(['role' => $role]);
+        Audit::log('team.role', $user->email, $old.' → '.$role);
 
         return back()->with('ok', 'Rol actualizado.');
     }

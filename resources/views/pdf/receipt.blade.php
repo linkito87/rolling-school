@@ -51,6 +51,10 @@
         </tr>
       @endforeach
       <tr class="total"><td colspan="3">Total</td><td class="num">{{ money($payment->amount_cents) }}</td></tr>
+      @if ($payment->refunded_cents)
+        <tr><td colspan="3">Devuelto el {{ fmt_date($payment->refunded_at) }}{{ $payment->refund_reason ? ' · '.$payment->refund_reason : '' }}</td><td class="num">−{{ money($payment->refunded_cents) }}</td></tr>
+        <tr class="total"><td colspan="3">Importe neto</td><td class="num">{{ money($payment->amount_cents - $payment->refunded_cents) }}</td></tr>
+      @endif
     </tbody>
   </table>
   <div class="stamp">Pagado</div>

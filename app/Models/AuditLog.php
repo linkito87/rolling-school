@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class AuditLog extends Model
+{
+    public const UPDATED_AT = null;
+
+    protected $fillable = ['user_id', 'action', 'subject', 'details', 'ip'];
+
+    public const ACTIONS = [
+        'login.otp' => 'Entra con código', 'login.passkey' => 'Entra con passkey', 'login.failed' => 'Código erróneo',
+        'passkey.add' => 'Añade passkey', 'passkey.remove' => 'Quita passkey', 'confirm' => 'Confirma identidad',
+        'settings.save' => 'Cambia configuración', 'team.add' => 'Añade al equipo', 'team.role' => 'Cambia rol',
+        'payment.refund' => 'Devuelve un pago', 'payment.cash' => 'Cobra a mano', 'payment.void' => 'Anula un pago',
+        'payment.charge' => 'Cobra con tarjeta', 'payment.hold' => 'Deja pendiente',
+        'session.cancel' => 'Cancela una clase', 'session.restore' => 'Reactiva una clase',
+        'group.disable' => 'Desactiva una clase', 'group.enable' => 'Activa una clase',
+        'holiday.add' => 'Añade festivo', 'holiday.remove' => 'Quita festivo',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function label(): string
+    {
+        return self::ACTIONS[$this->action] ?? $this->action;
+    }
+}

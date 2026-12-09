@@ -8,6 +8,7 @@ use App\Models\Price;
 use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\Audit;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -190,7 +191,8 @@ class Billing
                 'customer' => $user->stripe_customer_id, 'payment_method' => $user->stripe_pm_id,
                 'off_session' => true, 'confirm' => true,
                 'description' => 'Rolling School · '.$payment->summary(),
-                'metadata' => ['payment_id' => $payment->id],
+                'receipt_email' => $user->email,
+                'metadata' => ['payment_id' => $payment->id, 'receipt' => (string) $payment->number],
                 'expand' => ['latest_charge'],
             ], ['idempotency_key' => 'pay-'.$payment->id.'-'.$payment->attempts]);
             $payment->update(['stripe_payment_intent' => $intent->id]);
@@ -238,10 +240,11 @@ class Billing
     /* ---------------- Estados ---------------- */
 
     /** Marca el cobro como pagado y aplica sus efectos. Idempotente (webhook y retorno pueden llegar a la vez). */
-    public function markPaid(Payment $payment, ?string $pmId = null, ?string $method = null, ?object $card = null): void
+    public function markPaid(Payment $payment, ?string $pmId = null, ?string $method = null, ?object $card = null, ?User $collectedBy = null): void
     {
         $claimed = Payment::whereKey($payment->id)->whereIn('status', ['pending', 'failed'])
-            ->update(['status' => 'paid', 'paid_at' => now(), 'method' => $method ? mb_substr($method, 0, 30) : null, 'failure_message' => null]);
+            ->update(['status' => 'paid', 'paid_at' => now(), 'method' => $method ? mb_substr($method, 0, 30) : null, 'failure_message' => null,
+                'collected_by' => $collectedBy?->id]);
         if ($claimed !== 1) {
             return;
         }
@@ -311,7 +314,8 @@ class Billing
             ->whereDate('next_charge_on', '<=', $today)->with('student')->get()
             ->filter(fn (Subscription $s) => $s->student && $s->student->status !== 'cancelled');
 
-        foreach ($due->groupBy(fn ($s) => $s->student->guardian_id) as $guardianId => $subs) {
+        foreach ($due->groupBy(fn ($s) => $s->student->guardian_id.'|'.($s->billing_mode === 'manual' ? 'manual' : 'card')) as $key => $subs) {
+            [$guardianId, $mode] = explode('|', $key);
             $payment = DB::transaction(function () use ($guardianId, $subs) {
                 $payment = Payment::create([
                     'token' => bin2hex(random_bytes(16)), 'user_id' => $guardianId, 'kind' => 'renewal',
@@ -343,6 +347,12 @@ class Billing
 
                 continue;
             }
+            if ($mode === 'manual') {
+                // Cobro manual: la cuota queda pendiente para pagarla en la escuela (o con el enlace).
+                $this->sendPaymentRequest($payment);
+
+                continue;
+            }
             $this->chargeOffSession($payment) ? $ok++ : $ko++;
         }
 
@@ -356,6 +366,51 @@ class Billing
 
         return [$ok, $ko];
     }
+
+    /* ---------------- Devoluciones ---------------- */
+
+    /**
+     * Devuelve todo o parte de un pago. Si se pagó con Stripe, se reembolsa en la tarjeta;
+     * si se cobró a mano, solo se registra (el dinero se devuelve en mano o por transferencia).
+     *
+     * @return array{0: bool, 1: string}
+     */
+    public function refund(Payment $payment, int $cents, string $reason, User $by): array
+    {
+        $payment->refresh();
+        $left = $payment->amount_cents - $payment->refunded_cents;
+        if ($payment->status !== 'paid' || $cents <= 0 || $cents > $left) {
+            return [false, 'Importe no válido: como mucho se pueden devolver '.money(max(0, $left)).'.'];
+        }
+        $viaStripe = $payment->stripe_payment_intent && static::stripeConfigured() && ! in_array($payment->method, self::MANUAL_METHODS, true);
+        if ($viaStripe) {
+            try {
+                $this->stripe()->refunds->create([
+                    'payment_intent' => $payment->stripe_payment_intent, 'amount' => $cents, 'reason' => 'requested_by_customer',
+                    'metadata' => ['payment_id' => $payment->id, 'motivo' => mb_substr($reason, 0, 400), 'por' => $by->email],
+                ], ['idempotency_key' => 'refund-'.$payment->token.'-'.($payment->refunded_cents + $cents)]);
+            } catch (Throwable $e) {
+                Log::error('Devolución '.$payment->id.': '.$e->getMessage());
+
+                return [false, 'Stripe no ha aceptado la devolución: '.$e->getMessage()];
+            }
+        }
+        $total = $payment->refunded_cents + $cents;
+        $payment->update([
+            'refunded_cents' => $total, 'refunded_at' => now(), 'refund_reason' => mb_substr($reason, 0, 250),
+            'refunded_by' => $by->id, 'status' => $total >= $payment->amount_cents ? 'refunded' : 'paid',
+        ]);
+        Audit::log('payment.refund', $payment->number ?: '#'.$payment->id, money($cents).' · '.$reason.($viaStripe ? ' · Stripe' : ' · a mano'));
+        $this->notify($payment->user, 'Te hemos devuelto '.money($cents), [
+            'Hemos devuelto '.money($cents).' del recibo '.$payment->number.' ('.$payment->summary().').',
+            'Motivo: '.$reason,
+            $viaStripe ? 'Lo verás en tu tarjeta en 5 a 10 días, según tu banco.' : 'Te lo devolvemos en la escuela o por transferencia.',
+        ], url('/app/pagos'), 'Ver mis pagos');
+
+        return [true, ($viaStripe ? 'Devolución hecha en la tarjeta: ' : 'Devolución registrada: ').money($cents).'.'];
+    }
+
+    public const MANUAL_METHODS = ['efectivo', 'transferencia', 'bizum', 'datáfono'];
 
     /* ---------------- Bajas ---------------- */
 
@@ -395,6 +450,14 @@ class Billing
     public function sendPaymentRequest(Payment $payment): void
     {
         $payment->loadMissing('items');
+        if ($payment->kind !== 'signup') {
+            $this->notify($payment->user, 'Cuota pendiente: '.money($payment->amount_cents), [
+                'Tienes pendiente el pago de '.money($payment->amount_cents).' ('.$payment->summary().').',
+                'Puedes pagarlo en la escuela (efectivo o transferencia) o con tarjeta desde el enlace.',
+            ], $payment->payUrl(), 'Pagar con tarjeta');
+
+            return;
+        }
         $this->notify($payment->user, 'Completa tu inscripción en Rolling School', [
             'Hemos preparado tu inscripción. Para terminar, solo falta que añadas tu tarjeta y pagues el importe inicial de '.money($payment->amount_cents).'.',
             'Incluye: '.$payment->summary().'.',

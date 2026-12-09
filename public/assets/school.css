@@ -518,3 +518,22 @@ dialog.search::backdrop { background: rgba(10,0,0,.55); }
 .cookies__btns { display: flex; gap: .6rem; justify-content: flex-end; }
 .cookies .btn--ghost { color: #fff; border-color: #fff; background: transparent; }
 @media (prefers-reduced-motion: reduce) { .cookies { transition: none; } }
+
+/* Acceso: passkeys y confirmación */
+.flash--info { background: #E8EEFB; border-color: #2A55B8; color: #1d3f8f; }
+.authsep { display: flex; align-items: center; gap: .8rem; color: var(--muted); font-size: .95rem; margin: 1rem 0 .6rem; }
+.authsep::before, .authsep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.secways { display: grid; gap: .6rem; margin: .6rem 0 0; padding-left: 1.1rem; list-style: disc; }
+.keyrow { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.keyrow small { display: block; }
+.keyrow form { margin: 0; }
+.keyadd { margin-top: 1rem; display: grid; gap: .5rem; max-width: 440px; }
+.confirmbox { max-width: 520px; display: grid; gap: 1rem; }
+.confirmbox__opt { display: grid; gap: .5rem; }
+.seclink { display: flex; justify-content: space-between; align-items: center; gap: 1rem; text-decoration: none; color: inherit; }
+.seclink small { display: block; color: var(--muted); }
+.seclink > span:last-child { font-size: 1.6rem; color: var(--muted); }
+.pwa .seclink small { color: var(--mu); }
+
+/* Motivo de una clase sin clase */
+.sess__why { display: block; color: var(--ink, #1a1a1a); font-weight: 500; }

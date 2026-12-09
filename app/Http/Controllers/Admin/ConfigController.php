@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\Notice;
+use App\Models\AuditLog;
+use App\Support\Audit;
 use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -58,9 +60,20 @@ class ConfigController extends Controller
             'analytics__ga4.regex' => 'El ID de Google Analytics tiene la forma G-XXXXXXXXXX.',
             'analytics__meta_pixel.regex' => 'El ID del píxel de Meta es un número.',
         ]);
+        $changed = array_values(array_filter(array_keys(Settings::FIELDS), fn ($k) => Settings::FIELDS[$k][0] === $group
+            && ($request->filled(str_replace('.', '__', $k)) || $request->has(str_replace('.', '__', $k).'__clear'))));
         Settings::save($group, $request->all());
+        Audit::log('settings.save', Settings::GROUPS[$group], implode(', ', array_map(fn ($k) => Settings::FIELDS[$k][1], $changed)));
 
         return redirect('/admin/configuracion?tab='.$group)->with('ok', 'Guardado.');
+    }
+
+    public function activity(Request $request)
+    {
+        $logs = AuditLog::with('user')->when($request->query('accion'), fn ($q, $v) => $q->where('action', $v))
+            ->latest('id')->paginate(100)->withQueryString();
+
+        return view('admin.activity', ['title' => 'Actividad', 'logs' => $logs]);
     }
 
     public function testMail(Request $request)

@@ -40,7 +40,7 @@
 
 <section class="card" id="abiertos">
   <h2 class="h3">Pagos abiertos <span class="tag">{{ $open->count() }}</span></h2>
-  <p class="small muted">Rechazados por el banco y enlaces de pago sin pagar. Puedes reintentar el cobro con la tarjeta guardada, reenviar el enlace o marcarlo como cobrado si te han pagado en mano.</p>
+  <p class="small muted">Rechazados por el banco y enlaces de pago sin pagar. Puedes reintentar el cobro con la tarjeta guardada, reenviar el enlace, marcarlo como cobrado si te han pagado en mano o dejarlo pendiente para que no se reintente con la tarjeta.</p>
   @forelse ($open as $p)
     <div class="feerow">
       <div class="feerow__main">
@@ -54,7 +54,10 @@
           <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar" data-confirm="¿Cobrar {{ money($p->amount_cents) }} a la tarjeta {{ $p->user->cardLabel() }}?">@csrf<button class="btn btn--sm" type="submit">Cobrar</button></form>
         @endif
         <form method="post" action="/admin/pagos/{{ $p->id }}/reenviar">@csrf<button class="btn btn--sm btn--ghost" type="submit">Reenviar enlace</button></form>
-        <form method="post" action="/admin/pagos/{{ $p->id }}/pagado" data-confirm="¿Marcar como cobrado en efectivo/transferencia?">@csrf<input type="hidden" name="method" value="efectivo"><button class="btn btn--sm btn--ghost" type="submit">Cobrado en mano</button></form>
+        <form method="post" action="/admin/pagos/{{ $p->id }}/pagado" class="inline-form" data-confirm="¿Confirmas que has cobrado {{ money($p->amount_cents) }} en mano?">@csrf
+          <select name="method" aria-label="Cómo ha pagado" style="width:auto">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}">{{ ucfirst($m) }}</option>@endforeach</select>
+          <button class="btn btn--sm btn--ghost" type="submit">Cobrado</button></form>
+        @if ($p->status === 'failed')<form method="post" action="/admin/pagos/{{ $p->id }}/pendiente">@csrf<button class="btn btn--sm btn--ghost" type="submit" title="Deja de reintentar con la tarjeta">Dejar pendiente</button></form>@endif
       </div>
     </div>
   @empty

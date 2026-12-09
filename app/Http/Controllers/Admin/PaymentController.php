@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Services\Billing;
+use App\Support\Audit;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Throwable;
+use Illuminate\Validation\Rule;
 
 class PaymentController extends Controller
 {
@@ -51,6 +51,7 @@ class PaymentController extends Controller
     {
         abort_unless($payment->isOpen(), 409);
         $ok = $this->billing->chargeOffSession($payment);
+        Audit::log('payment.charge', '#'.$payment->id, money($payment->amount_cents).($ok ? ' · cobrado' : ' · rechazado'));
 
         return back()->with($ok ? 'ok' : 'error', $ok ? 'Cobro realizado.' : 'El cobro ha fallado: '.$payment->refresh()->failure_message);
     }
@@ -58,15 +59,28 @@ class PaymentController extends Controller
     public function markPaid(Request $request, Payment $payment)
     {
         abort_unless($payment->isOpen(), 409);
-        $this->billing->markPaid($payment, null, mb_substr((string) $request->input('method', 'efectivo'), 0, 30) ?: 'efectivo');
+        $method = $request->validate(['method' => ['required', Rule::in(Billing::MANUAL_METHODS)]])['method'];
+        $this->billing->markPaid($payment, null, $method, null, $request->user());
+        Audit::log('payment.cash', $payment->refresh()->number ?: '#'.$payment->id, money($payment->amount_cents).' · '.$method);
 
-        return back()->with('ok', 'Pago marcado como cobrado.');
+        return back()->with('ok', 'Cobrado en '.$method.'. Recibo '.$payment->number.' enviado a '.$payment->user->email.'.');
+    }
+
+    /** Un cobro rechazado deja de reintentarse y queda pendiente de pago (p. ej. pagará en la escuela). */
+    public function hold(Payment $payment)
+    {
+        abort_unless($payment->status === 'failed', 409);
+        $payment->update(['status' => 'pending']);
+        Audit::log('payment.hold', $payment->number ?: '#'.$payment->id, money($payment->amount_cents));
+
+        return back()->with('ok', 'El cobro queda pendiente de pago y ya no se reintentará con la tarjeta.');
     }
 
     public function void(Payment $payment)
     {
         abort_unless($payment->isOpen(), 409);
         $payment->update(['status' => 'void']);
+        Audit::log('payment.void', '#'.$payment->id, money($payment->amount_cents));
         foreach ($payment->items()->where('kind', 'period')->with('student.subscription')->get() as $item) {
             if ($item->student?->subscription?->status === 'past_due') {
                 $item->student->subscription->update(['status' => 'active']);
@@ -84,22 +98,24 @@ class PaymentController extends Controller
         return back()->with('ok', 'Enlace de pago enviado a '.$payment->user->email.'.');
     }
 
-    public function refund(Payment $payment)
+    public function refundForm(Payment $payment)
     {
-        abort_unless($payment->status === 'paid', 409);
-        if ($payment->stripe_payment_intent && Billing::stripeConfigured()) {
-            try {
-                $this->billing->stripe()->refunds->create(['payment_intent' => $payment->stripe_payment_intent],
-                    ['idempotency_key' => 'refund-'.$payment->token]);
-            } catch (Throwable $e) {
-                Log::error('Devolución '.$payment->id.': '.$e->getMessage());
+        abort_unless($payment->refundable() > 0, 409);
+        $payment->load('items', 'user');
 
-                return back()->with('error', 'Stripe no ha aceptado la devolución: '.$e->getMessage());
-            }
+        return view('admin.payments.refund', ['title' => 'Devolver pago', 'payment' => $payment]);
+    }
+
+    public function refund(Request $request, Payment $payment)
+    {
+        $data = $request->validate(['amount' => ['required', 'regex:/^\d+([.,]\d{1,2})?$/'], 'reason' => 'required|string|min:4|max:250']);
+        $cents = (int) round((float) str_replace(',', '.', $data['amount']) * 100);
+        [$ok, $msg] = $this->billing->refund($payment, $cents, trim($data['reason']), $request->user());
+        if (! $ok) {
+            return back()->withInput()->with('error', $msg);
         }
-        $payment->update(['status' => 'refunded']);
 
-        return back()->with('ok', 'Pago devuelto.');
+        return redirect('/admin/pagos/'.$payment->id)->with('ok', $msg);
     }
 
     public function receipt(Payment $payment)

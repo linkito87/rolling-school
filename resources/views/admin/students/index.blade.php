@@ -6,7 +6,7 @@
   <div class="actions">
     <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Excel de alumnos</a>
     <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Excel de titulares</a>
-    <a class="btn" href="/admin/alumnos/nuevo">Nuevo alumno</a>
+    <a class="btn" href="/admin/alumnos/nuevo">Nueva alta</a>
   </div>
 </div>
 

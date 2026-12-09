@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\LoginService;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -56,10 +57,15 @@ class AuthController extends Controller
         }
         [$ok, $error] = $this->login->verifyOtp($email, (string) $request->input('code'));
         if (! $ok) {
+            Audit::log('login.failed', $email);
+
             return redirect('/entrar/codigo')->with('error', $error);
         }
         session()->forget('otp_email');
-        $this->login->login(User::forVerifiedEmail($email));
+        $user = User::forVerifiedEmail($email);
+        $this->login->login($user);
+        session(['confirmed_at' => time()]);
+        Audit::log('login.otp', $email, null, $user->id);
 
         return $this->login->redirectAfterLogin();
     }

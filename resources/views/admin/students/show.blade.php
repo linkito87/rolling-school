@@ -140,6 +140,7 @@
               <label class="field"><span>Importe (€) <small>si cambia la tarifa se usa la vigente</small></span><input type="number" step="0.01" name="amount" value="{{ number_format($sub->amount_cents / 100, 2, '.', '') }}"></label>
               <label class="field"><span>Estado</span><select name="status">@foreach (\App\Models\Subscription::STATUSES as $k => $v)<option value="{{ $k }}" @selected($sub->status === $k)>{{ $v }}</option>@endforeach</select></label>
               <label class="field"><span>Próximo cobro</span><input type="date" name="next_charge_on" value="{{ $sub->next_charge_on?->toDateString() }}"></label>
+              <label class="field"><span>Forma de cobro</span><select name="billing_mode">@foreach (\App\Models\Subscription::MODES as $k => $v)<option value="{{ $k }}" @selected($sub->billing_mode === $k)>{{ $v }}</option>@endforeach</select></label>
               <label class="field"><span>Baja programada</span><input type="date" name="ends_on" value="{{ $sub->ends_on?->toDateString() }}"></label>
             </div>
             <button class="btn btn--sm" type="submit">Guardar</button>

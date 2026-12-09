@@ -37,7 +37,23 @@ class User extends Authenticatable
     /** Los emails de ADMIN_EMAILS son siempre administradores, aunque su rol guardado sea otro. */
     public function isAdmin(): bool
     {
-        return $this->role === 'admin' || in_array($this->email, config('school.admins'), true);
+        return $this->role === 'admin' || $this->isSuperAdmin() || in_array($this->email, config('school.admins'), true);
+    }
+
+    /** El superadmin (SUPERADMIN_EMAIL) configura la plataforma y no se le pueden quitar permisos. */
+    public function isSuperAdmin(): bool
+    {
+        return config('school.superadmin') !== '' && $this->email === config('school.superadmin');
+    }
+
+    public function passkeys(): HasMany
+    {
+        return $this->hasMany(Passkey::class)->latest('id');
+    }
+
+    public function roleLabel(): string
+    {
+        return $this->isSuperAdmin() ? 'Superadmin' : (self::ROLES[$this->isAdmin() ? 'admin' : $this->role] ?? $this->role);
     }
 
     public function isMonitor(): bool

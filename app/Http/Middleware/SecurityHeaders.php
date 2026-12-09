@@ -36,6 +36,10 @@ class SecurityHeaders
                 ."form-action 'self'; frame-ancestors 'none'",
         ]);
 
+        if ($request->isSecure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+
         return $response;
     }
 }

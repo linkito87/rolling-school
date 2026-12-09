@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 /** Clase semanal: un día, una hora, una modalidad y un nivel. */
 class ClassGroup extends Model
 {
-    protected $fillable = ['modality', 'level_id', 'weekday', 'starts_at', 'ends_at', 'capacity', 'monitor_id', 'location', 'active'];
+    protected $fillable = ['modality', 'level_id', 'weekday', 'starts_at', 'ends_at', 'capacity', 'monitor_id', 'location', 'active', 'inactive_reason'];
 
     protected function casts(): array
     {
@@ -59,7 +59,12 @@ class ClassGroup extends Model
     {
         $date = Carbon::parse($date)->toDateString();
 
-        return ClassSession::firstOrCreate(['class_group_id' => $this->id, 'date' => $date]);
+        $session = ClassSession::firstOrCreate(['class_group_id' => $this->id, 'date' => $date]);
+        if ($session->wasRecentlyCreated && ($holiday = Holiday::onDate($date))) {
+            $session->update(['cancelled' => true, 'cancel_reason' => $holiday->name, 'cancelled_at' => now(), 'holiday_id' => $holiday->id]);
+        }
+
+        return $session;
     }
 
     /** Próximas fechas de esta clase desde $from (incluido) hasta $to. @return Carbon[] */

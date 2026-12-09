@@ -190,8 +190,12 @@ class PublicController extends Controller
 
             case 'charge.refunded':
                 $payment = Payment::where('stripe_payment_intent', $object->payment_intent)->first();
-                if ($payment && $object->refunded) {
-                    $payment->update(['status' => 'refunded']);
+                if ($payment && (int) $object->amount_refunded > (int) $payment->refunded_cents) {
+                    // También cubre devoluciones hechas directamente en el panel de Stripe.
+                    $payment->update([
+                        'refunded_cents' => (int) $object->amount_refunded, 'refunded_at' => now(),
+                        'status' => (int) $object->amount_refunded >= $payment->amount_cents ? 'refunded' : $payment->status,
+                    ]);
                 }
                 break;
         }

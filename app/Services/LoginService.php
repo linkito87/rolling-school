@@ -69,7 +69,7 @@ class LoginService
     public function login(User $user): void
     {
         $user->last_login_at = now();
-        if (in_array($user->email, config('school.admins'), true)) {
+        if ($user->isSuperAdmin() || in_array($user->email, config('school.admins'), true)) {
             $user->role = 'admin';
         }
         $user->save();

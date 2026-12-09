@@ -38,5 +38,5 @@
 @empty
   <div class="empty"><p>No hay clases {{ $all ? '' : 'tuyas ' }}este día.</p></div>
 @endforelse
-<p class="small center mt"><a href="/cuenta/seguridad">Tu acceso y passkeys</a></p>
+<p class="small center mt"><a href="/cuenta/seguridad">Tu acceso y passkeys</a><span class="instlink" data-inst-open hidden> · <a href="#instalar">Instalar la app</a></span></p>
 @endsection

@@ -76,8 +76,4 @@
   <p class="center"><a class="link" href="/inscripcion">+ Apuntar a otro alumno</a></p>
 @endif
 
-<div class="card install mt" data-install hidden>
-  <div><strong>Instala la app</strong><br><span class="muted small">Tenla a mano en la pantalla de inicio.</span></div>
-  <button type="button" class="btn btn--sm">Instalar</button>
-</div>
 @endsection

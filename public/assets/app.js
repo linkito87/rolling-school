@@ -106,14 +106,6 @@
   if ('serviceWorker' in navigator && document.body.classList.contains('pwa')) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
   }
-  var install = $('[data-install]');
-  if (install) {
-    window.addEventListener('beforeinstallprompt', function (ev) {
-      ev.preventDefault();
-      install.hidden = false;
-      $('button', install).addEventListener('click', function () { ev.prompt(); install.hidden = true; });
-    });
-  }
 
   /* ---------- Portada: cabecera sólida al bajar, vídeo y galería ---------- */
   var top = $('.is-home .top');

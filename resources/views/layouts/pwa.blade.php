@@ -27,7 +27,7 @@ $icons = [
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="{{ $pwa === 'monitor' ? 'RS Monitor' : 'Rolling School' }}">
-<link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/icons/{{ $pwa === 'monitor' ? 'monitor' : 'icon' }}-180.png">
 <link rel="preload" href="/assets/fonts/antonio-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ rd_asset('app.css') }}">
 <link rel="stylesheet" href="{{ rd_asset('school.css') }}">
@@ -47,6 +47,7 @@ $icons = [
   @include('partials.flash')
   @yield('content')
 </main>
+@include('partials.install', ['app' => $pwa === 'monitor' ? 'monitor' : 'app'])
 @if (count($tabs) > 1)
 <nav class="tabbar" aria-label="Secciones">
   @foreach ($tabs as $href => [$label, $icon])
@@ -57,6 +58,7 @@ $icons = [
 </nav>
 @endif
 <script src="{{ rd_asset('app.js') }}" defer></script>
+<script src="{{ rd_asset('install.js') }}" defer></script>
 @if (!empty($stripeJs))<script src="https://js.stripe.com/v3/" defer></script>@endif
 @foreach (($scripts ?? []) as $s)<script src="{{ rd_asset($s) }}" defer></script>@endforeach
 </body>

@@ -24,6 +24,11 @@
   <span aria-hidden="true">›</span>
 </a>
 
+<a class="card seclink instlink" href="#instalar" data-inst-open hidden>
+  <span><strong>Instalar la app</strong><small>Tenla en tu pantalla de inicio, como cualquier app.</small></span>
+  <span aria-hidden="true">›</span>
+</a>
+
 <section class="card">
   <h2 class="h3">Datos del titular</h2>
   <form method="post" action="/app/perfil">

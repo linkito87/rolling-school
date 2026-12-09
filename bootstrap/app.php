@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['role' => EnsureRole::class, 'confirmed' => RequireConfirmed::class]);
         $middleware->web(append: [SecurityHeaders::class, SiteLock::class]);
+        // Preferencias de la barra de instalación: las escribe el navegador (JS), no van cifradas.
+        $middleware->encryptCookies(except: ['rs_install_app', 'rs_install_monitor']);
         $middleware->redirectGuestsTo(fn (Request $request) => '/entrar?next='.rawurlencode($request->getRequestUri()));
         $middleware->trustProxies(at: explode(',', env('TRUSTED_PROXIES', '127.0.0.1'))); // Plesk: nginx delante de Apache
     })

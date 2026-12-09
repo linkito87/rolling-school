@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\ClassGroup;
+use App\Models\ClassSession;
+use App\Models\Level;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+class GroupController extends Controller
+{
+    public function index(Request $request)
+    {
+        $groups = ClassGroup::with('level', 'monitor')->withCount('activeStudents')
+            ->when($request->query('modalidad'), fn ($q, $v) => $q->where('modality', $v))
+            ->orderBy('weekday')->orderBy('starts_at')->get();
+
+        return view('admin.groups.index', ['title' => 'Clases', 'groups' => $groups, 'byDay' => $groups->groupBy('weekday')]);
+    }
+
+    private function form(ClassGroup $group)
+    {
+        $upcoming = [];
+        if ($group->exists) {
+            foreach (array_slice($group->datesBetween(today(), today()->addWeeks(8)), 0, 8) as $d) {
+                $upcoming[] = ['date' => $d, 'session' => ClassSession::findFor($group->id, $d)];
+            }
+        }
+
+        return view('admin.groups.form', [
+            'title' => $group->exists ? 'Editar clase' : 'Nueva clase', 'group' => $group, 'levels' => Level::ordered(),
+            'monitors' => User::whereIn('role', ['monitor', 'admin'])->orderBy('name')->get(),
+            'students' => $group->exists ? $group->students()->with('level')->orderBy('first_name')->get() : collect(),
+            'upcoming' => $upcoming,
+        ]);
+    }
+
+    public function create()
+    {
+        return $this->form(new ClassGroup(['capacity' => 15, 'active' => true, 'weekday' => 1, 'starts_at' => '18:00', 'ends_at' => '19:00', 'modality' => 'clasico']));
+    }
+
+    public function edit(ClassGroup $group)
+    {
+        return $this->form($group);
+    }
+
+    private function validated(Request $request): array
+    {
+        $data = $request->validate([
+            'modality' => ['required', Rule::in(array_keys(config('school.modalities')))],
+            'level_id' => 'nullable|exists:levels,id', 'weekday' => 'required|integer|between:1,7',
+            'starts_at' => 'required|date_format:H:i', 'ends_at' => 'required|date_format:H:i|after:starts_at',
+            'capacity' => 'required|integer|min:1|max:200', 'monitor_id' => 'nullable|exists:users,id', 'location' => 'nullable|string|max:80',
+        ]);
+
+        return $data + ['active' => $request->boolean('active')];
+    }
+
+    public function store(Request $request)
+    {
+        $group = ClassGroup::create($this->validated($request));
+
+        return redirect('/admin/clases/'.$group->id)->with('ok', 'Clase creada.');
+    }
+
+    public function update(Request $request, ClassGroup $group)
+    {
+        $group->update($this->validated($request));
+
+        return back()->with('ok', 'Clase guardada.');
+    }
+
+    public function destroy(ClassGroup $group)
+    {
+        if ($group->students()->exists()) {
+            return back()->with('error', 'Esta clase tiene alumnos: cámbialos de grupo o desactívala.');
+        }
+        $group->delete();
+
+        return redirect('/admin/clases')->with('ok', 'Clase eliminada.');
+    }
+
+    /** Cancela o recupera una fecha concreta (festivos, etc.). */
+    public function toggleSession(ClassGroup $group, string $date)
+    {
+        $session = $group->sessionOn($date);
+        $session->update(['cancelled' => ! $session->cancelled]);
+
+        return back()->with('ok', $session->cancelled ? 'Clase del '.fmt_date($session->date).' cancelada.' : 'Clase del '.fmt_date($session->date).' reactivada.');
+    }
+}

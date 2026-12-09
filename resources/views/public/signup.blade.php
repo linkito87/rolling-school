@@ -1,0 +1,68 @@
+@extends('layouts.app', ['scripts' => ['signup.js']])
+
+@php
+$fee = config('school.enrollment_fee_cents');
+$cfg = ['prices' => $prices, 'fee' => $fee, 'remaining' => $prorata['remaining'], 'weeks' => $prorata['weeks'],
+  'prorataLabel' => 'Cuota '.$prorata['remaining'].'/'.$prorata['weeks'].' semanas de '.$prorata['month'],
+  'modalities' => config('school.modalities')];
+$old = old('students', []);
+@endphp
+
+@section('content')
+<section class="wrap section">
+  <p class="eyebrow eyebrow--amber">Inscripción {{ today()->year }}–{{ today()->year + 1 }}</p>
+  <h1 class="h1">Empieza a patinar</h1>
+  <p class="lead muted">Rellena tus datos y los de cada alumno. Pagas la matrícula y la parte proporcional de este mes, y después te reservamos la clase de prueba.</p>
+
+  <form method="post" action="/inscripcion" class="signup mt" data-signup='@json($cfg)'>
+    @csrf
+    <div>
+      <section class="stepcard">
+        <div class="stepcard__head"><span class="stepcard__n">1</span><div><h2 class="h3 mb-0">Titular</h2><p class="muted small">Quien paga y accede a la app. Si apuntas a un menor, eres su tutor legal.</p></div></div>
+        @if ($me)
+          <div class="as-user">Inscribiendo como <strong>{{ $me->email }}</strong></div>
+        @endif
+        <div class="cols">
+          <label class="field"><span>Nombre y apellidos</span><input type="text" name="name" value="{{ old('name', $me?->name) }}" required maxlength="120" autocomplete="name"></label>
+          @unless ($me)
+            <label class="field"><span>Email</span><input type="email" name="email" value="{{ old('email') }}" required maxlength="190" autocomplete="email" inputmode="email"></label>
+          @endunless
+          <label class="field"><span>Teléfono</span><input type="text" name="phone" value="{{ old('phone', $me?->phone) }}" required maxlength="30" autocomplete="tel" inputmode="tel"></label>
+          <label class="field"><span>DNI / NIE <small>para los recibos</small></span><input type="text" name="tax_id" value="{{ old('tax_id', $me?->tax_id) }}" maxlength="20"></label>
+        </div>
+        <label class="field"><span>Dirección <small>opcional</small></span><input type="text" name="address" value="{{ old('address', $me?->address) }}" maxlength="190" autocomplete="street-address"></label>
+      </section>
+
+      <section class="stepcard">
+        <div class="stepcard__head"><span class="stepcard__n">2</span><div><h2 class="h3 mb-0">Alumnos</h2><p class="muted small">Puedes apuntarte tú, a tus hijos o a ambos.</p></div></div>
+        <div data-students>
+          @foreach ($old as $i => $s)
+            @include('public._kid', ['i' => $i, 's' => $s])
+          @endforeach
+        </div>
+        <button type="button" class="btn btn--ghost btn--block" data-add>+ Añadir otro alumno</button>
+      </section>
+
+      <section class="stepcard">
+        <div class="stepcard__head"><span class="stepcard__n">3</span><h2 class="h3 mb-0">Condiciones</h2></div>
+        <label class="check"><input type="checkbox" name="terms" value="1" required @checked(old('terms'))><span>Acepto las <a href="{{ config('school.business.terms_url') }}" target="_blank" rel="noopener">condiciones de inscripción</a> y la <a href="{{ config('school.business.privacy_url') }}" target="_blank" rel="noopener">política de privacidad</a>, y autorizo el cobro automático de las cuotas el día {{ config('school.billing_day') }} en la tarjeta que añada.</span></label>
+        <label class="check"><input type="checkbox" name="image_consent" value="1" @checked(old('image_consent'))><span>Autorizo el uso de imágenes de las clases en las redes de Rolling Dance <small class="muted">(opcional)</small>.</span></label>
+      </section>
+    </div>
+
+    <aside class="signup__aside">
+      <div class="sum" data-summary>
+        <h2 class="h3">Resumen</h2>
+        <div data-lines></div>
+        <div class="total"><span>Hoy pagas</span><strong data-total>—</strong></div>
+        <button class="btn btn--lg btn--block" type="submit"><span class="spinner"></span><span class="btn__label">Continuar al pago</span></button>
+        <p class="legal">El día {{ config('school.billing_day') }} de cada mes (o de cada trimestre/año) se cobra la cuota en la misma tarjeta. Si empiezas a mitad de mes, se prorratea por semanas.</p>
+      </div>
+    </aside>
+  </form>
+</section>
+
+<template id="student-tpl">
+  @include('public._kid', ['i' => '__i__', 's' => []])
+</template>
+@endsection

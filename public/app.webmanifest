@@ -1,0 +1,16 @@
+{
+  "name": "Rolling School",
+  "short_name": "Rolling School",
+  "description": "Tus clases de patinaje, avisos, recuperaciones y recibos.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FDEFDA",
+  "theme_color": "#0A0000",
+  "lang": "es",
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

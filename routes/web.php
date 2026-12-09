@@ -1,0 +1,104 @@
+<?php
+
+use App\Http\Controllers\Admin;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MemberController;
+use App\Http\Controllers\MonitorController;
+use App\Http\Controllers\PublicController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+/* Candado temporal de la web (ver App\Http\Middleware\SiteLock) */
+Route::post('/acceso', function (Request $request) {
+    if (! password_verify((string) $request->input('password'), (string) config('school.site_lock_hash'))) {
+        return back()->with('error', 'La contraseña no es correcta.');
+    }
+    $request->session()->put('site_unlocked', true);
+
+    return redirect(safe_next($request->input('next'), '/'));
+})->middleware('throttle:10,1');
+
+/* Web pública e inscripción */
+Route::get('/', [PublicController::class, 'home']);
+Route::get('/inscripcion', [PublicController::class, 'signupForm']);
+Route::post('/inscripcion', [PublicController::class, 'signup'])->middleware('throttle:10,1');
+Route::get('/pago/{token}', [PublicController::class, 'pay'])->where('token', '[a-f0-9]{32}');
+Route::post('/api/pago/{token}/intent', [PublicController::class, 'intent'])->where('token', '[a-f0-9]{32}')->middleware('throttle:20,1');
+Route::get('/api/pago/{token}', [PublicController::class, 'payStatus'])->where('token', '[a-f0-9]{32}');
+
+/* Acceso sin contraseña */
+Route::get('/entrar', [AuthController::class, 'loginForm'])->name('login');
+Route::post('/entrar', [AuthController::class, 'sendCode'])->middleware('throttle:10,1');
+Route::get('/entrar/codigo', [AuthController::class, 'codeForm']);
+Route::post('/entrar/codigo', [AuthController::class, 'verifyCode'])->middleware('throttle:15,1');
+Route::post('/entrar/reenviar', [AuthController::class, 'resendCode'])->middleware('throttle:5,1');
+Route::post('/salir', [AuthController::class, 'logout']);
+
+/* App del alumno / titular (PWA) */
+Route::middleware('auth')->prefix('app')->group(function () {
+    Route::get('/', [MemberController::class, 'home']);
+    Route::get('/clases', [MemberController::class, 'classes']);
+    Route::post('/clases/{student}/cancelar', [MemberController::class, 'cancel'])->whereNumber('student');
+    Route::post('/ausencias/{absence}/deshacer', [MemberController::class, 'undo'])->whereNumber('absence');
+    Route::get('/recuperar/{absence}', [MemberController::class, 'recoverForm'])->whereNumber('absence');
+    Route::post('/recuperar/{absence}', [MemberController::class, 'recover'])->whereNumber('absence');
+    Route::post('/recuperar/{absence}/anular', [MemberController::class, 'unrecover'])->whereNumber('absence');
+    Route::get('/pagos', [MemberController::class, 'payments']);
+    Route::get('/recibo/{payment}', [MemberController::class, 'receipt'])->whereNumber('payment');
+    Route::get('/perfil', [MemberController::class, 'profile']);
+    Route::post('/perfil', [MemberController::class, 'saveProfile']);
+    Route::post('/api/tarjeta', [MemberController::class, 'cardIntent'])->middleware('throttle:10,1');
+    Route::post('/api/tarjeta/confirmar', [MemberController::class, 'cardConfirm'])->middleware('throttle:10,1');
+});
+
+/* App del monitor (PWA) */
+Route::middleware(['auth', 'role:monitor'])->prefix('monitor')->group(function () {
+    Route::get('/', [MonitorController::class, 'index']);
+    Route::get('/clase/{group}/{date}', [MonitorController::class, 'session'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/api/check', [MonitorController::class, 'check']);
+    Route::get('/api/buscar', [MonitorController::class, 'search']);
+});
+
+/* Administración */
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('/', [Admin\DashboardController::class, 'index']);
+    Route::post('/cobros/ejecutar', [Admin\DashboardController::class, 'runBilling'])->middleware('throttle:5,1');
+
+    Route::get('/alumnos', [Admin\StudentController::class, 'index']);
+    Route::get('/alumnos/nuevo', [Admin\StudentController::class, 'create']);
+    Route::post('/alumnos', [Admin\StudentController::class, 'store']);
+    Route::get('/alumnos/{student}', [Admin\StudentController::class, 'show'])->whereNumber('student');
+    Route::post('/alumnos/{student}', [Admin\StudentController::class, 'update'])->whereNumber('student');
+    Route::post('/alumnos/{student}/prueba', [Admin\StudentController::class, 'trial'])->whereNumber('student');
+    Route::post('/alumnos/{student}/grupos', [Admin\StudentController::class, 'groups'])->whereNumber('student');
+    Route::post('/alumnos/{student}/suscripcion', [Admin\StudentController::class, 'subscription'])->whereNumber('student');
+    Route::post('/alumnos/{student}/baja', [Admin\StudentController::class, 'cancel'])->whereNumber('student');
+    Route::post('/alumnos/{student}/reactivar', [Admin\StudentController::class, 'reactivate'])->whereNumber('student');
+
+    Route::get('/titulares/{user}', [Admin\UserController::class, 'show'])->whereNumber('user');
+    Route::post('/titulares/{user}', [Admin\UserController::class, 'update'])->whereNumber('user');
+    Route::get('/equipo', [Admin\UserController::class, 'team']);
+    Route::post('/equipo', [Admin\UserController::class, 'addMember']);
+    Route::post('/equipo/{user}/rol', [Admin\UserController::class, 'role'])->whereNumber('user');
+
+    Route::get('/clases', [Admin\GroupController::class, 'index']);
+    Route::get('/clases/nueva', [Admin\GroupController::class, 'create']);
+    Route::post('/clases', [Admin\GroupController::class, 'store']);
+    Route::get('/clases/{group}', [Admin\GroupController::class, 'edit'])->whereNumber('group');
+    Route::post('/clases/{group}', [Admin\GroupController::class, 'update'])->whereNumber('group');
+    Route::post('/clases/{group}/eliminar', [Admin\GroupController::class, 'destroy'])->whereNumber('group');
+    Route::post('/sesiones/{group}/{date}/cancelar', [Admin\GroupController::class, 'toggleSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+
+    Route::get('/pagos', [Admin\PaymentController::class, 'index']);
+    Route::get('/pagos/{payment}', [Admin\PaymentController::class, 'show'])->whereNumber('payment');
+    Route::post('/pagos/{payment}/cobrar', [Admin\PaymentController::class, 'charge'])->whereNumber('payment')->middleware('throttle:10,1');
+    Route::post('/pagos/{payment}/pagado', [Admin\PaymentController::class, 'markPaid'])->whereNumber('payment');
+    Route::post('/pagos/{payment}/anular', [Admin\PaymentController::class, 'void'])->whereNumber('payment');
+    Route::post('/pagos/{payment}/reenviar', [Admin\PaymentController::class, 'resend'])->whereNumber('payment');
+    Route::post('/pagos/{payment}/devolver', [Admin\PaymentController::class, 'refund'])->whereNumber('payment')->middleware('throttle:10,1');
+    Route::get('/pagos/{payment}/recibo', [Admin\PaymentController::class, 'receipt'])->whereNumber('payment');
+
+    Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
+    Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
+    Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);
+});

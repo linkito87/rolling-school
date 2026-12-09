@@ -1,0 +1,59 @@
+@extends('layouts.app', ['scripts' => $stripeJs ? ['pay.js'] : []])
+
+@section('content')
+<section class="wrap section">
+  <div class="paybox">
+    @if ($payment->status === 'paid')
+      <div class="card center">
+        <div class="okmark"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></svg></div>
+        <h1 class="h2">{{ $payment->kind === 'signup' ? '¡Inscripción completada!' : '¡Pago recibido!' }}</h1>
+        <p class="lead muted">Te hemos enviado el recibo {{ $payment->number }} a {{ $payment->user->email }}.</p>
+        @if ($payment->kind === 'signup')
+          <ol class="steps-mini" style="text-align:left">
+            <li><i>1</i><span>Te reservamos una <strong>clase de prueba</strong> y te avisamos por email.</span></li>
+            <li><i>2</i><span>Después te asignamos tu <strong>nivel y grupo</strong>.</span></li>
+            <li><i>3</i><span>Lo verás todo en tu app: clases, avisos, recuperaciones y recibos.</span></li>
+          </ol>
+        @endif
+        <a class="btn btn--lg" href="/app">Abrir mi app</a>
+        <p class="legal">Entra con tu email: te enviaremos un código de acceso.</p>
+      </div>
+    @elseif (in_array($payment->status, ['void', 'refunded'], true))
+      <div class="card center">
+        <h1 class="h2">Este pago ya no está disponible</h1>
+        <p class="muted">Si crees que es un error, escríbenos a {{ config('school.business.email') }}.</p>
+      </div>
+    @else
+      <p class="eyebrow eyebrow--amber">{{ $payment->kind === 'signup' ? 'Último paso' : 'Pago pendiente' }}</p>
+      <h1 class="h1">{{ $payment->kind === 'signup' ? 'Añade tu tarjeta y paga' : 'Paga tu cuota' }}</h1>
+      @if ($payment->status === 'failed' && $payment->failure_message)
+        <div class="alert alert--ko mt-s"><span class="alert__ico">!</span><div><strong>El último intento falló.</strong><br>{{ $payment->failure_message }}</div></div>
+      @endif
+      <div class="receipt mt-s">
+        <div><span class="muted">Titular</span><span>{{ $payment->user->name }} · {{ $payment->user->email }}</span></div>
+        @foreach ($payment->items as $item)
+          <div><span>{{ $item->description }}</span><span>{{ money($item->amount_cents) }}</span></div>
+        @endforeach
+        <div class="receipt__total"><span>Total</span><span>{{ money($payment->amount_cents) }}</span></div>
+      </div>
+
+      @if (request('vuelta'))
+        <div class="card center" data-pay-poll="/api/pago/{{ $payment->token }}">
+          <div class="spinner spinner--big"></div>
+          <p><strong>Confirmando el pago…</strong></p>
+          <p class="muted" data-poll-late hidden>Está tardando más de lo normal. Si el banco ha confirmado el cargo, recibirás el recibo por email en unos minutos.</p>
+        </div>
+      @elseif ($stripeJs)
+        <div class="card" data-stripe="pay" data-intent="/api/pago/{{ $payment->token }}/intent">
+          <div class="pe" data-element></div>
+          <div class="form-error" data-error role="alert" hidden></div>
+          <button type="button" class="btn btn--lg btn--block" data-submit disabled><span class="spinner"></span><span class="btn__label">Pagar {{ money($payment->amount_cents) }}</span></button>
+          <p class="legal">Guardaremos la tarjeta de forma segura en Stripe para cobrar las siguientes cuotas el día {{ config('school.billing_day') }}. Puedes cambiarla cuando quieras desde tu app.</p>
+        </div>
+      @else
+        <div class="alert alert--info"><span class="alert__ico">i</span><div>Los pagos con tarjeta aún no están activos. Contacta con la escuela en {{ config('school.business.phone') }} para completar el pago.</div></div>
+      @endif
+    @endif
+  </div>
+</section>
+@endsection

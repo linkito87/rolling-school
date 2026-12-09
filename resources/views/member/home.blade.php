@@ -1,0 +1,82 @@
+@extends('layouts.pwa')
+
+@section('content')
+<div class="pagehead">
+  <p class="eyebrow">Hola, {{ explode(' ', auth()->user()->name ?: '')[0] ?: 'patinador/a' }}</p>
+  <h1 class="h1">Tu escuela</h1>
+</div>
+
+@foreach ($open as $p)
+  <div class="alert {{ $p->status === 'failed' ? 'alert--ko' : '' }}">
+    <span class="alert__ico">€</span>
+    <div>
+      <h2 class="h3">{{ $p->status === 'failed' ? 'Cobro rechazado' : 'Pago pendiente' }} · {{ money($p->amount_cents) }}</h2>
+      <p>{{ $p->summary() }}</p>
+      @if ($p->failure_message)<p class="small muted">{{ $p->failure_message }}</p>@endif
+      <a class="btn btn--sm" href="{{ $p->payUrl() }}">Pagar ahora</a>
+    </div>
+  </div>
+@endforeach
+
+@forelse ($students as $s)
+  <article class="kidcard">
+    <header class="kidcard__head">
+      <span class="kidcard__avatar">{{ initials($s->fullName()) }}</span>
+      <div>
+        <div class="kidcard__name">{{ $s->first_name }}</div>
+        <div class="kidcard__meta">{{ modality_label($s->modality) }}{{ $s->level ? ' · '.$s->level->name : '' }}</div>
+      </div>
+      <span class="tag">{{ $s->statusLabel() }}</span>
+    </header>
+    <div class="kidcard__body">
+      @if ($s->status === 'pending_payment')
+        <p>Falta completar el pago de la inscripción.</p>
+      @elseif ($s->status === 'trial' && ! $s->trial_session_id)
+        <div class="alert alert--info mb-0"><span class="alert__ico">i</span><div><strong>Estamos preparando tu clase de prueba.</strong><br>Te avisaremos por email con el día y la hora.</div></div>
+      @elseif ($s->status === 'trial')
+        <div class="alert alert--info mb-0"><span class="alert__ico">i</span><div><strong>Después de la prueba</strong> te asignaremos nivel y grupo fijo.</div></div>
+      @elseif ($s->status === 'cancelled')
+        <p class="muted">Este alumno está de baja. Si quieres volver, escríbenos.</p>
+      @endif
+
+      @foreach ($next[$s->id] as $n)
+        <div class="next">
+          @include('member._datebadge', ['date' => $n['date']])
+          <div class="next__main">
+            <strong>{{ $n['kind'] === 'trial' ? 'Clase de prueba' : ($n['kind'] === 'recovery' ? 'Recuperación' : 'Próxima clase') }}</strong>
+            <small>{{ DAY_NAMES[$n['date']->dayOfWeekIso] }} {{ fmt_day($n['date']) }} · {{ $n['group']->time() }}{{ $n['group']->location ? ' · '.$n['group']->location : '' }}</small>
+          </div>
+          @if ($n['session']?->cancelled)<span class="tag tag--ko">Sin clase</span>@endif
+        </div>
+      @endforeach
+
+      @if ($s->subscription)
+        <dl class="facts2">
+          <div><dt>Tarifa</dt><dd>{{ $s->subscription->planLabel() }}</dd></div>
+          <div><dt>Cuota</dt><dd>{{ money($s->subscription->amount_cents) }}</dd></div>
+          <div><dt>Suscripción</dt><dd><span class="tag tag--{{ $s->subscription->status }}">{{ $s->subscription->statusLabel() }}</span></dd></div>
+          <div><dt>Próximo cobro</dt><dd>{{ $s->subscription->ends_on ? 'Baja el '.fmt_date($s->subscription->ends_on) : fmt_date($s->subscription->next_charge_on) }}</dd></div>
+        </dl>
+      @endif
+      @if ($s->status === 'active')
+        <a class="btn btn--ghost btn--sm" href="/app/clases">Ver clases y avisar ausencias</a>
+      @endif
+    </div>
+  </article>
+@empty
+  <div class="empty">
+    <h2 class="h3">Aún no tienes alumnos inscritos</h2>
+    <p class="muted">Inscríbete o apunta a tus hijos para empezar.</p>
+    <a class="btn mt-s" href="/inscripcion">Inscribirme</a>
+  </div>
+@endforelse
+
+@if ($students->isNotEmpty())
+  <p class="center"><a class="link" href="/inscripcion">+ Apuntar a otro alumno</a></p>
+@endif
+
+<div class="card install mt" data-install hidden>
+  <div><strong>Instala la app</strong><br><span class="muted small">Tenla a mano en la pantalla de inicio.</span></div>
+  <button type="button" class="btn btn--sm">Instalar</button>
+</div>
+@endsection

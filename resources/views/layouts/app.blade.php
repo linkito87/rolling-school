@@ -1,0 +1,59 @@
+@php $u = auth()->user(); $biz = config('school.business'); @endphp
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ $title ?? 'Escuela' }} · Rolling School</title>
+<meta name="description" content="Escuela de patinaje clásico y en línea de Rolling Dance en Madrid. Inscríbete, haz tu clase de prueba y empieza a patinar.">
+<meta name="theme-color" content="#0a0000">
+<meta name="csrf" content="{{ csrf_token() }}">
+<link rel="preload" href="/assets/fonts/antonio-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ rd_asset('app.css') }}">
+<link rel="stylesheet" href="{{ rd_asset('school.css') }}">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body class="{{ $bodyClass ?? '' }}">
+<a class="skip" href="#contenido">Saltar al contenido</a>
+<header class="top">
+  <div class="wrap top__in">
+    <a class="brand" href="/" aria-label="Rolling School · Inicio">
+      <img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span>
+    </a>
+    <nav class="top__nav" aria-label="Principal">
+      <a href="/#tarifas" class="hide-sm">Tarifas</a>
+      @if ($u)
+        @if ($u->isAdmin())<a href="/admin">Admin</a>@elseif ($u->isMonitor())<a href="/monitor">Monitor</a>@endif
+        <a class="btn btn--sm" href="/app">Mi app</a>
+      @else
+        <a href="/entrar">Entrar</a>
+        <a class="btn btn--sm hide-sm" href="/inscripcion">Inscríbete</a>
+      @endif
+    </nav>
+  </div>
+</header>
+
+<main id="contenido">
+  <div class="wrap">@include('partials.flash')</div>
+  @yield('content')
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__in">
+    <div>
+      <div class="brand brand--foot"><img class="brand__logo brand__logo--lg" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"></div>
+      <p>{{ $biz['address'] ?? '' }}</p>
+      <p><a href="tel:{{ preg_replace('/\s+/', '', $biz['phone'] ?? '') }}">{{ $biz['phone'] ?? '' }}</a> · <a href="mailto:{{ $biz['email'] ?? '' }}">{{ $biz['email'] ?? '' }}</a></p>
+    </div>
+    <nav class="foot__links" aria-label="Legal">
+      <a href="{{ $biz['website'] ?? '#' }}">rollingdance.com</a>
+      <a href="{{ $biz['terms_url'] ?? '#' }}">Aviso legal</a>
+      <a href="{{ $biz['privacy_url'] ?? '#' }}">Privacidad</a>
+    </nav>
+  </div>
+</footer>
+<script src="{{ rd_asset('app.js') }}" defer></script>
+@if (!empty($stripeJs))<script src="https://js.stripe.com/v3/" defer></script>@endif
+@foreach (($scripts ?? []) as $s)<script src="{{ rd_asset($s) }}" defer></script>@endforeach
+</body>
+</html>

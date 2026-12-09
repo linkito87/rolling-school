@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
+
+class Student extends Model
+{
+    protected $fillable = ['guardian_id', 'is_self', 'first_name', 'last_name', 'birthdate', 'email', 'phone', 'modality',
+        'level_id', 'status', 'trial_session_id', 'notes', 'health_notes', 'image_consent'];
+
+    public const STATUSES = [
+        'pending_payment' => 'Pendiente de pago', 'trial' => 'Clase de prueba', 'active' => 'Activo', 'cancelled' => 'De baja',
+    ];
+
+    protected function casts(): array
+    {
+        return ['birthdate' => 'date', 'is_self' => 'boolean', 'image_consent' => 'boolean'];
+    }
+
+    public function guardian(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'guardian_id');
+    }
+
+    public function level(): BelongsTo
+    {
+        return $this->belongsTo(Level::class);
+    }
+
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
+    }
+
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(ClassGroup::class)->withPivot('since')->orderBy('weekday')->orderBy('starts_at');
+    }
+
+    public function trialSession(): BelongsTo
+    {
+        return $this->belongsTo(ClassSession::class, 'trial_session_id');
+    }
+
+    public function absences(): HasMany
+    {
+        return $this->hasMany(Absence::class)->latest('id');
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class)->latest('checked_at');
+    }
+
+    public function fullName(): string
+    {
+        return trim($this->first_name.' '.$this->last_name);
+    }
+
+    public function age(): ?int
+    {
+        return $this->birthdate?->age;
+    }
+
+    public function isMinor(): bool
+    {
+        return $this->birthdate !== null && $this->birthdate->age < config('school.adult_age');
+    }
+
+    public function statusLabel(): string
+    {
+        if ($this->status === 'trial') {
+            return $this->trial_session_id ? 'Prueba asignada' : 'Prueba por asignar';
+        }
+
+        return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    /** Recuperaciones disponibles (avisos sin recuperar y en plazo). */
+    public function openAbsences()
+    {
+        return $this->absences()->whereNull('recovery_session_id')->whereDate('recover_until', '>=', today())->with('session.group')->get();
+    }
+
+    /** Avisos de ausencia hechos en el mes natural de $date. */
+    public function absencesInMonth(Carbon $date): int
+    {
+        return $this->absences()->whereBetween('created_at', [$date->copy()->startOfMonth(), $date->copy()->endOfMonth()])->count();
+    }
+
+    /** Próximas clases (fijas y recuperaciones reservadas) en los próximos $days días. */
+    public function upcomingSessions(int $days = 28): array
+    {
+        $from = today();
+        $to = today()->addDays($days);
+        $out = [];
+        if ($this->status === 'active') {
+            foreach ($this->groups()->with('level')->where('active', true)->get() as $group) {
+                foreach ($group->datesBetween($from, $to) as $date) {
+                    $session = ClassSession::findFor($group->id, $date);
+                    $out[] = ['group' => $group, 'date' => $date, 'session' => $session, 'kind' => 'regular',
+                        'absence' => $session ? $this->absences()->where('class_session_id', $session->id)->first() : null];
+                }
+            }
+        }
+        $recoveries = $this->absences()->whereNotNull('recovery_session_id')->with('recoverySession.group.level')->get();
+        foreach ($recoveries as $a) {
+            $s = $a->recoverySession;
+            if ($s && $s->date->between($from, $to)) {
+                $out[] = ['group' => $s->group, 'date' => $s->date, 'session' => $s, 'kind' => 'recovery', 'absence' => $a];
+            }
+        }
+        if ($this->status === 'trial' && $this->trialSession && ! $this->trialSession->date->isBefore($from)) {
+            $s = $this->trialSession;
+            $out[] = ['group' => $s->group, 'date' => $s->date, 'session' => $s, 'kind' => 'trial', 'absence' => null];
+        }
+        usort($out, fn ($a, $b) => [$a['date']->timestamp, $a['group']->starts_at] <=> [$b['date']->timestamp, $b['group']->starts_at]);
+
+        return $out;
+    }
+}

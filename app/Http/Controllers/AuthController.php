@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Services\LoginService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class AuthController extends Controller
+{
+    public function __construct(private LoginService $login) {}
+
+    /* ---------- Email + código de un solo uso ---------- */
+
+    public function loginForm(Request $request)
+    {
+        $next = safe_next($request->query('next'), '');
+        if (Auth::check()) {
+            return $this->login->redirectAfterLogin();
+        }
+        session(['next' => $next ?: null]);
+
+        return view('auth.login', ['title' => 'Entrar', 'email' => (string) $request->query('email'), 'next' => $next]);
+    }
+
+    public function sendCode(Request $request)
+    {
+        $email = User::normalizeEmail((string) $request->input('email'));
+        if (strlen($email) > 190 || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return redirect('/entrar')->with('error', 'Escribe un email válido.');
+        }
+        [$ok, $error] = $this->login->sendOtp($email, $request->ip());
+        if (! $ok) {
+            return redirect('/entrar?email='.rawurlencode($email))->with('error', $error);
+        }
+        session(['otp_email' => $email]);
+
+        return redirect('/entrar/codigo');
+    }
+
+    public function codeForm()
+    {
+        if (! session('otp_email')) {
+            return redirect('/entrar');
+        }
+
+        return view('auth.code', ['title' => 'Introduce tu código', 'email' => session('otp_email')]);
+    }
+
+    public function verifyCode(Request $request)
+    {
+        $email = session('otp_email');
+        if (! $email) {
+            return redirect('/entrar');
+        }
+        [$ok, $error] = $this->login->verifyOtp($email, (string) $request->input('code'));
+        if (! $ok) {
+            return redirect('/entrar/codigo')->with('error', $error);
+        }
+        session()->forget('otp_email');
+        $this->login->login(User::forVerifiedEmail($email));
+
+        return $this->login->redirectAfterLogin();
+    }
+
+    public function resendCode(Request $request)
+    {
+        $email = session('otp_email');
+        if (! $email) {
+            return redirect('/entrar');
+        }
+        [$ok, $error] = $this->login->sendOtp($email, $request->ip());
+
+        return redirect('/entrar/codigo')->with($ok ? 'ok' : 'error', $ok ? 'Te hemos enviado un código nuevo.' : $error);
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/');
+    }
+}

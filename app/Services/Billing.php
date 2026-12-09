@@ -1,0 +1,408 @@
+<?php
+
+namespace App\Services;
+
+use App\Mail\Notice;
+use App\Models\Payment;
+use App\Models\Price;
+use App\Models\Student;
+use App\Models\Subscription;
+use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Stripe\Exception\CardException;
+use Stripe\PaymentIntent;
+use Stripe\StripeClient;
+use Throwable;
+
+/**
+ * Cobros: alta (matrícula + prorrata), cuotas del día 5, reintentos y recibos.
+ * Stripe guarda la tarjeta del titular y los cobros recurrentes se hacen «off-session» con ella.
+ */
+class Billing
+{
+    public static function stripeConfigured(): bool
+    {
+        return (bool) config('services.stripe.key') && (bool) config('services.stripe.secret');
+    }
+
+    public function stripe(): StripeClient
+    {
+        return new StripeClient(config('services.stripe.secret'));
+    }
+
+    /* ---------------- Alta ---------------- */
+
+    /** Crea la suscripción (pendiente) de un alumno con la tarifa vigente. */
+    public function subscribe(Student $student, int $weekly, string $period): Subscription
+    {
+        $price = Price::for($student->modality, $weekly, $period);
+        abort_unless($price, 422, 'No hay tarifa para esa combinación.');
+
+        return Subscription::updateOrCreate(['student_id' => $student->id], [
+            'weekly' => $weekly, 'period' => $period, 'amount_cents' => $price->amount_cents, 'status' => 'incomplete',
+        ]);
+    }
+
+    /**
+     * Cobro de alta de uno o varios alumnos del mismo titular: matrícula (opcional) + parte proporcional del mes en curso.
+     *
+     * @param  Collection<int, Student>|Student[]  $students
+     */
+    public function createSignupPayment(User $payer, iterable $students, bool $withEnrollment, ?User $by = null): Payment
+    {
+        return DB::transaction(function () use ($payer, $students, $withEnrollment, $by) {
+            $payment = Payment::create([
+                'token' => bin2hex(random_bytes(16)), 'user_id' => $payer->id, 'kind' => 'signup',
+                'amount_cents' => 0, 'status' => 'pending', 'created_by' => $by?->id,
+            ]);
+            foreach ($students as $student) {
+                if ($withEnrollment && config('school.enrollment_fee_cents') > 0) {
+                    $payment->items()->create([
+                        'student_id' => $student->id, 'kind' => 'enrollment',
+                        'description' => 'Matrícula · '.$student->first_name, 'amount_cents' => config('school.enrollment_fee_cents'),
+                    ]);
+                }
+                $payment->items()->create(['student_id' => $student->id, 'kind' => 'prorata', 'description' => '', 'amount_cents' => 0]);
+            }
+            $this->refreshProrata($payment);
+
+            return $payment;
+        });
+    }
+
+    /** Recalcula la prorrata con la fecha de hoy (el titular puede pagar días después de que el admin cree el alta). */
+    public function refreshProrata(Payment $payment): void
+    {
+        if ($payment->status !== 'pending' || $payment->kind !== 'signup') {
+            return;
+        }
+        $today = today();
+        foreach ($payment->items()->where('kind', 'prorata')->with('student.subscription')->get() as $item) {
+            $sub = $item->student?->subscription;
+            if (! $sub) {
+                continue;
+            }
+            $item->update([
+                'amount_cents' => Proration::amount($sub->amount_cents, $sub->months(), $today),
+                'description' => 'Cuota '.$item->student->first_name.' · '.Proration::label($today),
+                'period_start' => $today->toDateString(), 'period_end' => $today->copy()->endOfMonth()->toDateString(),
+            ]);
+        }
+        $payment->update(['amount_cents' => (int) $payment->items()->sum('amount_cents')]);
+    }
+
+    /* ---------------- Stripe ---------------- */
+
+    public function ensureCustomer(User $user): string
+    {
+        if ($user->stripe_customer_id) {
+            return $user->stripe_customer_id;
+        }
+        $customer = $this->stripe()->customers->create([
+            'email' => $user->email, 'name' => $user->name, 'phone' => $user->phone,
+            'metadata' => ['user_id' => $user->id],
+        ]);
+        $user->update(['stripe_customer_id' => $customer->id]);
+
+        return $customer->id;
+    }
+
+    /** PaymentIntent para pagar en la web (guarda la tarjeta para los siguientes cobros). */
+    public function intentFor(Payment $payment): PaymentIntent
+    {
+        $stripe = $this->stripe();
+        if ($payment->stripe_payment_intent) {
+            $intent = $stripe->paymentIntents->retrieve($payment->stripe_payment_intent);
+            if (in_array($intent->status, ['requires_payment_method', 'requires_confirmation', 'requires_action'], true)) {
+                if ($intent->amount !== $payment->amount_cents) {
+                    $intent = $stripe->paymentIntents->update($intent->id, ['amount' => $payment->amount_cents]);
+                }
+
+                return $intent;
+            }
+            if ($intent->status === 'succeeded' || $intent->status === 'processing') {
+                return $intent;
+            }
+        }
+        $intent = $stripe->paymentIntents->create([
+            'amount' => $payment->amount_cents,
+            'currency' => 'eur',
+            'customer' => $this->ensureCustomer($payment->user),
+            'setup_future_usage' => 'off_session',
+            'payment_method_types' => ['card'],
+            'description' => 'Rolling School · '.$payment->summary(),
+            'receipt_email' => $payment->user->email,
+            'metadata' => ['payment_id' => $payment->id],
+        ]);
+        $payment->update(['stripe_payment_intent' => $intent->id]);
+
+        return $intent;
+    }
+
+    /** Comprueba en Stripe si el cobro ya está hecho (por si el webhook tarda). */
+    public function sync(Payment $payment): Payment
+    {
+        if ($payment->isOpen() && $payment->stripe_payment_intent && static::stripeConfigured()) {
+            try {
+                $intent = $this->stripe()->paymentIntents->retrieve($payment->stripe_payment_intent, ['expand' => ['latest_charge']]);
+                $this->applyIntent($payment, $intent);
+            } catch (Throwable $e) {
+                Log::warning('Stripe sync '.$payment->id.': '.$e->getMessage());
+            }
+        }
+
+        return $payment->refresh();
+    }
+
+    public function applyIntent(Payment $payment, PaymentIntent $intent): void
+    {
+        if ($intent->status === 'succeeded' && $intent->amount_received >= $payment->amount_cents) {
+            $card = $intent->latest_charge->payment_method_details->card ?? null;
+            $this->markPaid($payment, is_string($intent->payment_method) ? $intent->payment_method : null,
+                $card ? ($card->wallet->type ?? $card->brand) : 'tarjeta', $card);
+        }
+    }
+
+    /** Cobro automático con la tarjeta guardada. */
+    public function chargeOffSession(Payment $payment): bool
+    {
+        $user = $payment->user;
+        $payment->update(['attempts' => $payment->attempts + 1, 'last_attempt_at' => now()]);
+        if ($payment->amount_cents <= 0) {
+            $this->markPaid($payment, null, 'sin cargo');
+
+            return true;
+        }
+        if (! static::stripeConfigured() || ! $user->stripe_customer_id || ! $user->stripe_pm_id) {
+            $this->markFailed($payment, 'No hay ninguna tarjeta guardada.');
+
+            return false;
+        }
+        try {
+            $intent = $this->stripe()->paymentIntents->create([
+                'amount' => $payment->amount_cents, 'currency' => 'eur',
+                'customer' => $user->stripe_customer_id, 'payment_method' => $user->stripe_pm_id,
+                'off_session' => true, 'confirm' => true,
+                'description' => 'Rolling School · '.$payment->summary(),
+                'metadata' => ['payment_id' => $payment->id],
+                'expand' => ['latest_charge'],
+            ], ['idempotency_key' => 'pay-'.$payment->id.'-'.$payment->attempts]);
+            $payment->update(['stripe_payment_intent' => $intent->id]);
+            if ($intent->status === 'succeeded') {
+                $this->applyIntent($payment, $intent);
+
+                return true;
+            }
+            $this->markFailed($payment, 'El banco pide confirmar el pago.');
+        } catch (CardException $e) {
+            $intentId = $e->getError()->payment_intent->id ?? null;
+            if ($intentId) {
+                $payment->update(['stripe_payment_intent' => $intentId]);
+            }
+            $this->markFailed($payment, $e->getMessage());
+        } catch (Throwable $e) {
+            Log::error('Cobro '.$payment->id.': '.$e->getMessage());
+            $this->markFailed($payment, 'Error al contactar con el banco.');
+        }
+
+        return false;
+    }
+
+    /** Guarda la tarjeta como predeterminada del titular. */
+    public function rememberCard(User $user, string $pmId, ?object $card = null): void
+    {
+        try {
+            if (! $card && static::stripeConfigured()) {
+                $card = $this->stripe()->paymentMethods->retrieve($pmId)->card;
+            }
+            if (static::stripeConfigured() && $user->stripe_customer_id) {
+                $this->stripe()->customers->update($user->stripe_customer_id, ['invoice_settings' => ['default_payment_method' => $pmId]]);
+            }
+        } catch (Throwable $e) {
+            Log::warning('Tarjeta '.$user->id.': '.$e->getMessage());
+        }
+        $user->update([
+            'stripe_pm_id' => $pmId,
+            'card_brand' => $card->brand ?? null,
+            'card_last4' => $card->last4 ?? null,
+            'card_exp' => isset($card->exp_month) ? sprintf('%02d/%d', $card->exp_month, $card->exp_year) : null,
+        ]);
+    }
+
+    /* ---------------- Estados ---------------- */
+
+    /** Marca el cobro como pagado y aplica sus efectos. Idempotente (webhook y retorno pueden llegar a la vez). */
+    public function markPaid(Payment $payment, ?string $pmId = null, ?string $method = null, ?object $card = null): void
+    {
+        $claimed = Payment::whereKey($payment->id)->whereIn('status', ['pending', 'failed'])
+            ->update(['status' => 'paid', 'paid_at' => now(), 'method' => $method ? mb_substr($method, 0, 30) : null, 'failure_message' => null]);
+        if ($claimed !== 1) {
+            return;
+        }
+        $payment->refresh();
+        $payment->update(['number' => 'R'.$payment->paid_at->format('Y').'-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT)]);
+        if ($pmId) {
+            $this->rememberCard($payment->user, $pmId, $card);
+        }
+
+        foreach ($payment->items()->with('student.subscription')->get() as $item) {
+            $student = $item->student;
+            $sub = $student?->subscription;
+            if (! $student || ! $sub) {
+                continue;
+            }
+            if ($payment->kind === 'signup' && $item->kind === 'prorata') {
+                if ($student->status === 'pending_payment') {
+                    $student->update(['status' => $student->groups()->exists() ? 'active' : 'trial']);
+                }
+                $sub->update([
+                    'status' => 'active',
+                    'current_period_start' => $item->period_start, 'current_period_end' => $item->period_end,
+                    'next_charge_on' => $this->chargeDateAfter($item->period_end ?? today()),
+                ]);
+            } elseif ($item->kind === 'period' && $sub->status === 'past_due') {
+                $sub->update(['status' => 'active']);
+            }
+        }
+        $this->sendReceipt($payment);
+    }
+
+    public function markFailed(Payment $payment, string $message): void
+    {
+        $payment->update(['status' => 'failed', 'failure_message' => mb_substr($message, 0, 250)]);
+        foreach ($payment->items()->where('kind', 'period')->with('student.subscription')->get() as $item) {
+            $item->student?->subscription?->update(['status' => 'past_due']);
+        }
+        $this->notify($payment->user, 'No hemos podido cobrar tu cuota', [
+            'Hemos intentado cobrar '.money($payment->amount_cents).' ('.$payment->summary().') y el banco lo ha rechazado: '.$message,
+            'Puedes pagarlo ahora con otra tarjeta desde el enlace. Si no, lo volveremos a intentar en unos días.',
+        ], $payment->payUrl(), 'Pagar ahora');
+    }
+
+    /** Día de cobro del mes siguiente al fin de periodo. */
+    public function chargeDateAfter(Carbon $periodEnd): Carbon
+    {
+        return $periodEnd->copy()->addDay()->startOfMonth()->day(config('school.billing_day'));
+    }
+
+    /* ---------------- Cuotas del día 5 ---------------- */
+
+    /** Genera y cobra las cuotas vencidas. Devuelve [cobrados, fallidos]. */
+    public function runRenewals(?Carbon $today = null): array
+    {
+        $today ??= today();
+        $ok = $ko = 0;
+
+        // Bajas programadas: se cierran al llegar la fecha.
+        Subscription::whereNotNull('ends_on')->whereDate('ends_on', '<', $today)->where('status', '!=', 'cancelled')
+            ->with('student')->get()->each(fn (Subscription $s) => $this->cancel($s->student));
+
+        $due = Subscription::whereIn('status', ['active'])->whereNotNull('next_charge_on')
+            ->whereDate('next_charge_on', '<=', $today)->with('student')->get()
+            ->filter(fn (Subscription $s) => $s->student && $s->student->status !== 'cancelled');
+
+        foreach ($due->groupBy(fn ($s) => $s->student->guardian_id) as $guardianId => $subs) {
+            $payment = DB::transaction(function () use ($guardianId, $subs) {
+                $payment = Payment::create([
+                    'token' => bin2hex(random_bytes(16)), 'user_id' => $guardianId, 'kind' => 'renewal',
+                    'amount_cents' => 0, 'status' => 'pending',
+                ]);
+                foreach ($subs as $sub) {
+                    $start = $sub->next_charge_on->copy()->startOfMonth();
+                    $end = $start->copy()->addMonths($sub->months() - 1)->endOfMonth();
+                    if ($sub->ends_on && $sub->ends_on->lt($start)) {
+                        continue;
+                    }
+                    $label = $sub->months() === 1 ? fmt_month($start) : fmt_month($start).' – '.fmt_month($end);
+                    $payment->items()->create([
+                        'student_id' => $sub->student_id, 'kind' => 'period', 'amount_cents' => $sub->amount_cents,
+                        'description' => 'Cuota '.$sub->student->first_name.' · '.$label,
+                        'period_start' => $start->toDateString(), 'period_end' => $end->toDateString(),
+                    ]);
+                    $sub->update([
+                        'current_period_start' => $start, 'current_period_end' => $end,
+                        'next_charge_on' => $this->chargeDateAfter($end),
+                    ]);
+                }
+                $payment->update(['amount_cents' => (int) $payment->items()->sum('amount_cents')]);
+
+                return $payment;
+            });
+            if (! $payment->items()->exists()) {
+                $payment->delete();
+
+                continue;
+            }
+            $this->chargeOffSession($payment) ? $ok++ : $ko++;
+        }
+
+        // Reintentos de cobros fallidos
+        $retry = Payment::where('status', 'failed')->where('kind', 'renewal')
+            ->where('attempts', '<', config('school.max_attempts'))
+            ->where('last_attempt_at', '<=', now()->subDays(config('school.retry_after_days')))->get();
+        foreach ($retry as $payment) {
+            $this->chargeOffSession($payment) ? $ok++ : $ko++;
+        }
+
+        return [$ok, $ko];
+    }
+
+    /* ---------------- Bajas ---------------- */
+
+    public function cancel(Student $student): void
+    {
+        $student->update(['status' => 'cancelled']);
+        $student->subscription?->update(['status' => 'cancelled', 'next_charge_on' => null]);
+        $student->groups()->detach();
+    }
+
+    /* ---------------- Recibos y avisos ---------------- */
+
+    public function receiptPdf(Payment $payment)
+    {
+        $payment->loadMissing('items.student', 'user');
+
+        return Pdf::loadView('pdf.receipt', ['payment' => $payment, 'biz' => config('school.business')])->setPaper('a4');
+    }
+
+    public function sendReceipt(Payment $payment): void
+    {
+        $lines = ['Hemos recibido tu pago de '.money($payment->amount_cents).'. Te adjuntamos el recibo '.$payment->number.'.'];
+        if ($payment->kind === 'signup') {
+            $lines[] = 'Bienvenido/a a Rolling School. El siguiente paso es la clase de prueba: en breve te avisaremos de la fecha y la hora, y después te asignaremos tu grupo según el nivel.';
+        }
+        $pdf = null;
+        try {
+            $pdf = $this->receiptPdf($payment)->output();
+        } catch (Throwable $e) {
+            Log::warning('PDF recibo '.$payment->id.': '.$e->getMessage());
+        }
+        $this->notify($payment->user, $payment->kind === 'signup' ? '¡Inscripción completada!' : 'Pago recibido', $lines,
+            url('/app'), 'Abrir mi app', $pdf ? ['recibo-'.$payment->number.'.pdf' => $pdf] : []);
+    }
+
+    /** Envía el enlace de pago al titular (altas creadas por el admin o cobros pendientes). */
+    public function sendPaymentRequest(Payment $payment): void
+    {
+        $payment->loadMissing('items');
+        $this->notify($payment->user, 'Completa tu inscripción en Rolling School', [
+            'Hemos preparado tu inscripción. Para terminar, solo falta que añadas tu tarjeta y pagues el importe inicial de '.money($payment->amount_cents).'.',
+            'Incluye: '.$payment->summary().'.',
+            'Las siguientes cuotas se cobrarán automáticamente el día '.config('school.billing_day').' de cada mes en esa tarjeta.',
+        ], $payment->payUrl(), 'Pagar y completar');
+    }
+
+    public function notify(User $user, string $title, array $lines, ?string $url = null, ?string $cta = null, array $attachments = []): void
+    {
+        try {
+            Mail::to($user->email)->send(new Notice($title, $lines, $url, $cta, $attachments));
+        } catch (Throwable $e) {
+            Log::error('Email a '.$user->email.' ('.$title.'): '.$e->getMessage());
+        }
+    }
+}

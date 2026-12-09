@@ -1,0 +1,85 @@
+@extends('layouts.admin')
+
+@section('content')
+<div class="adm__head">
+  <h1 class="h1">Resumen</h1>
+  <div class="actions">
+    <a class="btn btn--sm" href="/admin/alumnos/nuevo">+ Nuevo alumno</a>
+    <a class="btn btn--sm btn--ghost" href="/admin/clases/nueva">+ Nueva clase</a>
+  </div>
+</div>
+
+@unless ($stripe)
+  <div class="alert alert--ko"><span class="alert__ico">!</span><div><strong>Stripe no está configurado.</strong> Rellena STRIPE_KEY, STRIPE_SECRET y STRIPE_WEBHOOK_SECRET en el .env para cobrar con tarjeta.</div></div>
+@endunless
+
+<div class="kpis">
+  <a class="kpi" href="/admin/alumnos?estado=active"><span>Alumnos activos</span><strong>{{ $kpi['active'] }}</strong></a>
+  <a class="kpi" href="/admin/alumnos?estado=trial"><span>En prueba</span><strong>{{ $kpi['trial'] }}</strong></a>
+  <a class="kpi" href="/admin/alumnos?estado=pending_payment"><span>Pendientes de pago</span><strong>{{ $kpi['pending'] }}</strong></a>
+  <a class="kpi" href="/admin/alumnos?cuota=past_due"><span>Impagados</span><strong>{{ $kpi['past_due'] }}</strong></a>
+  <div class="kpi"><span>Cobrado este mes</span><strong>{{ money($kpi['income']) }}</strong></div>
+  <div class="kpi"><span>Próximo cobro</span><strong class="kpi__sm">{{ fmt_date($nextBilling) }}</strong><small>{{ money($kpi['expected']) }} previstos</small></div>
+</div>
+
+<div class="adm__grid">
+  <div>
+    <section class="card">
+      <h2 class="h3">Clases de prueba por asignar <span class="tag">{{ $trialsToAssign->count() }}</span></h2>
+      @forelse ($trialsToAssign as $s)
+        <div class="row row--between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
+          <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><br><small class="muted">{{ modality_label($s->modality) }} · {{ $s->age() !== null ? $s->age().' años' : '' }} · inscrito {{ fmt_date($s->created_at) }}</small></div>
+          <a class="btn btn--sm" href="/admin/alumnos/{{ $s->id }}#prueba">Asignar prueba</a>
+        </div>
+      @empty
+        <p class="muted">No hay alumnos esperando clase de prueba.</p>
+      @endforelse
+    </section>
+
+    <section class="card">
+      <h2 class="h3">Prueba hecha · falta nivel y grupo <span class="tag">{{ $trialsDone->count() }}</span></h2>
+      @forelse ($trialsDone as $s)
+        <div class="row row--between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
+          <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><br><small class="muted">Prueba: {{ $s->trialSession->label() }} · {{ modality_label($s->modality) }}</small></div>
+          <a class="btn btn--sm btn--ghost" href="/admin/alumnos/{{ $s->id }}#grupos">Asignar grupo</a>
+        </div>
+      @empty
+        <p class="muted">Nada pendiente.</p>
+      @endforelse
+    </section>
+
+    <section class="card">
+      <h2 class="h3">Cobros fallidos</h2>
+      @forelse ($failed as $p)
+        <div class="row row--between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
+          <div><a href="/admin/pagos/{{ $p->id }}"><strong>{{ money($p->amount_cents) }}</strong> · {{ $p->user->displayName() }}</a><br><small class="muted">{{ $p->failure_message }} · {{ $p->attempts }} intentos</small></div>
+          <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar">@csrf<button class="btn btn--sm btn--ghost" type="submit">Reintentar</button></form>
+        </div>
+      @empty
+        <p class="muted">Sin cobros fallidos. 🎉</p>
+      @endforelse
+    </section>
+  </div>
+
+  <div>
+    <section class="card">
+      <h2 class="h3">Hoy · {{ DAY_NAMES[today()->dayOfWeekIso] }}</h2>
+      @forelse ($today as $g)
+        <a class="gcard gcard--{{ $g->modality }}" href="/monitor/clase/{{ $g->id }}/{{ today()->toDateString() }}">
+          <strong>{{ $g->time() }} · {{ $g->level?->name ?? 'Todos' }}</strong>
+          <small>{{ modality_label($g->modality) }}{{ $g->monitor ? ' · '.$g->monitor->displayName() : '' }}</small>
+        </a>
+      @empty
+        <p class="muted">Hoy no hay clases.</p>
+      @endforelse
+      <a class="btn btn--sm btn--ghost mt-s" href="/monitor">Pasar lista</a>
+    </section>
+
+    <section class="card">
+      <h2 class="h3">Cobros automáticos</h2>
+      <p class="small">Se ejecutan solos cada día a las 9:00 (tarea programada de Plesk). Cobran las cuotas cuyo día de cobro ya ha llegado y reintentan las fallidas cada {{ config('school.retry_after_days') }} días.</p>
+      <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Ejecutar ahora los cobros pendientes?">@csrf<button class="btn btn--sm btn--ghost" type="submit">Ejecutar ahora</button></form>
+    </section>
+  </div>
+</div>
+@endsection

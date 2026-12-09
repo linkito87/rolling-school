@@ -4,7 +4,7 @@
 <section class="wrap section">
   <div class="paybox">
     @if ($payment->status === 'paid')
-      <div class="card center">
+      <div class="card center" data-track="{{ $payment->kind === 'signup' ? 'purchase' : 'payment' }}" data-track-id="{{ $payment->number }}" data-track-value="{{ number_format($payment->amount_cents / 100, 2, '.', '') }}">
         <div class="okmark"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17 19 7"/></svg></div>
         <h1 class="h2">{{ $payment->kind === 'signup' ? '¡Inscripción completada!' : '¡Pago recibido!' }}</h1>
         <p class="lead muted">Te hemos enviado el recibo {{ $payment->number }} a {{ $payment->user->email }}.</p>

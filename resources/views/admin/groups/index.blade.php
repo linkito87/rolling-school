@@ -10,6 +10,12 @@
         @foreach (config('school.modalities') as $k => $v)<option value="{{ $k }}" @selected(request('modalidad') === $k)>{{ $v }}</option>@endforeach
       </select>
     </form>
+    <a class="btn btn--sm btn--ghost" href="/admin/clases?{{ http_build_query(array_merge(request()->query(), ['export' => 'xlsx'])) }}">Exportar clases</a>
+    <form method="get" action="/admin/exportar/asistencia" class="inline-form exportm">
+      <input type="month" name="mes" value="{{ now()->format('Y-m') }}" aria-label="Mes">
+      <button class="btn btn--sm btn--ghost" type="submit">Asistencia</button>
+      <button class="btn btn--sm btn--ghost" type="submit" formaction="/admin/exportar/ausencias">Ausencias</button>
+    </form>
     <a class="btn btn--sm" href="/admin/clases/nueva">+ Nueva clase</a>
   </div>
 </div>

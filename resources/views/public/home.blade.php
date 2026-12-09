@@ -24,7 +24,7 @@ $periodNote = [
   <div class="stage__shade"></div>
   <div class="wrap stage__in">
     <p class="stage__where">Rolling School · Chamartín, Madrid</p>
-    <h1 class="stage__title"><span>Ven a</span> <span>patinar</span></h1>
+    <h1 class="stage__title"><span>Aprende</span> <span>a patinar</span></h1>
     <p class="stage__lead">Clases de patinaje clásico y en línea para niños y adultos. Aunque no te hayas puesto nunca unos patines.</p>
     <div class="stage__ctas">
       <a class="btn btn--xl btn--go" href="/inscripcion">Empezar inscripción</a>
@@ -89,28 +89,24 @@ $periodNote = [
   </div>
 </section>
 
-{{-- La pista --}}
+{{-- La pista: rejilla de fotos --}}
 <section class="reel" aria-labelledby="la-pista">
-  <div class="wrap reel__head">
-    <h2 id="la-pista" class="big" data-reveal>La pista</h2>
-    <p data-reveal>En el ático de la estación de Chamartín.</p>
-    <div class="reel__nav">
-      <button type="button" class="reel__btn" data-reel="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button type="button" class="reel__btn" data-reel="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="wrap">
+    <div class="reel__head">
+      <h2 id="la-pista" class="big" data-reveal>La pista</h2>
+      <p data-reveal>En el ático de la estación de Chamartín.</p>
     </div>
-  </div>
-  <div class="reel__track" data-reel-track tabindex="0" aria-label="Fotos de la pista">
-    @foreach ([
-      ['g-pista-1', 'Patinador en línea frente al neón de Rolling'],
-      ['g-pista-2', 'Patinadoras con luces moradas en la pista'],
-      ['g-pista-3', 'Grupo patinando bajo la bóveda de día'],
-      ['g-pista-4', 'La pista vacía con la bola de espejos'],
-      ['g-pista-5', 'Patinadores en la pista iluminada en rojo'],
-      ['g-pista-6', 'Noche de patinaje con luces de colores'],
-      ['g-pista-7', 'La bóveda de la pista de noche'],
-    ] as [$f, $alt])
-      <figure class="reel__item"><img src="{{ $img($f.'.webp') }}" alt="{{ $alt }}" loading="lazy" width="900" height="600"></figure>
-    @endforeach
+    <div class="mosaic">
+      @foreach ([
+        ['g-pista-1', 'Patinador en línea frente al neón de Rolling'],
+        ['g-pista-2', 'Patinadoras con luces moradas en la pista'],
+        ['g-pista-4', 'La pista vacía con la bola de espejos'],
+        ['g-pista-3', 'Grupo patinando bajo la bóveda de día'],
+        ['g-pista-5', 'Patinadores en la pista iluminada en rojo'],
+      ] as [$f, $alt])
+        <figure class="mosaic__item" data-reveal><img src="{{ $img($f.'.webp') }}" alt="{{ $alt }}" loading="lazy" width="900" height="600"></figure>
+      @endforeach
+    </div>
   </div>
 </section>
 
@@ -134,7 +130,7 @@ $periodNote = [
 <section class="prices" id="precios" aria-labelledby="precios-t">
   <div class="wrap">
     <h2 id="precios-t" class="big" data-reveal>Precios</h2>
-    <form class="planner" action="/inscripcion" method="get" data-planner='@json(['prices' => $prices, 'unit' => $periodUnit, 'note' => $periodNote])'>
+    <form class="planner" data-reveal action="/inscripcion" method="get" data-planner='@json(['prices' => $prices, 'unit' => $periodUnit, 'note' => $periodNote])'>
       <div class="planner__opts">
         <fieldset class="seg">
           <legend>Modalidad</legend>

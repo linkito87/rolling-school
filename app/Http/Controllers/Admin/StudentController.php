@@ -11,6 +11,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing;
 use App\Services\Proration;
+use App\Support\Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -23,21 +24,81 @@ class StudentController extends Controller
 
     public function index(Request $request)
     {
+        $query = $this->filtered($request);
+        if ($request->query('export') === 'xlsx') {
+            return $this->export($query, $request->query('de') === 'titulares');
+        }
+        $students = $query->orderBy('first_name')->orderBy('last_name')->paginate(50)->withQueryString();
+
+        return view('admin.students.index', [
+            'title' => 'Alumnos', 'students' => $students, 'levels' => Level::ordered(),
+            'groups' => ClassGroup::where('active', true)->with('level')->orderBy('weekday')->orderBy('starts_at')->get(),
+        ]);
+    }
+
+    private function filtered(Request $request)
+    {
         $q = trim((string) $request->query('q'));
-        $students = Student::query()->with('guardian', 'level', 'subscription', 'groups')
+        $adult = today()->subYears((int) config('school.adult_age'));
+
+        return Student::query()->with('guardian', 'level', 'subscription', 'groups')
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like)
                     ->orWhereRaw(full_name_sql().' like ?', [$like])->orWhere('email', 'like', $like)
-                    ->orWhereHas('guardian', fn ($g) => $g->where('email', 'like', $like)->orWhere('name', 'like', $like)));
+                    ->orWhereHas('guardian', fn ($g) => $g->where('email', 'like', $like)->orWhere('name', 'like', $like)->orWhere('phone', 'like', $like)));
             })
             ->when($request->query('estado'), fn ($x, $v) => $x->where('status', $v))
             ->when($request->query('modalidad'), fn ($x, $v) => $x->where('modality', $v))
             ->when($request->query('nivel'), fn ($x, $v) => $v === 'none' ? $x->whereNull('level_id') : $x->where('level_id', $v))
+            ->when($request->query('grupo'), fn ($x, $v) => $v === 'none' ? $x->whereDoesntHave('groups') : $x->whereHas('groups', fn ($g) => $g->whereKey((int) $v)))
             ->when($request->query('cuota'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('status', $v)))
-            ->orderBy('first_name')->orderBy('last_name')->paginate(50)->withQueryString();
+            ->when($request->query('plan'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('period', $v)))
+            ->when($request->query('clases'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('weekly', (int) $v)))
+            ->when($request->query('edad') === 'menor', fn ($x) => $x->whereDate('birthdate', '>', $adult))
+            ->when($request->query('edad') === 'adulto', fn ($x) => $x->whereDate('birthdate', '<=', $adult))
+            ->when($request->query('tarjeta') === 'no', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNull('stripe_pm_id')))
+            ->when($request->query('tarjeta') === 'si', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNotNull('stripe_pm_id')))
+            ->when($request->query('tarjeta') === 'caduca', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereIn('card_exp',
+                [today()->format('m/Y'), today()->addMonthNoOverflow()->format('m/Y')])))
+            ->when($request->query('desde'), fn ($x, $v) => strtotime($v) ? $x->whereDate('created_at', '>=', $v) : $x)
+            ->when($request->query('hasta'), fn ($x, $v) => strtotime($v) ? $x->whereDate('created_at', '<=', $v) : $x);
+    }
 
-        return view('admin.students.index', ['title' => 'Alumnos', 'students' => $students, 'levels' => Level::ordered()]);
+    private function export($query, bool $guardians)
+    {
+        $students = $query->orderBy('first_name')->orderBy('last_name')->get();
+        if ($guardians) {
+            $rows = $students->groupBy('guardian_id')->map(function ($list) {
+                $g = $list->first()->guardian;
+
+                return [
+                    'name' => $g->displayName(), 'email' => $g->email, 'phone' => $g->phone, 'tax_id' => $g->tax_id, 'address' => $g->address,
+                    'students' => $list->map->fullName()->implode(', '), 'card' => $g->hasCard() ? $g->cardLabel() : '',
+                    'fee_eur' => $list->sum(fn ($s) => $s->subscription && $s->subscription->status !== 'cancelled' ? $s->subscription->amount_cents : 0) / 100,
+                    'since' => $g->created_at, 'login' => $g->last_login_at,
+                ];
+            })->values();
+
+            return Xlsx::download('titulares', ['name' => 'Titular', 'email' => 'Email', 'phone' => 'Teléfono', 'tax_id' => 'NIF',
+                'address' => 'Dirección', 'students' => 'Alumnos', 'card' => 'Tarjeta', 'fee_eur' => 'Cuotas', 'since' => 'Alta',
+                'login' => 'Último acceso'], $rows);
+        }
+
+        $rows = $students->map(fn (Student $s) => [
+            'id' => $s->id, 'first' => $s->first_name, 'last' => $s->last_name, 'birth' => $s->birthdate, 'age' => $s->age(),
+            'status' => $s->statusLabel(), 'modality' => modality_label($s->modality), 'level' => $s->level?->name,
+            'groups' => $s->groups->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->implode(', '),
+            'plan' => $s->subscription?->planLabel(), 'sub' => $s->subscription?->statusLabel(),
+            'fee_eur' => $s->subscription ? $s->subscription->amount_cents / 100 : null, 'next' => $s->subscription?->next_charge_on,
+            'guardian' => $s->guardian->displayName(), 'email' => $s->guardian->email, 'phone' => $s->guardian->phone,
+            'card' => $s->guardian->hasCard() ? $s->guardian->cardLabel() : '', 'since' => $s->created_at, 'notes' => $s->notes,
+        ]);
+
+        return Xlsx::download('alumnos', ['id' => 'ID', 'first' => 'Nombre', 'last' => 'Apellidos', 'birth' => 'Nacimiento', 'age' => 'Edad',
+            'status' => 'Estado', 'modality' => 'Modalidad', 'level' => 'Nivel', 'groups' => 'Clases', 'plan' => 'Plan', 'sub' => 'Suscripción',
+            'fee_eur' => 'Cuota', 'next' => 'Próximo cobro', 'guardian' => 'Titular', 'email' => 'Email', 'phone' => 'Teléfono',
+            'card' => 'Tarjeta', 'since' => 'Alta', 'notes' => 'Notas'], $rows);
     }
 
     public function create(Request $request)

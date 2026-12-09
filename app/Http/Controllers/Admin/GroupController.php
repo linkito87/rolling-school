@@ -7,6 +7,7 @@ use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Level;
 use App\Models\User;
+use App\Support\Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -17,6 +18,15 @@ class GroupController extends Controller
         $groups = ClassGroup::with('level', 'monitor')->withCount('activeStudents')
             ->when($request->query('modalidad'), fn ($q, $v) => $q->where('modality', $v))
             ->orderBy('weekday')->orderBy('starts_at')->get();
+        if ($request->query('export') === 'xlsx') {
+            return Xlsx::download('clases', ['day' => 'Día', 'time' => 'Horario', 'modality' => 'Modalidad', 'level' => 'Nivel',
+                'monitor' => 'Monitor', 'location' => 'Lugar', 'students' => 'Alumnos activos', 'capacity' => 'Aforo', 'active' => 'Activa'],
+                $groups->map(fn (ClassGroup $g) => [
+                    'day' => DAY_NAMES[$g->weekday], 'time' => $g->time(), 'modality' => modality_label($g->modality), 'level' => $g->level?->name ?? 'Todos',
+                    'monitor' => $g->monitor?->displayName(), 'location' => $g->location, 'students' => $g->active_students_count,
+                    'capacity' => $g->capacity, 'active' => (bool) $g->active,
+                ]));
+        }
 
         return view('admin.groups.index', ['title' => 'Clases', 'groups' => $groups, 'byDay' => $groups->groupBy('weekday')]);
     }

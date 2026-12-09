@@ -84,3 +84,38 @@
   .adm__me span { display: none; }
   .adm__grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Configuración */
+.cfgtabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.2rem; }
+.cfgtabs a { padding: .5rem 1rem; border-radius: 999px; border: 2px solid var(--black); background: #fff; font-weight: 700; text-decoration: none; }
+.cfgtabs a[aria-current] { background: var(--black); color: var(--amber); }
+.cfg { max-width: 760px; }
+.cfg__form { display: grid; gap: .2rem; }
+.cfg__help { display: block; color: var(--muted); font-size: .95rem; margin-top: .25rem; }
+.cfg__bool { margin-bottom: .9rem; }
+.cfg__bool small { display: block; }
+.cfg__extra { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1rem; display: grid; gap: .6rem; }
+.cfg code { background: var(--cream); padding: .1rem .35rem; border-radius: 6px; }
+.cfg__clear { display:flex; gap:.4rem; align-items:center; font-size:.95rem; margin-top:.35rem; }
+
+/* Cuotas, avisos y exportaciones */
+.navbadge { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .35rem; margin-left: .45rem; border-radius: 999px; background: #E0452B; color: #fff; font-size: .8rem; letter-spacing: 0; vertical-align: 1px; }
+.kpi--ko { border-color: #E0452B !important; background: #FDECE8 !important; }
+.kpi--ko strong { color: #B42318; }
+.alert--warn { background: #FFF4D6; border-color: #C98A00; }
+.alert--warn .alert__ico { background: #C98A00; color: #fff; }
+.feerow { display: flex; gap: 1rem; justify-content: space-between; align-items: center; padding: .8rem 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.feerow__main { display: grid; gap: .15rem; min-width: 260px; flex: 1; }
+.feerow__main .tag { justify-self: start; }
+.feerow__why { color: #B42318; }
+.feerow__act { display: flex; gap: .4rem; flex-wrap: wrap; }
+.feerow__act form { margin: 0; }
+.filters__date { display: flex; align-items: center; gap: .4rem; font-size: .95rem; white-space: nowrap; }
+.filters__date input { width: auto; }
+.exportm { display: flex; gap: .4rem; align-items: center; }
+.exportm input { width: 150px; padding-block: .45rem; }
+.alerts { display: grid; gap: .5rem; margin-bottom: 1.2rem; }
+.alerts .alert { margin: 0; text-decoration: none; color: inherit; align-items: center; }
+.alerts .alert:hover { filter: brightness(.97); }
+.alerts .alert small { display: block; opacity: .8; }
+.alerts .alert__n { margin-left: auto; font: 700 1.5rem/1 var(--display, inherit); padding-left: 1rem; }

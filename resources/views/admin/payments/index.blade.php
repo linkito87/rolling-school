@@ -1,7 +1,10 @@
 @extends('layouts.admin')
 
 @section('content')
-<div class="adm__head"><h1 class="h1">Pagos</h1></div>
+<div class="adm__head">
+  <h1 class="h1">Pagos</h1>
+  <a class="btn btn--sm btn--ghost" href="/admin/pagos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Exportar Excel</a>
+</div>
 
 <form class="filters" method="get">
   <input type="search" name="q" value="{{ request('q') }}" placeholder="Nº de recibo, titular…">

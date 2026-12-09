@@ -22,7 +22,7 @@ $old = old('students', $preset ? [$preset] : []);
   </div>
 </section>
 <section class="wrap section">
-  <form method="post" action="/inscripcion" class="signup" data-signup='@json($cfg)'>
+  <form method="post" action="/inscripcion" class="signup" data-track="begin_checkout" data-signup='@json($cfg)'>
     @csrf
     <div>
       <section class="stepcard">

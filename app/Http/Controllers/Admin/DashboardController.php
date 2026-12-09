@@ -33,6 +33,7 @@ class DashboardController extends Controller
             'today' => ClassGroup::where('active', true)->where('weekday', $today->dayOfWeekIso)->with('level', 'monitor')->orderBy('starts_at')->get(),
             'nextBilling' => today()->day <= config('school.billing_day') ? today()->day(config('school.billing_day')) : today()->addMonthNoOverflow()->day(config('school.billing_day')),
             'stripe' => Billing::stripeConfigured(),
+            'alerts' => \App\Services\Alerts::all(),
         ]);
     }
 

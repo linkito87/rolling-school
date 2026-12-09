@@ -148,10 +148,21 @@
   var reveals = $$('[data-reveal]');
   if (reveals.length && 'IntersectionObserver' in window && !reduced) {
     document.documentElement.classList.add('js');
+    // Los titulares se revelan con clip-path, que Chrome tiene en cuenta al calcular la intersección:
+    // para ellos se observa su contenedor.
+    var watch = [];
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
-    reveals.forEach(function (el) { io.observe(el); });
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) { return; }
+        watch.forEach(function (w) { if (w.probe === e.target) { w.el.classList.add('is-in'); } });
+        io.unobserve(e.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
+    reveals.forEach(function (el) {
+      var probe = el.matches('.big, .finale__title') ? el.parentNode : el;
+      watch.push({ el: el, probe: probe });
+      io.observe(probe);
+    });
   }
   var par = $$('[data-parallax]');
   if (par.length && !reduced) {

@@ -3,7 +3,11 @@
 @section('content')
 <div class="adm__head">
   <h1 class="h1">Alumnos</h1>
-  <a class="btn btn--sm" href="/admin/alumnos/nuevo">+ Nuevo alumno</a>
+  <div class="actions">
+    <a class="btn btn--sm btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Exportar alumnos</a>
+    <a class="btn btn--sm btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Exportar titulares</a>
+    <a class="btn btn--sm" href="/admin/alumnos/nuevo">+ Nuevo alumno</a>
+  </div>
 </div>
 
 <form class="filters" method="get">
@@ -25,8 +29,36 @@
     <option value="">Suscripción</option>
     @foreach (\App\Models\Subscription::STATUSES as $k => $v)<option value="{{ $k }}" @selected(request('cuota') === $k)>{{ $v }}</option>@endforeach
   </select>
+  <select name="grupo" data-autosubmit>
+    <option value="">Clase</option>
+    <option value="none" @selected(request('grupo') === 'none')>Sin clase asignada</option>
+    @foreach ($groups as $g)<option value="{{ $g->id }}" @selected(request('grupo') == $g->id)>{{ DAY_SHORT[$g->weekday] }} {{ substr($g->starts_at, 0, 5) }} · {{ modality_label($g->modality) }} {{ $g->level?->name }}</option>@endforeach
+  </select>
+  <select name="plan" data-autosubmit>
+    <option value="">Pago</option>
+    @foreach (config('school.period_labels') as $k => $v)<option value="{{ $k }}" @selected(request('plan') === $k)>{{ $v }}</option>@endforeach
+  </select>
+  <select name="clases" data-autosubmit>
+    <option value="">Clases/semana</option>
+    <option value="1" @selected(request('clases') === '1')>1 a la semana</option>
+    <option value="2" @selected(request('clases') === '2')>2 a la semana</option>
+  </select>
+  <select name="edad" data-autosubmit>
+    <option value="">Edad</option>
+    <option value="menor" @selected(request('edad') === 'menor')>Menores</option>
+    <option value="adulto" @selected(request('edad') === 'adulto')>Adultos</option>
+  </select>
+  <select name="tarjeta" data-autosubmit>
+    <option value="">Tarjeta</option>
+    <option value="si" @selected(request('tarjeta') === 'si')>Con tarjeta</option>
+    <option value="no" @selected(request('tarjeta') === 'no')>Sin tarjeta</option>
+    <option value="caduca" @selected(request('tarjeta') === 'caduca')>Caduca pronto</option>
+  </select>
+  <label class="filters__date">Alta desde <input type="date" name="desde" value="{{ request('desde') }}" data-autosubmit></label>
   <button class="btn btn--sm btn--dark" type="submit">Buscar</button>
+  @if (count(request()->except('page')))<a class="btn btn--sm btn--ghost" href="/admin/alumnos">Limpiar</a>@endif
 </form>
+<p class="small muted">{{ $students->total() }} {{ $students->total() === 1 ? 'alumno' : 'alumnos' }}</p>
 
 <div class="card">
   <div class="tablewrap">

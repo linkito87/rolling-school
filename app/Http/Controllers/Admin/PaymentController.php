@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Services\Billing;
+use App\Support\Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -22,7 +23,18 @@ class PaymentController extends Controller
                 ? $q->whereBetween('created_at', [now()->parse($v.'-01')->startOfMonth(), now()->parse($v.'-01')->endOfMonth()]) : $q)
             ->when(trim((string) $request->query('q')), fn ($q, $v) => $q->where(fn ($w) => $w->where('number', 'like', "%$v%")
                 ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%$v%")->orWhere('name', 'like', "%$v%"))))
-            ->latest('id')->paginate(50)->withQueryString();
+            ->latest('id');
+        if ($request->query('export') === 'xlsx') {
+            return Xlsx::download('pagos', ['number' => 'Recibo', 'created' => 'Creado', 'paid' => 'Pagado', 'name' => 'Titular', 'email' => 'Email',
+                'tax_id' => 'NIF', 'concept' => 'Concepto', 'kind' => 'Tipo', 'status' => 'Estado', 'method' => 'Método', 'error' => 'Motivo',
+                'amount_eur' => 'Importe'], $payments->get()->map(fn (Payment $p) => [
+                    'number' => $p->number, 'created' => $p->created_at, 'paid' => $p->paid_at, 'name' => $p->user->displayName(),
+                    'email' => $p->user->email, 'tax_id' => $p->user->tax_id, 'concept' => $p->summary(), 'kind' => Payment::KINDS[$p->kind] ?? $p->kind,
+                    'status' => $p->statusLabel(), 'method' => $p->method, 'error' => $p->status === 'failed' ? $p->failure_message : null,
+                    'amount_eur' => $p->amount_cents / 100,
+                ]));
+        }
+        $payments = $payments->paginate(50)->withQueryString();
         $sum = (clone $payments->getCollection())->where('status', 'paid')->sum('amount_cents');
 
         return view('admin.payments.index', ['title' => 'Pagos', 'payments' => $payments, 'sum' => $sum]);

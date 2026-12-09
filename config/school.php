@@ -43,5 +43,22 @@ return [
         'website' => env('BUSINESS_WEBSITE', 'https://www.rollingdance.com'),
         'terms_url' => env('BUSINESS_TERMS_URL', 'https://www.rollingdance.com/aviso-legal/'),
         'privacy_url' => env('BUSINESS_PRIVACY_URL', 'https://www.rollingdance.com/politica-de-privacidad/'),
+        'cookies_url' => env('BUSINESS_COOKIES_URL', 'https://www.rollingdance.com/politica-de-cookies-ue/'),
+    ],
+
+    // Analítica (se configura en Admin → Configuración)
+    'analytics' => [
+        'gtm' => env('ANALYTICS_GTM', ''),
+        'ga4' => env('ANALYTICS_GA4', ''),
+        'meta_pixel' => env('ANALYTICS_META_PIXEL', ''),
+        'consent' => true,
+    ],
+
+    // Avisos al equipo por email
+    'notify' => [
+        'emails' => [],
+        'signup' => true,
+        'failed' => true,
+        'digest' => true,
     ],
 ];

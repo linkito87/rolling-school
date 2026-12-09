@@ -271,6 +271,9 @@ class Billing
             }
         }
         $this->sendReceipt($payment);
+        if ($payment->kind === 'signup') {
+            TeamNotifier::signupPaid($payment);
+        }
     }
 
     public function markFailed(Payment $payment, string $message): void
@@ -283,6 +286,7 @@ class Billing
             'Hemos intentado cobrar '.money($payment->amount_cents).' ('.$payment->summary().') y el banco lo ha rechazado: '.$message,
             'Puedes pagarlo ahora con otra tarjeta desde el enlace. Si no, lo volveremos a intentar en unos días.',
         ], $payment->payUrl(), 'Pagar ahora');
+        TeamNotifier::chargeFailed($payment, $message);
     }
 
     /** Día de cobro del mes siguiente al fin de periodo. */

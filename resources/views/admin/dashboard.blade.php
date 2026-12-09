@@ -9,15 +9,25 @@
   </div>
 </div>
 
-@unless ($stripe)
-  <div class="alert alert--ko"><span class="alert__ico">!</span><div><strong>Stripe no está configurado.</strong> Rellena STRIPE_KEY, STRIPE_SECRET y STRIPE_WEBHOOK_SECRET en el .env para cobrar con tarjeta.</div></div>
-@endunless
+@if (count($alerts))
+  <div class="alerts" aria-label="Avisos">
+    @foreach ($alerts as $a)
+      <a class="alert alert--{{ $a['level'] }}" href="{{ $a['url'] }}">
+        <span class="alert__ico">{{ $a['level'] === 'info' ? 'i' : '!' }}</span>
+        <div><strong>{{ $a['title'] }}</strong>@if ($a['hint'])<small>{{ $a['hint'] }}</small>@endif</div>
+        @if ($a['count'] > 1 || ! in_array($a['key'], ['stripe', 'webhook', 'mail'], true))<span class="alert__n">{{ $a['count'] }}</span>@endif
+      </a>
+    @endforeach
+  </div>
+@else
+  <div class="alert alert--info"><span class="alert__ico">✓</span><div><strong>Todo en orden.</strong> No hay nada pendiente.</div></div>
+@endif
 
 <div class="kpis">
   <a class="kpi" href="/admin/alumnos?estado=active"><span>Alumnos activos</span><strong>{{ $kpi['active'] }}</strong></a>
   <a class="kpi" href="/admin/alumnos?estado=trial"><span>En prueba</span><strong>{{ $kpi['trial'] }}</strong></a>
   <a class="kpi" href="/admin/alumnos?estado=pending_payment"><span>Pendientes de pago</span><strong>{{ $kpi['pending'] }}</strong></a>
-  <a class="kpi" href="/admin/alumnos?cuota=past_due"><span>Impagados</span><strong>{{ $kpi['past_due'] }}</strong></a>
+  <a class="kpi" href="/admin/cuotas"><span>Impagados</span><strong>{{ $kpi['past_due'] }}</strong></a>
   <div class="kpi"><span>Cobrado este mes</span><strong>{{ money($kpi['income']) }}</strong></div>
   <div class="kpi"><span>Próximo cobro</span><strong class="kpi__sm">{{ fmt_date($nextBilling) }}</strong><small>{{ money($kpi['expected']) }} previstos</small></div>
 </div>

@@ -101,4 +101,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
     Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
     Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);
+
+    Route::get('/cuotas', [Admin\FeeController::class, 'index']);
+    Route::get('/exportar/asistencia', [Admin\ExportController::class, 'attendance']);
+    Route::get('/exportar/ausencias', [Admin\ExportController::class, 'absences']);
+
+    Route::get('/configuracion', [Admin\ConfigController::class, 'index']);
+    Route::post('/configuracion/correo/prueba', [Admin\ConfigController::class, 'testMail'])->middleware('throttle:5,1');
+    Route::post('/configuracion/{group}', [Admin\ConfigController::class, 'save'])->where('group', '[a-z]+');
 });

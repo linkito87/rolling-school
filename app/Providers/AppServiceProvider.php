@@ -13,6 +13,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Carbon::setLocale('es');
+        \App\Support\Settings::apply();
         Paginator::defaultView('partials.pager');
     }
 }

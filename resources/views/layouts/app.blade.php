@@ -1,4 +1,4 @@
-@php $u = auth()->user(); $biz = config('school.business'); @endphp
+@php $u = auth()->user(); $biz = config('school.business'); $an = config('school.analytics'); $tracking = !empty($an['gtm']) || !empty($an['ga4']) || !empty($an['meta_pixel']); @endphp
 <!doctype html>
 <html lang="es">
 <head>
@@ -49,10 +49,13 @@
       <a href="{{ $biz['website'] ?? '#' }}">rollingdance.com</a>
       <a href="{{ $biz['terms_url'] ?? '#' }}">Aviso legal</a>
       <a href="{{ $biz['privacy_url'] ?? '#' }}">Privacidad</a>
+      @if (!empty($biz['cookies_url']))<a href="{{ $biz['cookies_url'] }}">Cookies</a>@endif
+      @if ($tracking && !empty($an['consent']))<a href="#" data-cookie-prefs hidden>Preferencias de cookies</a>@endif
     </nav>
   </div>
 </footer>
 <script src="{{ rd_asset('app.js') }}" defer></script>
+@if ($tracking)<script src="{{ rd_asset('consent.js') }}" defer data-analytics data-gtm="{{ $an['gtm'] }}" data-ga4="{{ $an['ga4'] }}" data-pixel="{{ $an['meta_pixel'] }}" data-consent="{{ !empty($an['consent']) ? '1' : '0' }}" data-policy="{{ $biz['cookies_url'] ?: ($biz['privacy_url'] ?? '') }}"></script>@endif
 @if (!empty($stripeJs))<script src="https://js.stripe.com/v3/" defer></script>@endif
 @foreach (($scripts ?? []) as $s)<script src="{{ rd_asset($s) }}" defer></script>@endforeach
 </body>

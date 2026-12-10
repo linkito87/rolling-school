@@ -40,12 +40,31 @@ class MemberController extends Controller
         $user = Auth::user();
         $students = $this->students();
         $open = $user->payments()->whereIn('status', ['pending', 'failed'])->with('items')->get();
+        // La próxima clase de toda la cuenta va arriba, en grande; cada alumno enseña las siguientes.
         $next = [];
+        $hero = null;
+        $credits = collect();
         foreach ($students as $s) {
-            $next[$s->id] = array_slice(array_filter($s->upcomingSessions(21), fn ($x) => ! $x['absence'] || $x['kind'] === 'recovery'), 0, 2);
+            $upcoming = array_values(array_filter($s->upcomingSessions(21), fn ($x) => ! $x['absence'] || $x['kind'] === 'recovery'));
+            foreach ($upcoming as $i => $x) {
+                $ends = $x['date']->copy()->setTimeFromTimeString($x['group']->ends_at);
+                if ($x['session']?->cancelled || $ends->isPast()) {
+                    continue;
+                }
+                if (! $hero || $ends->lt($hero['ends'])) {
+                    $hero = ['student' => $s, 'ends' => $ends, 'index' => $i] + $x;
+                }
+                break;
+            }
+            $next[$s->id] = $upcoming;
+            $credits = $credits->concat($s->openAbsences());
         }
+        if ($hero) {
+            unset($next[$hero['student']->id][$hero['index']]);
+        }
+        $next = array_map(fn ($list) => array_slice($list, 0, 2), $next);
 
-        return view('member.home', ['title' => 'Inicio', 'students' => $students, 'open' => $open, 'next' => $next, 'tab' => 'home']);
+        return view('member.home', ['title' => 'Inicio', 'students' => $students, 'open' => $open, 'next' => $next, 'hero' => $hero, 'credits' => $credits, 'tab' => 'home']);
     }
 
     public function classes()
@@ -60,7 +79,7 @@ class MemberController extends Controller
             ];
         }
 
-        return view('member.classes', ['title' => 'Mis clases', 'students' => $students, 'agenda' => $agenda, 'tab' => 'classes', 'agendaSvc' => $this->agenda]);
+        return view('member.classes', ['title' => 'Clases', 'students' => $students, 'agenda' => $agenda, 'tab' => 'classes', 'agendaSvc' => $this->agenda]);
     }
 
     public function cancel(Request $request, int $student)

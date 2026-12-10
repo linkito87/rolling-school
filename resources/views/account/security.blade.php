@@ -1,10 +1,12 @@
 @extends($layout, ['scripts' => ['passkey.js'], 'pwa' => $user->role === 'monitor' ? 'monitor' : 'app'])
 
 @section('content')
-<div class="{{ $user->isAdmin() ? 'adm__head' : 'pagehead' }}"><h1 class="h1">Mi cuenta</h1></div>
+@php $family = ! $user->isAdmin() && $user->role !== 'monitor'; @endphp
+@if ($family)<a class="back" href="/app/perfil">← Mi cuenta</a>@endif
+<div class="{{ $user->isAdmin() ? 'adm__head' : 'pagehead' }}"><h1 class="h1">{{ $family ? 'Cómo entras en la app' : 'Mi cuenta' }}</h1></div>
 
 <section class="card">
-  <h2 class="h3">Cómo entras</h2>
+  @unless ($family)<h2 class="h3">Cómo entras</h2>@endunless
   <p>Puedes entrar de dos formas, siempre con <strong>{{ $user->email }}</strong>:</p>
   <ul class="secways">
     <li><strong>Código por email.</strong> Siempre disponible: te enviamos un código de 6 cifras que caduca en 10 minutos.</li>

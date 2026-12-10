@@ -82,3 +82,9 @@ function full_name_sql(): string
 {
     return DB::getDriverName() === 'sqlite' ? "(first_name || ' ' || last_name)" : "CONCAT(first_name, ' ', last_name)";
 }
+
+/** Color de «rueda» de cada alumno de una cuenta, por su posición: para distinguirlos de un vistazo en la app. */
+function wheel_class(int $index): string
+{
+    return 'w-'.['amber', 'blue', 'coral', 'green', 'violet'][$index % 5];
+}

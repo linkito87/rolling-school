@@ -34,6 +34,17 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 - **Iconos:** un solo juego (`App\Support\Icons`), en línea con `@icon('nombre')` delante del texto del botón. Cada verbo lleva siempre el mismo: `plus` añadir/crear, `check` guardar, `mail` todo lo que envía un email, `pencil` editar, `trash` eliminar, `x` quitar, `download` Excel/PDF, `upload` importar, `eye` ver/abrir, `undo` recuperar/reactivar/devolver, `ban` dar de baja/desactivar, `euro` cobrar, `arrow-right` asignar/pasar, `megaphone` avisos. «Cancelar» (cerrar un diálogo) no lleva icono. Si hace falta uno nuevo, se añade a `Icons::PATHS`; nada de fuentes de iconos ni emojis.
 - **Estados** siempre con `.tag tag--{estado}`; importes con `money()`; fechas con `fmt_date()`.
 
+## App de familias (`/app`)
+
+La usan madres y padres desde el móvil, a ratos y con prisa: tiene que ser clara y amable. La app de monitores no cambia: sigue oscura.
+
+- **Tema claro propio** (`family.css`, solo se carga en `/app`): fondo claro, tarjetas blancas, tipografía Figtree, frases normales (nada de MAYÚSCULAS). Antonio queda solo para cifras: fecha, hora e importes.
+- **El ámbar, en un sitio:** la entrada de la próxima clase (`.tix`) en Inicio, el botón principal y la pestaña activa. El resto, tranquilo.
+- **Cada alumno, su color:** `wheel_class($loop->index)` en el contenedor y `.wheel` como avatar; el mismo orden en Inicio, Clases, Pagos y Mi cuenta.
+- **Inicio responde a «¿cuándo patinamos?»:** saludo, próxima clase de toda la cuenta, atajos «No puedo ir» y «Recuperar», y una tarjeta `.child` por alumno con sus siguientes clases y su cuota.
+- **Textos en la persona correcta:** `is_self` decide entre «podrás» y «podrá», «tu» y «su». Las piezas nuevas no deben usar clases que ya existan en `school.css` (por eso `.child` y no `.kid`).
+- Iconos con `@icon`, igual que en el admin. Capturas a 390 px de Inicio, Clases, Pagos, Mi cuenta y Recuperar antes de dar nada por bueno.
+
 ## Vocabulario
 
 | Usa | No uses |
@@ -55,7 +66,7 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 ## Reglas técnicas
 
 - CSP estricta: **nada de `<script>` en línea**. El JS va en `public/assets/*.js` y se carga con `rd_asset()`; los datos pasan por atributos `data-*`.
-- Estilos del admin en `public/assets/admin.css` (prefijo `.adm`), de la web y las apps en `school.css` (`.pwa` es el tema oscuro de las apps).
+- Estilos del admin en `public/assets/admin.css` (prefijo `.adm`), de la web y las apps en `school.css` (`.pwa` es el tema oscuro, el de la app de monitores) y el tema claro de la app de familias en `family.css` (todo bajo `body.pwa--app`).
 - Emails: `App\Mail\Notice`. Con `SCHOOL_TEST_MODE=true` se desvían al superadmin (`App\Support\TestMode`).
 - Condiciones: `App\Support\Terms`. La casilla no se puede marcar sin abrir antes `/condiciones` (`partials/terms`).
 - Importación: `App\Services\StudentImporter` (plantilla y admin) y `php artisan school:import-berrly`. Nunca envía emails.

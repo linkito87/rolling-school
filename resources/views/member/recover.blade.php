@@ -1,16 +1,15 @@
 @extends('layouts.pwa')
 
 @section('content')
-<a class="back" href="/app/clases">← Mis clases</a>
+<a class="back" href="/app/clases">← Clases</a>
 <div class="pagehead">
-  <p class="eyebrow">{{ $student->first_name }} · antes del {{ fmt_date($absence->recover_until) }}</p>
-  <h1 class="h1">Recuperar clase</h1>
-  <p class="muted">Clase avisada: {{ $absence->session->label() }}. Elige cualquier clase con plazas libres; puede ser de otro nivel.</p>
+  <h1 class="h1">Recuperar una clase</h1>
+  <p>En lugar de la clase del {{ mb_strtolower(DAY_NAMES[$absence->session->date->dayOfWeekIso]) }} {{ fmt_day($absence->session->date) }}{{ $student->is_self ? '' : ' de '.$student->first_name }}. Elige cualquier clase con plazas antes del {{ fmt_date($absence->recover_until) }}; puede ser de otro nivel.</p>
 </div>
 
-<div class="kidtabs" role="tablist">
+<div class="kidtabs">
   @foreach (config('school.modalities') as $key => $label)
-    <a href="?m={{ $key }}" class="btn btn--sm {{ $modality === $key ? 'btn--dark' : 'btn--ghost' }}">{{ $label }}</a>
+    <a href="?m={{ $key }}" {!! $modality === $key ? 'aria-current="true"' : '' !!}>{{ $label }}</a>
   @endforeach
 </div>
 
@@ -27,7 +26,8 @@
       @include('member._datebadge', ['date' => $o->date])
       <span class="next__main">
         <strong>{{ $o->group->time() }}</strong>
-        <small>{{ $o->group->level?->name ?? 'Todos los niveles' }}{{ $o->group->level_id && $o->group->level_id === $student->level_id ? ' · tu nivel' : '' }}{{ $o->group->location ? ' · '.$o->group->location : '' }}</small>
+        <small>{{ $o->group->level?->name ?? 'Todos los niveles' }}{{ $o->group->level_id && $o->group->level_id === $student->level_id ? ($student->is_self ? ', tu nivel' : ', su nivel') : '' }}</small>
+        @if ($o->group->location)<small>{{ $o->group->location }}</small>@endif
       </span>
       <span class="tag {{ $o->freeSpots() <= 2 ? 'tag--pending' : 'tag--ok' }}">{{ $o->freeSpots() }} {{ $o->freeSpots() === 1 ? 'plaza' : 'plazas' }}</span>
     </button>

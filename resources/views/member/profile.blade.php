@@ -7,7 +7,7 @@
 @if ($locked)
   <div class="lockbox">
     <div><strong>Para cambiar datos o la tarjeta, confirma que eres tú</strong><small>Enviaremos un código a {{ $user->email }}.</small></div>
-    <a class="btn btn--sm" href="/cuenta/confirmar?next=/app/perfil">Pedir código</a>
+    <a class="btn btn--sm" href="/cuenta/confirmar?next=/app/perfil">@icon('mail')Pedir código</a>
   </div>
 @endif
 
@@ -17,7 +17,7 @@
   <h2 class="h3">Tarjeta de pago</h2>
   <p><span class="cardchip"><svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/></svg>{{ $user->cardLabel() }}{{ $user->card_exp ? ' · '.$user->card_exp : '' }}</span></p>
   @if ($stripeJs && ! $locked)
-    <button type="button" class="btn btn--ghost btn--sm mt-s" data-card-open>Cambiar tarjeta</button>
+    <button type="button" class="btn btn--ghost btn--sm mt-s" data-card-open>@icon('pencil')Cambiar tarjeta</button>
     <div data-stripe="card" data-intent="/app/api/tarjeta" hidden class="mt-s">
       <div class="pe" data-element></div>
       <div class="form-error" data-error role="alert" hidden></div>
@@ -27,22 +27,25 @@
   @endif
 </section>
 
+<div class="seclinks">
 @if (\App\Support\Terms::available())
 <a class="card seclink" href="/condiciones" target="_blank" rel="noopener">
+  <span class="seclink__ico">@icon('list-check')</span>
   <span><strong>Condiciones de la escuela</strong><small>@if ($user->terms_accepted_at)Aceptadas el {{ $user->terms_accepted_at->format('d/m/Y') }}.@else Normas, cuotas, bajas y devoluciones.@endif</small></span>
-  <span aria-hidden="true">↗</span>
-</a>
-@endif
-
-<a class="card seclink" href="/cuenta/seguridad">
-  <span><strong>Acceso y passkeys</strong><small>Entra con la huella o la cara en lugar de esperar el código.</small></span>
   <span aria-hidden="true">›</span>
 </a>
-
+@endif
+<a class="card seclink" href="/cuenta/seguridad">
+  <span class="seclink__ico">@icon('badge')</span>
+  <span><strong>Cómo entras en la app</strong><small>Con la huella o la cara, sin esperar el código por email.</small></span>
+  <span aria-hidden="true">›</span>
+</a>
 <a class="card seclink instlink" href="#instalar" data-inst-open hidden>
+  <span class="seclink__ico">@icon('download')</span>
   <span><strong>Instalar la app</strong><small>Tenla en tu pantalla de inicio, como cualquier app.</small></span>
   <span aria-hidden="true">›</span>
 </a>
+</div>
 
 <section class="card">
   <h2 class="h3">Datos de la cuenta</h2>
@@ -56,21 +59,25 @@
       <label class="field"><span>DNI / NIE</span><input type="text" name="tax_id" value="{{ old('tax_id', $user->tax_id) }}" maxlength="20"></label>
     </div>
     <label class="field"><span>Dirección</span><input type="text" name="address" value="{{ old('address', $user->address) }}" maxlength="190"></label>
-    @unless ($locked)<button class="btn" type="submit">Guardar</button>@endunless
+    @unless ($locked)<button class="btn" type="submit">@icon('check')Guardar</button>@endunless
     </fieldset>
   </form>
 </section>
 
 <section class="card">
   <h2 class="h3">Alumnos de esta cuenta</h2>
-  <ul class="keylist mb-0">
+  <ul class="people">
     @foreach ($students as $s)
-      <li><div><strong>{{ $s->fullName() }}</strong><small>{{ $s->is_self ? 'Tú' : ($s->age() !== null ? $s->age().' años' : '') }} · {{ modality_label($s->modality) }}</small></div><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span></li>
+      <li class="{{ wheel_class($loop->index) }}">
+        <span class="wheel wheel--sm" aria-hidden="true">{{ initials($s->fullName()) }}</span>
+        <div class="people__main"><strong>{{ $s->fullName() }}</strong><small>{{ implode(', ', array_filter([$s->is_self ? 'Tú' : ($s->age() !== null ? $s->age().' años' : null), mb_strtolower(modality_label($s->modality))])) }}</small></div>
+        @if ($s->status !== 'active')<span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span>@endif
+      </li>
     @endforeach
   </ul>
-  <a class="btn btn--ghost btn--sm mt-s" href="/inscripcion">+ Apuntar a otro alumno</a>
-  <p class="small muted mt-s">Para cambiar de tarifa o darte de baja, escríbenos a <a href="mailto:{{ config('school.business.email') }}">{{ config('school.business.email') }}</a>.</p>
+  <a class="btn btn--ghost btn--sm" href="/inscripcion">@icon('plus')Apuntar a otro alumno</a>
+  <p class="small muted mt-s mb-0">Para cambiar de tarifa o darte de baja, escríbenos a <a class="link" href="mailto:{{ config('school.business.email') }}">{{ config('school.business.email') }}</a>.</p>
 </section>
 
-<form method="post" action="/salir" class="center">@csrf<button class="btn btn--ghost" type="submit">Cerrar sesión</button></form>
+<form method="post" action="/salir" class="center">@csrf<button class="btn btn--ghost" type="submit">@icon('logout')Salir</button></form>
 @endsection

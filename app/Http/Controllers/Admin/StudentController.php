@@ -262,11 +262,12 @@ class StudentController extends Controller
             $this->billing->notify($student->guardian, 'Tu clase de prueba', [
                 'Hemos reservado la clase de prueba de '.$student->first_name.':',
                 DAY_NAMES[$session->date->dayOfWeekIso].' '.fmt_date($session->date).' a las '.substr($group->starts_at, 0, 5).' · '.modality_label($group->modality).($group->location ? ' · '.$group->location : '').'.',
-                'Después de la clase te diremos su nivel y su grupo definitivo.',
+                'Después de la clase te diremos su nivel y su clase fija.',
             ], url('/app'), 'Ver en mi app');
         }
 
-        return back()->with('ok', 'Clase de prueba asignada: '.$session->label().'.');
+        return back()->with('ok', 'Clase de prueba asignada: '.$session->label().'.'
+            .($request->boolean('notify') ? ' Le hemos avisado a '.$student->guardian->email.'.' : ' No se ha enviado ningún email.'));
     }
 
     /** Asigna nivel y grupos fijos: el alumno pasa a activo. */
@@ -297,7 +298,10 @@ class StudentController extends Controller
             ), url('/app/clases'), 'Ver mis clases');
         }
 
-        return back()->with('ok', $ids ? 'Grupos guardados.' : 'El alumno ya no tiene grupos asignados.');
+        $sent = $ids && $request->boolean('notify');
+
+        return back()->with('ok', ($ids ? 'Nivel y clases guardados.' : 'Nivel guardado. Ya no tiene ninguna clase fija.')
+            .($sent ? ' Le hemos avisado a '.$student->guardian->email.'.' : ' No se ha enviado ningún email.'));
     }
 
     public function subscription(Request $request, Student $student)

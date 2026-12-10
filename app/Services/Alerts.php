@@ -30,15 +30,15 @@ class Alerts
         $add('warn', 'signup_unpaid', 'Inscripciones sin pagar (más de 2 días)', Payment::where('status', 'pending')->where('kind', 'signup')
             ->where('created_at', '<', now()->subDays(2))->count(), '/admin/cuotas#abiertos', 'Reenvía el enlace de pago o anúlalas.');
         $add('warn', 'trial_assign', 'Clases de prueba por asignar', Student::where('status', 'trial')->whereNull('trial_session_id')->count(),
-            '/admin', 'Han pagado y esperan que les digas qué día venir.');
-        $add('warn', 'trial_done', 'Prueba hecha, falta grupo', Student::where('status', 'trial')->whereNotNull('trial_session_id')
-            ->whereHas('trialSession', fn ($q) => $q->whereDate('date', '<', $today))->count(), '/admin', 'Asígnales nivel y grupo.');
-        $add('warn', 'no_group', 'Alumnos activos sin grupo', Student::where('status', 'active')->whereDoesntHave('groups')->count(),
+            '/admin#altas', 'Han pagado y esperan que les digas qué día venir.');
+        $add('warn', 'trial_done', 'Prueba hecha, falta clase fija', Student::where('status', 'trial')->whereNotNull('trial_session_id')
+            ->whereHas('trialSession', fn ($q) => $q->whereDate('date', '<', $today))->count(), '/admin#altas', 'Asígnales nivel y clase fija.');
+        $add('warn', 'no_group', 'Alumnos activos sin clase fija', Student::where('status', 'active')->whereDoesntHave('groups')->count(),
             '/admin/alumnos?estado=active&grupo=none');
         $add('warn', 'no_card', 'Cuotas activas sin tarjeta guardada', static::withoutCard()->count(), '/admin/alumnos?estado=active&tarjeta=no',
             'El próximo cobro automático fallará: envíales el enlace para guardar la tarjeta.');
         $add('info', 'card_exp', 'Tarjetas que caducan este mes o el siguiente', static::expiringCards()->count(), '/admin/alumnos?tarjeta=caduca',
-            'Pídeles que la cambien en su app (Perfil).');
+            'Pídeles que la cambien en su app, en Mi cuenta.');
         $full = ClassGroup::where('active', true)->withCount('activeStudents')->get()
             ->filter(fn ($g) => $g->capacity && $g->active_students_count > $g->capacity)->count();
         $add('info', 'over', 'Clases por encima del aforo', $full, '/admin/clases');

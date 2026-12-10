@@ -678,5 +678,14 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .groupchecks small.is-full { color: var(--a-ko); font-weight: 600; }
 @media (max-width: 1100px) { .adm .sf__facts { grid-template-columns: 1fr 1fr; } .adm .sf__facts > div:nth-child(2) { border-right: 0; } .adm .sf__facts > div:nth-child(-n+2) { border-bottom: 1px solid var(--a-line); } .adm .sf__grid--4 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) { .adm .sf__cols, .adm .sf__grid, .adm .sf__grid--3, .adm .sf__kv { grid-template-columns: 1fr; } }
-.adm .sf__cardhead > * { margin: 0; }
+.adm .sf__cardhead > *, .adm .card .sf__cardhead > .small { margin: 0; }
 .adm .sf__pay .table td:first-child { white-space: nowrap; }
+.adm .table .t-name { min-width: 190px; }
+.adm .table .t-mail { max-width: 250px; }
+.adm .table .t-mail > a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm .table .t-nowrap { white-space: nowrap; }
+.adm .table tfoot td { background: var(--a-sunk); border-top: 1px solid var(--a-line); border-bottom: 0; font-size: 13.5px; }
+.adm .sf__sub--first { margin-top: 0; }
+.adm .sf__cardhead a.small { color: var(--a-muted); text-decoration: none; }
+.adm .sf__cardhead a.small:hover { color: var(--a-ink); text-decoration: underline; }
+.adm .gcard.is-off { opacity: .55; text-decoration: line-through; }

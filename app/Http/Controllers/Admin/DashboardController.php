@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassGroup;
+use App\Models\ClassSession;
+use App\Models\Holiday;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Subscription;
@@ -32,8 +34,11 @@ class DashboardController extends Controller
             'trialsToAssign' => Student::where('status', 'trial')->whereNull('trial_session_id')->with('guardian')->oldest()->get(),
             'trialsDone' => Student::where('status', 'trial')->whereNotNull('trial_session_id')
                 ->whereHas('trialSession', fn ($q) => $q->whereDate('date', '<=', $today))->with('trialSession.group', 'level')->get(),
-            'failed' => Payment::where('status', 'failed')->with('user', 'items')->latest('last_attempt_at')->limit(10)->get(),
-            'today' => ClassGroup::where('active', true)->where('weekday', $today->dayOfWeekIso)->with('level', 'monitor')->orderBy('starts_at')->get(),
+            'recentPayments' => Payment::with('user', 'items')->orderByRaw('COALESCE(paid_at, created_at) DESC')->limit(6)->get(),
+            'recentStudents' => Student::with('guardian')->latest()->limit(5)->get(),
+            'today' => ClassGroup::where('active', true)->where('weekday', $today->dayOfWeekIso)->with('level', 'monitor')->withCount('activeStudents')->orderBy('starts_at')->get(),
+            'todaySessions' => ClassSession::whereDate('date', $today)->get()->keyBy('class_group_id'),
+            'holiday' => Holiday::onDate($today),
             'nextBilling' => today()->day <= config('school.billing_day') ? today()->day(config('school.billing_day')) : today()->addMonthNoOverflow()->day(config('school.billing_day')),
             'stripe' => Billing::stripeConfigured(),
             'alerts' => Alerts::all(),

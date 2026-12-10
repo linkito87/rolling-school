@@ -11,7 +11,7 @@
         @if ($payment->kind === 'signup')
           <ol class="steps-mini" style="text-align:left">
             <li><i>1</i><span>Te reservamos una <strong>clase de prueba</strong> y te avisamos por email.</span></li>
-            <li><i>2</i><span>Después te asignamos tu <strong>nivel y grupo</strong>.</span></li>
+            <li><i>2</i><span>Después te asignamos tu <strong>nivel y clase fija</strong>.</span></li>
             <li><i>3</i><span>Lo verás todo en tu app: clases, avisos, recuperaciones y recibos.</span></li>
           </ol>
         @endif

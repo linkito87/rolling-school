@@ -18,7 +18,7 @@ class UserController extends Controller
 {
     public function show(User $user)
     {
-        $user->load('students.subscription', 'students.level');
+        $user->load('students.subscription', 'students.level', 'passkeys');
 
         return view('admin.users.show', ['title' => $user->displayName(), 'person' => $user, 'payments' => $user->payments()->with('items')->get()]);
     }

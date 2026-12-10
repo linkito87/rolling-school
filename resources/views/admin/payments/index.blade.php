@@ -32,9 +32,11 @@
           <tr><td colspan="6" class="muted">No hay pagos.</td></tr>
         @endforelse
       </tbody>
+      @if ($payments->count())
+      <tfoot><tr><td colspan="5" class="muted">Cobrado en esta página</td><td class="num"><strong>{{ money($sum) }}</strong></td></tr></tfoot>
+      @endif
     </table>
   </div>
-  <p class="small muted mt-s">Cobrado en esta página: {{ money($sum) }}</p>
   {{ $payments->links('partials.pager') }}
 </div>
 @endsection

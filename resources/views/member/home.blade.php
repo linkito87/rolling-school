@@ -34,7 +34,7 @@
       @elseif ($s->status === 'trial' && ! $s->trial_session_id)
         <div class="alert alert--info mb-0"><span class="alert__ico">i</span><div><strong>Estamos preparando tu clase de prueba.</strong><br>Te avisaremos por email con el día y la hora.</div></div>
       @elseif ($s->status === 'trial')
-        <div class="alert alert--info mb-0"><span class="alert__ico">i</span><div><strong>Después de la prueba</strong> te asignaremos nivel y grupo fijo.</div></div>
+        <div class="alert alert--info mb-0"><span class="alert__ico">i</span><div><strong>Después de la prueba</strong> te asignaremos nivel y clase fija.</div></div>
       @elseif ($s->status === 'cancelled')
         <p class="muted">Este alumno está de baja. Si quieres volver, escríbenos.</p>
       @endif

@@ -60,61 +60,86 @@
 
 <div class="adm__grid">
   <div>
-    <section class="card">
-      <h2 class="h3">Clases de prueba por asignar <span class="tag">{{ $trialsToAssign->count() }}</span></h2>
-      @forelse ($trialsToAssign as $s)
-        <div class="row row--between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
-          <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><br><small class="muted">{{ modality_label($s->modality) }} · {{ $s->age() !== null ? $s->age().' años' : '' }} · inscrito {{ fmt_date($s->created_at) }}</small></div>
-          <a class="btn btn--sm" href="/admin/alumnos/{{ $s->id }}#prueba">Asignar prueba</a>
-        </div>
-      @empty
-        <p class="muted">No hay alumnos esperando clase de prueba.</p>
-      @endforelse
+    <section class="card" id="altas">
+      <div class="sf__cardhead"><h2 class="h3">Altas en curso</h2>@php $nAltas = $trialsToAssign->count() + $trialsDone->count(); @endphp<span class="small muted">{{ $nAltas ? $nAltas.' '.($nAltas === 1 ? 'pendiente' : 'pendientes') : '' }}</span></div>
+      @if ($trialsToAssign->isEmpty() && $trialsDone->isEmpty())
+        <p class="muted">Nadie esperando: todas las altas tienen clase de prueba y clase fija.</p>
+      @endif
+      @if ($trialsToAssign->isNotEmpty())
+        <h3 class="sf__sub sf__sub--first">Esperan su clase de prueba</h3>
+        @foreach ($trialsToAssign as $s)
+          <div class="sf__line">
+            <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ modality_label($s->modality) }}{{ $s->age() !== null ? ' · '.$s->age().' años' : '' }} · inscrito el {{ fmt_date($s->created_at) }}</small></div>
+            <a class="btn btn--sm" href="/admin/alumnos/{{ $s->id }}?tab=clases#prueba">Asignar prueba</a>
+          </div>
+        @endforeach
+      @endif
+      @if ($trialsDone->isNotEmpty())
+        <h3 class="sf__sub {{ $trialsToAssign->isEmpty() ? 'sf__sub--first' : '' }}">Prueba hecha · falta nivel y clase fija</h3>
+        @foreach ($trialsDone as $s)
+          <div class="sf__line">
+            <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>Prueba el {{ $s->trialSession->label() }} · {{ modality_label($s->modality) }}</small></div>
+            <a class="btn btn--sm btn--ghost" href="/admin/alumnos/{{ $s->id }}?tab=clases#grupos">Asignar clase</a>
+          </div>
+        @endforeach
+      @endif
     </section>
 
-    <section class="card">
-      <h2 class="h3">Prueba hecha · falta nivel y grupo <span class="tag">{{ $trialsDone->count() }}</span></h2>
-      @forelse ($trialsDone as $s)
-        <div class="row row--between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
-          <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><br><small class="muted">Prueba: {{ $s->trialSession->label() }} · {{ modality_label($s->modality) }}</small></div>
-          <a class="btn btn--sm btn--ghost" href="/admin/alumnos/{{ $s->id }}#grupos">Asignar grupo</a>
-        </div>
-      @empty
-        <p class="muted">Nada pendiente.</p>
-      @endforelse
-    </section>
-
-    <section class="card">
-      <h2 class="h3">Cobros fallidos</h2>
-      @forelse ($failed as $p)
-        <div class="row row--between" style="padding:.5rem 0;border-bottom:1px solid var(--line)">
-          <div><a href="/admin/pagos/{{ $p->id }}"><strong>{{ money($p->amount_cents) }}</strong> · {{ $p->user->displayName() }}</a><br><small class="muted">{{ $p->failure_message }} · {{ $p->attempts }} intentos</small></div>
-          <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar">@csrf<button class="btn btn--sm btn--ghost" type="submit">Reintentar</button></form>
-        </div>
-      @empty
-        <p class="muted">Sin cobros fallidos. 🎉</p>
-      @endforelse
+    <section class="card sf__pay">
+      <div class="sf__cardhead"><h2 class="h3">Últimos pagos</h2><a class="small" href="/admin/pagos">Ver todos</a></div>
+      @if ($recentPayments->isEmpty())
+        <p class="muted">Todavía no hay pagos.</p>
+      @else
+        <div class="tablewrap"><table class="table">
+          <tbody>
+          @foreach ($recentPayments as $p)
+            <tr>
+              <td>{{ fmt_date($p->paid_at ?? $p->created_at) }}<small>{{ \App\Models\Payment::KINDS[$p->kind] ?? '' }}</small></td>
+              <td><a href="/admin/pagos/{{ $p->id }}">{{ $p->user->displayName() }}</a><small>{{ \Illuminate\Support\Str::limit($p->summary(), 40) }}</small></td>
+              <td><span class="tag tag--{{ $p->status }}">{{ $p->statusLabel() }}</span></td>
+              <td class="num"><strong>{{ money($p->amount_cents) }}</strong></td>
+            </tr>
+          @endforeach
+          </tbody>
+        </table></div>
+      @endif
     </section>
   </div>
 
   <div>
     <section class="card">
-      <h2 class="h3">Hoy · {{ DAY_NAMES[today()->dayOfWeekIso] }}</h2>
-      @forelse ($today as $g)
-        <a class="gcard gcard--{{ $g->modality }}" href="/admin/clases?vista=semana&amp;fecha={{ today()->toDateString() }}">
-          <strong>{{ $g->time() }} · {{ $g->level?->name ?? 'Todos' }}</strong>
-          <small>{{ modality_label($g->modality) }}{{ $g->monitor ? ' · '.$g->monitor->displayName() : '' }}</small>
-        </a>
+      <div class="sf__cardhead"><h2 class="h3">Hoy · {{ DAY_NAMES[today()->dayOfWeekIso] }} {{ today()->day }}</h2><a class="small" href="/admin/clases">Calendario</a></div>
+      @if ($holiday)
+        <p class="muted">Festivo: <strong>{{ $holiday->name }}</strong>. No hay clases.</p>
+      @else
+        @forelse ($today as $g)
+          @php $sess = $todaySessions->get($g->id); @endphp
+          <a class="gcard gcard--{{ $g->modality }} {{ $sess?->cancelled ? 'is-off' : '' }}" href="/admin/clases?vista=semana&amp;fecha={{ today()->toDateString() }}">
+            <strong>{{ $g->time() }} · {{ $g->level?->name ?? 'Todos' }}</strong>
+            <small>@if ($sess?->cancelled)Cancelada{{ $sess->cancel_reason ? ': '.$sess->cancel_reason : '' }}@else{{ $g->active_students_count }}/{{ $g->capacity }} alumnos · {{ modality_label($g->modality) }}{{ $g->monitor ? ' · '.$g->monitor->displayName() : '' }}@endif</small>
+          </a>
+        @empty
+          <p class="muted">Hoy no hay clases.</p>
+        @endforelse
+      @endif
+    </section>
+
+    <section class="card">
+      <div class="sf__cardhead"><h2 class="h3">Últimas altas</h2><a class="small" href="/admin/alumnos">Alumnos</a></div>
+      @forelse ($recentStudents as $s)
+        <div class="sf__line">
+          <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ fmt_date($s->created_at) }} · {{ modality_label($s->modality) }}</small></div>
+          <span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span>
+        </div>
       @empty
-        <p class="muted">Hoy no hay clases.</p>
+        <p class="muted">Todavía no hay alumnos.</p>
       @endforelse
-      <a class="btn btn--sm btn--ghost mt-s" href="/admin/clases">Ver calendario</a>
     </section>
 
     <section class="card">
       <h2 class="h3">Cobros automáticos</h2>
-      <p class="small">Se ejecutan solos cada día a las 9:00 (tarea programada de Plesk). Cobran las cuotas cuyo día de cobro ya ha llegado y reintentan las fallidas cada {{ config('school.retry_after_days') }} días.</p>
-      <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Ejecutar ahora los cobros pendientes?" data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">Ejecutar ahora</button></form>
+      <p class="small muted">Se hacen solos cada día a las 9:00: cobran las cuotas cuyo día ha llegado y reintentan las rechazadas cada {{ config('school.retry_after_days') }} días. El próximo cobro general es el {{ fmt_date($nextBilling) }}.</p>
+      <form method="post" action="/admin/cobros/ejecutar" data-confirm-title="¿Cobrar ahora?" data-confirm="Se cobrarán con tarjeta las cuotas cuyo día ya ha llegado. A quien no tenga tarjeta o se la rechacen le llegará un email con el enlace de pago." data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">Ejecutar cobros ahora</button></form>
     </section>
   </div>
 </div>

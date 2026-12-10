@@ -60,7 +60,7 @@
       <div class="radios"><label><input type="radio" name="role" value="monitor" checked><span>Monitor</span></label><label><input type="radio" name="role" value="admin"><span>Administrador</span></label></div>
       <div class="sf__save">
         <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">Añadir</button>
-        <button class="btn btn--sm" type="submit" name="notify" value="1">Añadir y enviarle el acceso por email</button>
+        <button class="btn btn--sm" type="submit" name="notify" value="1">Añadir y avisar por email</button>
       </div>
     </form>
   </section>

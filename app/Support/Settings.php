@@ -69,7 +69,7 @@ class Settings
         'notify.emails' => ['avisos', 'Enviar avisos a', 'school.notify.emails', 'list', 'Emails separados por comas. Si está vacío, a los administradores.'],
         'notify.signup' => ['avisos', 'Nueva inscripción pagada', 'school.notify.signup', 'bool', ''],
         'notify.failed' => ['avisos', 'Cobro rechazado', 'school.notify.failed', 'bool', ''],
-        'notify.digest' => ['avisos', 'Resumen diario', 'school.notify.digest', 'bool', 'Cada mañana: pendientes de prueba, sin grupo, cobros pendientes y tarjetas que caducan.'],
+        'notify.digest' => ['avisos', 'Resumen diario', 'school.notify.digest', 'bool', 'Cada mañana: pendientes de prueba, sin clase fija, cobros pendientes y tarjetas que caducan.'],
 
         // Acceso
         'access.admins' => ['acceso', 'Administradores', 'school.admins', 'list', 'Emails con acceso al admin, separados por comas.'],

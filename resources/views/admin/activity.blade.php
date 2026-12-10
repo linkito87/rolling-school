@@ -18,8 +18,8 @@
       @forelse ($logs as $l)
         <tr>
           <td class="nowrap">{{ $l->created_at?->format('d/m/Y H:i') }}</td>
-          <td>{{ $l->user?->displayName() ?? '—' }}<small>{{ $l->user?->email }}</small></td>
-          <td>{{ $l->label() }}</td>
+          <td>{{ $l->user?->displayName() ?? 'Sistema' }}@if ($l->user && $l->user->displayName() !== $l->user->email)<small>{{ $l->user->email }}</small>@endif</td>
+          <td class="nowrap">{{ $l->label() }}</td>
           <td>{{ $l->subject }}</td>
           <td>{{ \Illuminate\Support\Str::limit($l->details, 120) }}</td>
           <td class="nowrap"><small>{{ $l->ip }}</small></td>

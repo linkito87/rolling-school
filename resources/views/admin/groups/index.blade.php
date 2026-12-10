@@ -101,7 +101,7 @@
     </div>
   </div>
   </div>
-  <p class="cal__hint">Pulsa una clase para ver sus datos, pasar lista o cancelarla. Pulsa un hueco vacío para crear una clase a esa hora.</p>
+  <p class="cal__hint">Pulsa una clase para ver sus alumnos, cambiarla o cancelar ese día. Pulsa un hueco vacío para crear una clase a esa hora.</p>
 
 @elseif ($view === 'mes')
   <div class="mo">

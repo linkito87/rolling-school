@@ -79,20 +79,20 @@
 <div class="card">
   <div class="tablewrap">
     <table class="table">
-      <thead><tr><th>Alumno</th><th>Cuenta</th><th>Modalidad · nivel</th><th>Clases</th><th>Estado</th><th>Suscripción</th><th class="num">Cuota</th></tr></thead>
+      <thead><tr><th>Alumno</th><th>Cuenta</th><th>Modalidad</th><th>Clases</th><th>Estado</th><th class="num">Cuota</th></tr></thead>
       <tbody>
         @forelse ($students as $s)
+          @php $sub = $s->subscription; @endphp
           <tr>
-            <td><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ $s->age() !== null ? $s->age().' años' : '' }}{{ $s->isMinor() ? ' · menor' : '' }}@foreach ($s->tags ?? [] as $t) <span class="tag tag--label tag--xs">{{ $t }}</span>@endforeach</small></td>
-            <td><a href="/admin/titulares/{{ $s->guardian_id }}">{{ $s->guardian->email }}</a><small>{{ $s->guardian->phone }}</small></td>
-            <td>{{ modality_label($s->modality) }}<small>{{ $s->level?->name ?? 'Sin nivel' }}</small></td>
-            <td>@forelse ($s->groups as $g)<small>{{ DAY_SHORT[$g->weekday] }} {{ substr($g->starts_at, 0, 5) }}</small>@empty<small>—</small>@endforelse</td>
-            <td><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span></td>
-            <td>@if ($s->subscription)<span class="tag tag--{{ $s->subscription->status }}">{{ $s->subscription->statusLabel() }}</span><small>{{ $s->subscription->planLabel() }}</small>@endif</td>
-            <td class="num">{{ $s->subscription ? money($s->subscription->amount_cents) : '—' }}</td>
+            <td class="t-name"><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ $s->age() !== null ? $s->age().' años' : 'Sin fecha de nacimiento' }}{{ $s->isMinor() ? ' · menor' : '' }}@foreach ($s->tags ?? [] as $t) <span class="tag tag--label tag--xs">{{ $t }}</span>@endforeach</small></td>
+            <td class="t-mail"><a href="/admin/alumnos/{{ $s->id }}?tab=acceso" title="{{ $s->guardian->email }}">{{ $s->guardian->email }}</a><small>{{ $s->guardian->phone }}</small></td>
+            <td class="t-nowrap">{{ ucfirst(str_replace('Patinaje ', '', modality_label($s->modality))) }}<small>{{ $s->level?->name ?? 'Sin nivel' }}</small></td>
+            <td class="t-nowrap">@if ($s->groups->isEmpty())<span class="muted">—</span>@else{{ $s->groups->sortBy('weekday')->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }}@endif</td>
+            <td><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span>@if ($sub && in_array($sub->status, ['past_due', 'paused'], true))<small><span class="tag tag--{{ $sub->status }} tag--xs">{{ $sub->statusLabel() }}</span></small>@elseif ($sub?->ends_on && $s->status !== 'cancelled')<small>Baja el {{ fmt_date($sub->ends_on) }}</small>@endif</td>
+            <td class="num">@if ($sub && $s->status !== 'cancelled'){{ money($sub->amount_cents) }}<small>{{ $sub->weekly }}/sem · {{ config('school.period_labels')[$sub->period] ?? $sub->period }}</small>@else<span class="muted">—</span>@endif</td>
           </tr>
         @empty
-          <tr><td colspan="7" class="muted">No hay alumnos con estos filtros.</td></tr>
+          <tr><td colspan="6" class="muted">No hay alumnos con estos filtros.</td></tr>
         @endforelse
       </tbody>
     </table>

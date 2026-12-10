@@ -139,7 +139,7 @@ class FamilyAccountTest extends TestCase
         Mail::assertNothingSent();
 
         // Guardar la suscripción en el admin sin tocar el periodo no pierde lo que pidió la familia.
-        $form = ['weekly' => 1, 'period' => 'mensual', 'amount' => '50.00', 'status' => 'active', 'next_charge_on' => '2027-02-05', 'billing_mode' => 'manual'];
+        $form = ['weekly' => 1, 'period' => 'mensual', 'status' => 'active', 'next_charge_on' => '2027-02-05', 'billing_mode' => 'manual'];
         $this->actingAs($this->admin)->post('/admin/alumnos/'.$this->kid->id.'/suscripcion', $form);
         $this->assertSame('trimestral', $this->sub->refresh()->next_period);
 

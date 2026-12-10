@@ -17,6 +17,7 @@ class AuditLog extends Model
         'settings.save' => 'Cambia configuración', 'terms.upload' => 'Sube condiciones', 'impersonate' => 'Ve la app como', 'login.link' => 'Entra con enlace', 'access.link' => 'Envía enlace de acceso', 'passkey.revoke' => 'Quita passkey (admin)', 'team.add' => 'Añade al equipo', 'team.role' => 'Cambia rol', 'team.edit' => 'Edita al equipo',
         'payment.refund' => 'Devuelve un pago', 'payment.cash' => 'Cobra a mano', 'payment.void' => 'Anula un pago',
         'payment.charge' => 'Cobra con tarjeta', 'payment.hold' => 'Deja pendiente',
+        'payment.new' => 'Crea un cobro', 'payment.edit' => 'Cambia un cobro pendiente',
         'session.cancel' => 'Cancela una clase', 'session.restore' => 'Reactiva una clase',
         'group.disable' => 'Desactiva una clase', 'group.enable' => 'Activa una clase',
         'holiday.add' => 'Añade festivo', 'holiday.remove' => 'Quita festivo',

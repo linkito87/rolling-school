@@ -78,6 +78,37 @@ class Billing
         });
     }
 
+    /** El cobro del alta que el alumno tiene todavía sin pagar, si lo hay. */
+    public function openSignup(Student $student): ?Payment
+    {
+        return Payment::where('kind', 'signup')->whereIn('status', ['pending', 'failed'])
+            ->whereHas('items', fn ($q) => $q->where('student_id', $student->id)->where('kind', 'prorata'))->latest('id')->first();
+    }
+
+    /** Pone al día el total de un cobro abierto después de tocar sus líneas o la suscripción. Devuelve el importe nuevo. */
+    public function recalc(Payment $payment): int
+    {
+        $this->refreshProrata($payment);
+        $payment->update(['amount_cents' => (int) $payment->items()->sum('amount_cents')]);
+        $payment->unsetRelation('items');
+
+        return $payment->amount_cents;
+    }
+
+    /** Cobro suelto a un alumno (una cuota atrasada, material, una salida): una sola línea con el concepto que se escriba. */
+    public function createExtra(Student $student, string $concept, int $cents, ?User $by = null): Payment
+    {
+        return DB::transaction(function () use ($student, $concept, $cents, $by) {
+            $payment = Payment::create([
+                'token' => bin2hex(random_bytes(16)), 'user_id' => $student->guardian_id, 'kind' => 'manual',
+                'amount_cents' => $cents, 'status' => 'pending', 'created_by' => $by?->id,
+            ]);
+            $payment->items()->create(['student_id' => $student->id, 'kind' => 'extra', 'description' => $concept.' · '.$student->first_name, 'amount_cents' => $cents]);
+
+            return $payment;
+        });
+    }
+
     /** Recalcula la prorrata con la fecha de hoy (el titular puede pagar días después de que el admin cree el alta). */
     public function refreshProrata(Payment $payment): void
     {
@@ -295,9 +326,10 @@ class Billing
         foreach ($payment->items()->where('kind', 'period')->with('student.subscription')->get() as $item) {
             $item->student?->subscription?->update(['status' => 'past_due']);
         }
-        $this->notify($payment->user, 'No hemos podido cobrar tu cuota', [
+        $this->notify($payment->user, $payment->kind === 'manual' ? 'No hemos podido cobrar tu pago' : 'No hemos podido cobrar tu cuota', [
             'Hemos intentado cobrar '.money($payment->amount_cents).' ('.$payment->summary().') y el banco lo ha rechazado: '.$message,
-            'Puedes pagarlo ahora con otra tarjeta desde el enlace. Si no, lo volveremos a intentar en unos días.',
+            $payment->kind === 'renewal' ? 'Puedes pagarlo ahora con otra tarjeta desde el enlace. Si no, lo volveremos a intentar en unos días.'
+                : 'Puedes pagarlo ahora con otra tarjeta desde el enlace, o en la escuela (efectivo, Bizum o transferencia).',
         ], $payment->payUrl(), 'Pagar ahora');
         TeamNotifier::chargeFailed($payment, $message);
     }
@@ -591,6 +623,14 @@ class Billing
     public function sendPaymentRequest(Payment $payment): void
     {
         $payment->loadMissing('items');
+        if ($payment->kind === 'manual') {
+            $this->notify($payment->user, 'Tienes un pago pendiente: '.money($payment->amount_cents), [
+                'La escuela te ha pasado un cobro de '.money($payment->amount_cents).' por: '.$payment->summary().'.',
+                'Puedes pagarlo con tarjeta desde el enlace o en la escuela (efectivo, Bizum o transferencia).',
+            ], $payment->payUrl(), 'Pagar con tarjeta');
+
+            return;
+        }
         if ($payment->kind !== 'signup') {
             $this->notify($payment->user, 'Cuota pendiente: '.money($payment->amount_cents), [
                 'Tienes pendiente el pago de '.money($payment->amount_cents).' ('.$payment->summary().').',

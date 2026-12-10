@@ -166,7 +166,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/calendario/cancelar', [Admin\CalendarController::class, 'cancel']);
 
     Route::get('/pagos', [Admin\PaymentController::class, 'index']);
+    Route::post('/pagos', [Admin\PaymentController::class, 'store'])->middleware('throttle:20,1');
     Route::get('/pagos/{payment}', [Admin\PaymentController::class, 'show'])->whereNumber('payment');
+    Route::post('/pagos/{payment}/lineas', [Admin\PaymentController::class, 'addItem'])->whereNumber('payment');
+    Route::post('/pagos/{payment}/lineas/{item}/quitar', [Admin\PaymentController::class, 'removeItem'])->whereNumber('payment')->whereNumber('item');
     Route::post('/pagos/{payment}/cobrar', [Admin\PaymentController::class, 'charge'])->whereNumber('payment')->middleware('throttle:10,1');
     Route::post('/pagos/{payment}/pagado', [Admin\PaymentController::class, 'markPaid'])->whereNumber('payment');
     Route::post('/pagos/{payment}/anular', [Admin\PaymentController::class, 'void'])->whereNumber('payment');

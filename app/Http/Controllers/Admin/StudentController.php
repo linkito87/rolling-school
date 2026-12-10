@@ -407,9 +407,17 @@ class StudentController extends Controller
             'modality' => ['required', Rule::in(array_keys(config('school.modalities')))],
             'level_id' => 'nullable|exists:levels,id', 'notes' => 'nullable|string|max:2000', 'health_notes' => 'nullable|string|max:500',
         ] + self::MORE_RULES);
+        $was = $student->modality;
         $student->update(self::more($data) + $data + ['image_consent' => $request->boolean('image_consent')]);
+        // Otra modalidad puede tener otra tarifa: la cuota se pone sola en la vigente.
+        $note = '';
+        $sub = $student->subscription;
+        if ($was !== $student->modality && $sub && $sub->status !== 'cancelled' && $sub->setRelation('student', $student)->reprice()) {
+            Audit::student($student, 'student.sub', 'Cambia de modalidad: '.$sub->planLabel().' · '.money($sub->amount_cents));
+            $note = ' Con la modalidad nueva su cuota pasa a '.money($sub->amount_cents).'.'.$this->signupNote($student);
+        }
 
-        return back()->with('ok', 'Datos del alumno guardados.');
+        return back()->with('ok', 'Datos del alumno guardados.'.$note);
     }
 
     /** Asigna (o quita) la clase de prueba. */
@@ -470,14 +478,18 @@ class StudentController extends Controller
         abort_unless($sub, 404);
         $data = $request->validate([
             'weekly' => 'required|integer|in:1,2', 'period' => ['required', Rule::in(array_keys(config('school.periods')))],
-            'amount' => 'nullable|numeric|min:0|max:10000', 'status' => ['required', Rule::in(array_keys(Subscription::STATUSES))],
+            'reprice' => 'nullable|boolean', 'status' => ['required', Rule::in(array_keys(Subscription::STATUSES))],
             'next_charge_on' => 'nullable|date', 'ends_on' => 'nullable|date', 'billing_mode' => ['required', Rule::in(array_keys(Subscription::MODES))],
             'discount_id' => 'nullable|integer|exists:discounts,id', 'discount_until' => 'nullable|date',
         ]);
         $planChanged = $data['weekly'] != $sub->weekly || $data['period'] !== $sub->period;
-        $price = Price::for($student->modality, (int) $data['weekly'], $data['period']);
-        // «Importe» es la tarifa sin descuento: el descuento se aplica encima.
-        $base = ($data['amount'] ?? '') !== '' && ! $planChanged ? (int) round($data['amount'] * 100) : ($price?->amount_cents ?? $sub->baseCents());
+        // La cuota no se escribe a mano: sale de Tarifas (modalidad, clases y forma de pago) y, encima, el descuento.
+        // Si no cambia el plan conserva la que tiene, salvo que se pida pasarla a la tarifa vigente.
+        $list = $sub->listCents((int) $data['weekly'], $data['period']);
+        if ($planChanged && $list === null) {
+            return back()->withInput()->with('error', 'No hay tarifa para '.$data['weekly'].' '.($data['weekly'] == 1 ? 'clase' : 'clases').' a la semana con pago '.mb_strtolower(period_label($data['period'])).'. Créala en Tarifas y condiciones.');
+        }
+        $base = ($planChanged || $request->boolean('reprice')) && $list !== null ? $list : $sub->baseCents();
         // Un descuento eliminado solo vale si es el que ya tenía (lo conserva hasta que se le quite aquí).
         $discount = ! empty($data['discount_id']) ? Discount::withTrashed()->find($data['discount_id']) : null;
         if ($discount?->trashed() && (int) $discount->id !== (int) $sub->discount_id) {
@@ -503,7 +515,22 @@ class StudentController extends Controller
             Audit::student($student, 'student.discount', $discount ? $discount->label().' · queda en '.money($sub->amount_cents) : 'Quitado: vuelve a '.money($sub->amount_cents));
         }
 
-        return back()->with('ok', 'Suscripción actualizada: '.money($sub->amount_cents).' cada periodo'.($discount ? ' con el descuento '.$discount->label() : '').'.');
+        return back()->with('ok', 'Suscripción actualizada: '.money($sub->amount_cents).' cada periodo'.($discount ? ' con el descuento '.$discount->label() : '').'.'
+            .$this->signupNote($student).' No se ha enviado ningún email.');
+    }
+
+    /** Si el alta sigue sin pagar, su cobro se recalcula con la suscripción nueva y se dice cómo queda. */
+    private function signupNote(Student $student): string
+    {
+        $open = $this->billing->openSignup($student);
+        if (! $open) {
+            return '';
+        }
+        $was = $open->amount_cents;
+        $now = $this->billing->recalc($open);
+
+        return ' El cobro del alta, que sigue pendiente, '.($now !== $was ? 'pasa de '.money($was).' a '.money($now) : 'se queda en '.money($now))
+            .': el enlace de pago que ya tiene la familia sigue valiendo.';
     }
 
     /** Pasa el alumno a otra cuenta (otro email de acceso). Los pagos ya hechos se quedan en la cuenta anterior. */

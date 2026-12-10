@@ -11,6 +11,15 @@ class PaymentItem extends Model
 
     protected $fillable = ['payment_id', 'student_id', 'kind', 'description', 'amount_cents', 'period_start', 'period_end'];
 
+    /** Qué es cada línea de un cobro. La cuota no se quita a mano: sale de la suscripción. */
+    public const KINDS = ['enrollment' => 'Matrícula', 'prorata' => 'Primera cuota', 'period' => 'Cuota', 'extra' => 'Extra'];
+
+    /** Se puede quitar de un cobro pendiente (la matrícula y los conceptos añadidos a mano). */
+    public function removable(): bool
+    {
+        return in_array($this->kind, ['enrollment', 'extra'], true);
+    }
+
     protected function casts(): array
     {
         return ['period_start' => 'date', 'period_end' => 'date'];

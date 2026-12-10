@@ -58,6 +58,26 @@ class Subscription extends Model
         $this->unsetRelation('discount');
     }
 
+    /** Tarifa vigente para su modalidad, clases y forma de pago (null si no hay ninguna definida). */
+    public function listCents(?int $weekly = null, ?string $period = null): ?int
+    {
+        return Price::for($this->student->modality, (int) ($weekly ?? $this->weekly), $period ?? $this->period)?->amount_cents;
+    }
+
+    /** Pone la cuota en la tarifa vigente, con su descuento encima. Devuelve si ha cambiado algo. */
+    public function reprice(): bool
+    {
+        $list = $this->listCents();
+        if ($list === null || $list === $this->baseCents()) {
+            return false;
+        }
+        $this->update($this->discount_id && $this->discount
+            ? ['base_cents' => $list, 'amount_cents' => $this->discount->apply($list)]
+            : ['amount_cents' => $list]);
+
+        return true;
+    }
+
     /** Tiene pendiente un descuento de una sola vez (se usará en el próximo cobro). */
     public function hasOnceDiscount(): bool
     {

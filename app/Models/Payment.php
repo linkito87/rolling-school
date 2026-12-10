@@ -13,7 +13,7 @@ class Payment extends Model
 
     public const STATUSES = ['pending' => 'Pendiente', 'paid' => 'Pagado', 'failed' => 'Fallido', 'refunded' => 'Devuelto', 'void' => 'Anulado'];
 
-    public const KINDS = ['signup' => 'Alta', 'renewal' => 'Cuota', 'manual' => 'Manual'];
+    public const KINDS = ['signup' => 'Alta', 'renewal' => 'Cuota', 'manual' => 'Extra'];
 
     protected function casts(): array
     {
@@ -63,6 +63,12 @@ class Payment extends Model
     public function collector(): BelongsTo
     {
         return $this->belongsTo(User::class, 'collected_by');
+    }
+
+    /** Un cobro abierto de un alta todavía sin pagar: lo que cambie en la suscripción cambia su importe. */
+    public function isOpenSignup(): bool
+    {
+        return $this->kind === 'signup' && $this->isOpen();
     }
 
     public function summary(): string

@@ -88,7 +88,7 @@ class DiscountPauseTest extends TestCase
             ->assertSessionHas('ok', fn ($m) => str_contains($m, 'lo conserva') && str_contains($m, 'No se ha enviado ningún email'));
         $this->assertSoftDeleted($keep);
         $this->assertSame([4500, $keep->id], [$this->sub->refresh()->amount_cents, $this->sub->discount_id]);
-        $form = ['weekly' => 1, 'period' => 'mensual', 'amount' => '50.00', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual'];
+        $form = ['weekly' => 1, 'period' => 'mensual', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual'];
         $this->actingAs($this->admin)->get('/admin/alumnos/'.$this->kid->id.'?tab=pagos')->assertOk()->assertSee('Hermanos (−10 %) · eliminado');
         $this->actingAs($this->admin)->post('/admin/alumnos/'.$this->kid->id.'/suscripcion', $form + ['discount_id' => $keep->id]);
         $this->assertSame([4500, $keep->id], [$this->sub->refresh()->amount_cents, $this->sub->discount_id]);
@@ -108,7 +108,7 @@ class DiscountPauseTest extends TestCase
     public function test_one_time_discount_is_used_on_the_next_charge_only(): void
     {
         $d = Discount::create(['name' => 'Amigo', 'amount_cents' => 1000, 'duration' => 'once']);
-        $form = ['weekly' => 1, 'period' => 'mensual', 'amount' => '50.00', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual', 'discount_id' => $d->id, 'discount_until' => '2027-06-30'];
+        $form = ['weekly' => 1, 'period' => 'mensual', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual', 'discount_id' => $d->id, 'discount_until' => '2027-06-30'];
         $this->actingAs($this->admin)->post('/admin/alumnos/'.$this->kid->id.'/suscripcion', $form)->assertSessionHas('ok');
         // El de una sola vez no lleva fecha de fin.
         $this->assertSame([4000, null], [$this->sub->refresh()->amount_cents, $this->sub->discount_until]);
@@ -187,7 +187,7 @@ class DiscountPauseTest extends TestCase
     public function test_discount_is_applied_on_the_base_fee_and_never_twice(): void
     {
         $d = Discount::create(['name' => 'Hermanos', 'percent' => 10]);
-        $form = ['weekly' => 1, 'period' => 'mensual', 'amount' => '50.00', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual', 'discount_id' => $d->id];
+        $form = ['weekly' => 1, 'period' => 'mensual', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual', 'discount_id' => $d->id];
 
         $this->actingAs($this->admin)->post('/admin/alumnos/'.$this->kid->id.'/suscripcion', $form)
             ->assertSessionHas('ok', fn ($m) => str_contains($m, '45 €') && str_contains($m, 'Hermanos'));
@@ -198,7 +198,8 @@ class DiscountPauseTest extends TestCase
         $this->assertSame(4500, $this->sub->refresh()->amount_cents);
         $this->assertSame(1, AuditLog::where('action', 'student.discount')->where('student_id', $this->kid->id)->count());
 
-        $this->actingAs($this->admin)->get('/admin/alumnos/'.$this->kid->id.'?tab=pagos')->assertOk()->assertSee('Hermanos (−10 %)')->assertSee('value="50.00"', false);
+        $this->actingAs($this->admin)->get('/admin/alumnos/'.$this->kid->id.'?tab=pagos')->assertOk()->assertSee('Hermanos (−10 %)')
+            ->assertSee('Tarifa 50 € con el descuento Hermanos (−10 %).')->assertDontSee('Tarifa (€)');
         $this->actingAs($this->family)->get('/app')->assertOk()->assertSee('Hermanos (−10 %)');
         $this->actingAs($this->admin)->get('/admin/alumnos?descuento='.$d->id)->assertOk()->assertSee('Lucía');
 

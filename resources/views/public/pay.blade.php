@@ -25,7 +25,7 @@
       </div>
     @else
       <p class="eyebrow eyebrow--amber">{{ $payment->kind === 'signup' ? 'Último paso' : 'Pago pendiente' }}</p>
-      <h1 class="h1">{{ $payment->kind === 'signup' ? 'Añade tu tarjeta y paga' : 'Paga tu cuota' }}</h1>
+      <h1 class="h1">{{ ['signup' => 'Añade tu tarjeta y paga', 'manual' => 'Tienes un pago pendiente'][$payment->kind] ?? 'Paga tu cuota' }}</h1>
       @if ($payment->status === 'failed' && $payment->failure_message)
         <div class="alert alert--ko mt-s"><span class="alert__ico">!</span><div><strong>El último intento falló.</strong><br>{{ $payment->failure_message }}</div></div>
       @endif

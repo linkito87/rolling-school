@@ -20,7 +20,7 @@ class ReportController extends Controller
 
     public const PERIODS = ['' => 'Todo el año', 't1' => '1.er trimestre (ene–mar)', 't2' => '2.º trimestre (abr–jun)', 't3' => '3.er trimestre (jul–sep)', 't4' => '4.º trimestre (oct–dic)'];
 
-    public const CONCEPTS = ['enrollment' => 'Matrículas', 'prorata' => 'Primer mes (parte proporcional)', 'period' => 'Cuotas', 'other' => 'Otros'];
+    public const CONCEPTS = ['enrollment' => 'Matrículas', 'prorata' => 'Primer mes (parte proporcional)', 'period' => 'Cuotas', 'extra' => 'Cobros extra', 'other' => 'Otros'];
 
     /** @return array{0: Carbon, 1: Carbon, 2: string, 3: int, 4: string} [desde, hasta, etiqueta, año, periodo] */
     private function range(Request $request): array

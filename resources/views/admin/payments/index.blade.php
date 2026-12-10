@@ -1,9 +1,12 @@
-@extends('layouts.admin')
+@extends('layouts.admin', ['scripts' => ['bulk.js', 'charge.js']])
 
 @section('content')
 <div class="adm__head">
   <h1 class="h1">Pagos</h1>
-  <a class="btn btn--ghost" href="/admin/pagos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">@icon('download') Excel de pagos</a>
+  <div class="actions">
+    <a class="btn btn--ghost" href="/admin/pagos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">@icon('download') Excel de pagos</a>
+    <button type="button" class="btn" data-dialog="dlg-charge">@icon('plus') Nuevo cobro</button>
+  </div>
 </div>
 
 <form class="filters" method="get">
@@ -39,4 +42,5 @@
   </div>
   {{ $payments->links('partials.pager') }}
 </div>
+@include('admin.payments._new', ['students' => $students])
 @endsection

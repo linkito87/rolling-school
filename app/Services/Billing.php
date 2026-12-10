@@ -241,10 +241,12 @@ class Billing
     /* ---------------- Estados ---------------- */
 
     /** Marca el cobro como pagado y aplica sus efectos. Idempotente (webhook y retorno pueden llegar a la vez). */
-    public function markPaid(Payment $payment, ?string $pmId = null, ?string $method = null, ?object $card = null, ?User $collectedBy = null): void
+    /** $paidAt: fecha real del pago (cobros en mano); $receipt: enviar o no el recibo por email. */
+    public function markPaid(Payment $payment, ?string $pmId = null, ?string $method = null, ?object $card = null, ?User $collectedBy = null, ?Carbon $paidAt = null, bool $receipt = true): void
     {
+        $when = $paidAt && ! $paidAt->isToday() ? $paidAt->copy()->setTime(12, 0) : now();
         $claimed = Payment::whereKey($payment->id)->whereIn('status', ['pending', 'failed'])
-            ->update(['status' => 'paid', 'paid_at' => now(), 'method' => $method ? mb_substr($method, 0, 30) : null, 'failure_message' => null,
+            ->update(['status' => 'paid', 'paid_at' => $when, 'method' => $method ? mb_substr($method, 0, 30) : null, 'failure_message' => null,
                 'collected_by' => $collectedBy?->id]);
         if ($claimed !== 1) {
             return;
@@ -274,7 +276,9 @@ class Billing
                 $sub->update(['status' => 'active']);
             }
         }
-        $this->sendReceipt($payment);
+        if ($receipt) {
+            $this->sendReceipt($payment);
+        }
         if ($payment->kind === 'signup') {
             TeamNotifier::signupPaid($payment);
         }

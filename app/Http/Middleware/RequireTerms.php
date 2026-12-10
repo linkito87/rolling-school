@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Impersonation;
 use App\Support\Terms;
 use Closure;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ class RequireTerms
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
-        if ($user && $user->students()->exists() && Terms::pending($user)) {
+        if ($user && ! Impersonation::active() && $user->students()->exists() && Terms::pending($user)) {
             if ($request->expectsJson()) {
                 return response()->json(['error' => 'Antes tienes que aceptar las condiciones de la escuela.', 'redirect' => '/app/condiciones'], 423);
             }

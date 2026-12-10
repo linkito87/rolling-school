@@ -54,9 +54,7 @@
           <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar" data-confirm="¿Cobrar {{ money($p->amount_cents) }} a la tarjeta {{ $p->user->cardLabel() }}?" data-confirm-ok="Cobrar" data-confirm-tone="neutral">@csrf<button class="btn btn--sm" type="submit">Cobrar</button></form>
         @endif
         <form method="post" action="/admin/pagos/{{ $p->id }}/reenviar">@csrf<button class="btn btn--sm btn--ghost" type="submit">Reenviar enlace</button></form>
-        <form method="post" action="/admin/pagos/{{ $p->id }}/pagado" class="inline-form" data-confirm="¿Confirmas que has cobrado {{ money($p->amount_cents) }} en mano?" data-confirm-ok="Sí, cobrado" data-confirm-tone="neutral">@csrf
-          <select name="method" aria-label="Cómo ha pagado" style="width:auto">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}">{{ ucfirst($m) }}</option>@endforeach</select>
-          <button class="btn btn--sm btn--ghost" type="submit">Cobrado</button></form>
+        <button type="button" class="btn btn--sm btn--ghost" data-cash="/admin/pagos/{{ $p->id }}/pagado" data-cash-amount="{{ money($p->amount_cents) }}" data-cash-email="{{ $p->user->email }}">Pagado en mano</button>
         @if ($p->status === 'failed')<form method="post" action="/admin/pagos/{{ $p->id }}/pendiente">@csrf<button class="btn btn--sm btn--ghost" type="submit" title="Deja de reintentar con la tarjeta">Dejar pendiente</button></form>@endif
       </div>
     </div>
@@ -90,4 +88,5 @@
     <p class="muted">No hay cuotas para ese día.</p>
   @endif
 </section>
+@include('admin.payments._cash')
 @endsection

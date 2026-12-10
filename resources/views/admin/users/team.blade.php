@@ -58,8 +58,10 @@
       <label class="field"><span>Email</span><input type="email" name="email" required></label>
       <label class="field"><span>Nombre</span><input type="text" name="name" maxlength="120"></label>
       <div class="radios"><label><input type="radio" name="role" value="monitor" checked><span>Monitor</span></label><label><input type="radio" name="role" value="admin"><span>Administrador</span></label></div>
-      <label class="switch"><input type="checkbox" name="notify" value="1" checked> Enviarle un email con su enlace de acceso</label>
-      <button class="btn btn--sm" type="submit">Añadir</button>
+      <div class="sf__save">
+        <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">Añadir</button>
+        <button class="btn btn--sm" type="submit" name="notify" value="1">Añadir y enviarle el acceso por email</button>
+      </div>
     </form>
   </section>
 </div>

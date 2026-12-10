@@ -37,6 +37,17 @@ class PaymentsTest extends TestCase
         return Student::first();
     }
 
+    public function test_cash_payment_keeps_real_date_and_receipt_is_optional(): void
+    {
+        $this->signup(['cobro' => 'enmano', 'method' => 'bizum', 'paid_on' => '2026-12-02']);
+        $p = Payment::first();
+        $this->assertSame('2026-12-02', $p->paid_at->toDateString());
+        Mail::assertNotSent(Notice::class, fn ($m) => str_contains($m->heading, 'Inscripción completada'));
+
+        $this->actingAs($this->admin)->post('/admin/alumnos', ['email' => 'otra@example.com', 'first_name' => 'B', 'last_name' => 'C', 'modality' => 'linea', 'weekly' => 1, 'period' => 'mensual',
+            'cobro' => 'enmano', 'method' => 'efectivo', 'paid_on' => '2026-12-20'])->assertSessionHasErrors('paid_on');
+    }
+
     public function test_cash_signup_with_manual_fees_leaves_next_fee_pending(): void
     {
         $s = $this->signup(['cobro' => 'enmano', 'method' => 'efectivo', 'manual' => '1']);

@@ -10,13 +10,13 @@ class User extends Authenticatable
     protected $fillable = ['email', 'name', 'phone', 'tax_id', 'address', 'role', 'last_login_at',
         'stripe_customer_id', 'stripe_pm_id', 'card_brand', 'card_last4', 'card_exp'];
 
-    protected $hidden = ['remember_token'];
+    protected $hidden = ['remember_token', 'login_link_hash'];
 
-    public const ROLES = ['member' => 'Titular / alumno', 'monitor' => 'Monitor', 'admin' => 'Administrador'];
+    public const ROLES = ['member' => 'Familia / alumno', 'monitor' => 'Monitor', 'admin' => 'Administrador'];
 
     protected function casts(): array
     {
-        return ['last_login_at' => 'datetime', 'terms_accepted_at' => 'datetime'];
+        return ['last_login_at' => 'datetime', 'terms_accepted_at' => 'datetime', 'login_link_expires_at' => 'datetime'];
     }
 
     public function students(): HasMany
@@ -59,6 +59,12 @@ class User extends Authenticatable
     public function isMonitor(): bool
     {
         return $this->isAdmin() || $this->role === 'monitor';
+    }
+
+    /** Equipo (monitor o administrador): no se puede «ver como» ni enviarle enlaces desde la ficha. */
+    public function isStaff(): bool
+    {
+        return $this->isMonitor();
     }
 
     public function hasCard(): bool

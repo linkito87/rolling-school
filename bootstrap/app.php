@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\ReadOnlyWhileImpersonating;
 use App\Http\Middleware\RequireConfirmed;
 use App\Http\Middleware\RequireTerms;
 use App\Http\Middleware\SecurityHeaders;
@@ -20,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['role' => EnsureRole::class, 'confirmed' => RequireConfirmed::class, 'terms' => RequireTerms::class]);
-        $middleware->web(append: [SecurityHeaders::class, SiteLock::class]);
+        $middleware->web(append: [SecurityHeaders::class, SiteLock::class, ReadOnlyWhileImpersonating::class]);
         // Preferencias de la barra de instalación: las escribe el navegador (JS), no van cifradas.
         $middleware->encryptCookies(except: ['rs_install_app', 'rs_install_monitor']);
         $middleware->redirectGuestsTo(fn (Request $request) => '/entrar?next='.rawurlencode($request->getRequestUri()));

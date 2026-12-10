@@ -88,7 +88,7 @@ $cobro = old('cobro', 'tarjeta');
         <label class="paycard"><input type="radio" name="cobro" value="tarjeta" @checked($cobro === 'tarjeta')>
           <span><strong>Con tarjeta</strong><small>Le llega un email para aceptar las condiciones, añadir la tarjeta y pagar. Las siguientes cuotas se cobran solas.</small></span></label>
         <label class="paycard"><input type="radio" name="cobro" value="enmano" @checked($cobro === 'enmano')>
-          <span><strong>Ya lo ha pagado</strong><small>En efectivo, Bizum o transferencia. Se marca como cobrado y se le envía el recibo.</small></span></label>
+          <span><strong>Ya lo ha pagado</strong><small>En efectivo, Bizum o transferencia. Indicas el día que pagó y si se le envía el recibo.</small></span></label>
         <label class="paycard"><input type="radio" name="cobro" value="pendiente" @checked($cobro === 'pendiente')>
           <span><strong>Pendiente de pago</strong><small>No se envía nada. Lo cobras cuando venga.</small></span></label>
       </div>
@@ -96,7 +96,11 @@ $cobro = old('cobro', 'tarjeta');
         <label class="switch"><input type="checkbox" name="send" value="1" @checked(old('send', true))> Enviar el email ahora</label>
       </div>
       <div class="cobro cobro--enmano alta__sub">
-        <label class="field field--short"><span>Cómo lo ha pagado</span><select name="method">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}" @selected(old('method') === $m)>{{ ucfirst($m) }}</option>@endforeach</select></label>
+        <div class="alta__grid">
+          <label class="field"><span>Cómo lo ha pagado</span><select name="method">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}" @selected(old('method') === $m)>{{ ucfirst($m) }}</option>@endforeach</select></label>
+          <label class="field"><span>Fecha de pago</span><input type="date" name="paid_on" value="{{ old('paid_on', today()->toDateString()) }}" max="{{ today()->toDateString() }}"></label>
+        </div>
+        <label class="switch"><input type="checkbox" name="receipt" value="1" @checked(old('receipt', true)) data-sum-receipt> Enviar el recibo por email</label>
       </div>
       <div class="cobro cobro--enmano cobro--pendiente alta__sub">
         <label class="switch"><input type="checkbox" name="manual" value="1" @checked(old('manual', true))> Las próximas cuotas también en mano <small class="muted">(cada día {{ config('school.billing_day') }} quedan pendientes de pago y se le avisa)</small></label>

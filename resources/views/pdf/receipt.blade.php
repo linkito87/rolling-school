@@ -31,7 +31,7 @@
       <strong style="font-size:16px">{{ $payment->number }}</strong><br>
       Fecha: {{ fmt_date($payment->paid_at) }}<br>
       Forma de pago: {{ $payment->method ?: 'tarjeta' }}
-      <div class="label" style="margin-top:10px">Titular</div>
+      <div class="label" style="margin-top:10px">Cliente</div>
       <strong>{{ $payment->user->name }}</strong><br>
       @if ($payment->user->tax_id) {{ $payment->user->tax_id }}<br>@endif
       @if ($payment->user->address) {{ $payment->user->address }}<br>@endif

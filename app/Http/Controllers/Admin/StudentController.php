@@ -161,7 +161,9 @@ class StudentController extends Controller
             'cobro' => 'nullable|in:tarjeta,enmano,pendiente',
             'method' => ['nullable', Rule::in(Billing::MANUAL_METHODS)],
             'manual' => 'nullable|boolean',
-        ]);
+            'paid_on' => 'nullable|date|before_or_equal:today',
+            'receipt' => 'nullable|boolean',
+        ], ['paid_on.before_or_equal' => 'La fecha de pago no puede ser futura.']);
         // El email es del propio alumno si es adulto (o no consta la edad) y no hay persona de contacto.
         $self = (empty($data['birthdate']) || Carbon::parse($data['birthdate'])->age >= config('school.adult_age')) && empty($data['contact_first_name']);
 
@@ -188,10 +190,11 @@ class StudentController extends Controller
 
         $data['cobro'] ??= 'tarjeta';
         if ($data['cobro'] === 'enmano') {
-            $this->billing->markPaid($payment, null, $data['method'] ?? 'efectivo', null, Auth::user());
+            $receipt = $request->boolean('receipt');
+            $this->billing->markPaid($payment, null, $data['method'] ?? 'efectivo', null, Auth::user(), isset($data['paid_on']) ? Carbon::parse($data['paid_on']) : null, $receipt);
             Audit::log('payment.cash', $payment->refresh()->number, money($payment->amount_cents).' · alta '.$student->fullName());
 
-            return redirect('/admin/alumnos/'.$student->id)->with('ok', 'Alta hecha y cobrada en '.($data['method'] ?? 'efectivo').' ('.money($payment->amount_cents).'). Recibo enviado a '.$student->guardian->email.'.');
+            return redirect('/admin/alumnos/'.$student->id)->with('ok', 'Alta hecha y cobrada en '.($data['method'] ?? 'efectivo').' el '.fmt_date($payment->paid_at).' ('.money($payment->amount_cents).'). '.($receipt ? 'Recibo enviado a '.$student->guardian->email.'.' : 'No se ha enviado el recibo.'));
         }
         $send = $data['cobro'] === 'tarjeta' && $request->boolean('send');
         if ($send) {

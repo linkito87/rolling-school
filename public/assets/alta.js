@@ -9,6 +9,7 @@
     tarjeta: 'Se envía un email a la cuenta para aceptar las condiciones y pagar con tarjeta.',
     tarjetaNo: 'No se envía nada todavía: podrás enviar el enlace de pago desde su ficha.',
     enmano: 'Se marca como cobrado y se envía el recibo.',
+    enmanoNo: 'Se marca como cobrado. No se envía el recibo.',
     pendiente: 'Queda pendiente de pago. No se envía nada.'
   };
   function val(n) { var el = form.querySelector('[name="' + n + '"]:checked'); return el ? el.value : null; }
@@ -39,7 +40,8 @@
     }
     out('fee', fee ? money(fee) : 'No');
     var send = form.querySelector('[name="send"]');
-    out('after', cobro === 'tarjeta' ? (send && !send.checked ? after.tarjetaNo : after.tarjeta) : after[cobro]);
+    var rec = form.querySelector('[data-sum-receipt]');
+    out('after', cobro === 'tarjeta' ? (send && !send.checked ? after.tarjetaNo : after.tarjeta) : (cobro === 'enmano' && rec && !rec.checked ? after.enmanoNo : after[cobro]));
   }
   form.addEventListener('input', refresh);
   form.addEventListener('change', refresh);

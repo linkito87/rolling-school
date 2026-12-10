@@ -37,6 +37,7 @@ class SecurityController extends Controller
             return response()->json(['error' => $error], 422);
         }
         Audit::log('passkey.add', $request->user()->email, $name);
+        session()->flash('ok', 'Passkey guardada. La próxima vez podrás entrar con ella.');
 
         return response()->json(['ok' => true]);
     }

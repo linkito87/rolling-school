@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\LoginService;
 use App\Support\Audit;
+use App\Support\Impersonation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -81,8 +82,36 @@ class AuthController extends Controller
         return redirect('/entrar/codigo')->with($ok ? 'ok' : 'error', $ok ? 'Te hemos enviado un código nuevo.' : $error);
     }
 
+    public function linkForm(string $token)
+    {
+        $user = $this->login->userForLink($token);
+
+        return view('auth.link', ['title' => 'Entrar', 'token' => $token, 'user' => $user]);
+    }
+
+    public function linkLogin(string $token)
+    {
+        $user = $this->login->userForLink($token);
+        if (! $user) {
+            return redirect('/entrar')->with('error', 'El enlace ha caducado o ya se ha usado. Entra con tu email y te enviamos un código.');
+        }
+        $this->login->consumeLink($user);
+        $this->login->login($user);
+        Audit::log('login.link', $user->email, null, $user->id);
+
+        return $this->login->redirectAfterLogin();
+    }
+
+    public function stopImpersonating()
+    {
+        return redirect(Impersonation::stop())->with('ok', 'Has vuelto al administrador.');
+    }
+
     public function logout(Request $request)
     {
+        if (Impersonation::active()) {
+            return $this->stopImpersonating();
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

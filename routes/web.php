@@ -37,6 +37,9 @@ Route::get('/entrar/codigo', [AuthController::class, 'codeForm']);
 Route::post('/entrar/codigo', [AuthController::class, 'verifyCode'])->middleware('throttle:15,1');
 Route::post('/entrar/reenviar', [AuthController::class, 'resendCode'])->middleware('throttle:5,1');
 Route::post('/salir', [AuthController::class, 'logout']);
+Route::post('/volver-admin', [AuthController::class, 'stopImpersonating'])->middleware('auth');
+Route::get('/entrar/enlace/{token}', [AuthController::class, 'linkForm'])->where('token', '[a-f0-9]{48}');
+Route::post('/entrar/enlace/{token}', [AuthController::class, 'linkLogin'])->where('token', '[a-f0-9]{48}')->middleware('throttle:10,1');
 Route::post('/entrar/passkey/opciones', [SecurityController::class, 'loginOptions'])->middleware('throttle:20,1');
 Route::post('/entrar/passkey', [SecurityController::class, 'loginVerify'])->middleware('throttle:10,1');
 
@@ -104,6 +107,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/alumnos/{student}/suscripcion', [Admin\StudentController::class, 'subscription'])->whereNumber('student');
     Route::post('/alumnos/{student}/baja', [Admin\StudentController::class, 'cancel'])->whereNumber('student');
     Route::post('/alumnos/{student}/eliminar', [Admin\StudentController::class, 'destroy'])->whereNumber('student');
+    Route::post('/titulares/{user}/enlace', [Admin\UserController::class, 'sendLink'])->whereNumber('user')->middleware('throttle:10,1');
+    Route::post('/titulares/{user}/ver', [Admin\UserController::class, 'impersonate'])->whereNumber('user');
+    Route::post('/titulares/{user}/passkeys/{passkey}/quitar', [Admin\UserController::class, 'revokePasskey'])->whereNumber('user')->whereNumber('passkey');
     Route::post('/alumnos/{student}/reactivar', [Admin\StudentController::class, 'reactivate'])->whereNumber('student');
 
     Route::get('/titulares/{user}', [Admin\UserController::class, 'show'])->whereNumber('user');

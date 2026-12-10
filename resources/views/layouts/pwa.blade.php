@@ -34,6 +34,12 @@ $icons = [
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
 <body class="pwa pwa--{{ $pwa }} {{ $bodyClass ?? '' }}">
+@if (\App\Support\Impersonation::active())
+<div class="viewas" role="status">
+  <span><strong>Vista de {{ $u->displayName() }}</strong> · Estás viendo su app tal como la ve. Es solo para mirar.</span>
+  <form method="post" action="/volver-admin">@csrf<button type="submit">Volver al administrador</button></form>
+</div>
+@endif
 <header class="pwa__top">
   <a class="brand" href="/{{ $pwa }}"><img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">{{ $pwa === 'monitor' ? 'Monitor' : 'Escuela' }}</span></a>
   <div class="pwa__me">

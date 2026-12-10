@@ -8,6 +8,7 @@ use App\Services\Billing;
 use App\Support\Audit;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class PaymentController extends Controller
@@ -59,11 +60,17 @@ class PaymentController extends Controller
     public function markPaid(Request $request, Payment $payment)
     {
         abort_unless($payment->isOpen(), 409);
-        $method = $request->validate(['method' => ['required', Rule::in(Billing::MANUAL_METHODS)]])['method'];
-        $this->billing->markPaid($payment, null, $method, null, $request->user());
-        Audit::log('payment.cash', $payment->refresh()->number ?: '#'.$payment->id, money($payment->amount_cents).' · '.$method);
+        $data = $request->validate([
+            'method' => ['required', Rule::in(Billing::MANUAL_METHODS)],
+            'paid_on' => 'nullable|date|before_or_equal:today|after:'.today()->subYear()->toDateString(),
+            'receipt' => 'nullable|boolean',
+        ], ['paid_on.before_or_equal' => 'La fecha de pago no puede ser futura.']);
+        $method = $data['method'];
+        $receipt = $request->boolean('receipt');
+        $this->billing->markPaid($payment, null, $method, null, $request->user(), isset($data['paid_on']) ? Carbon::parse($data['paid_on']) : null, $receipt);
+        Audit::log('payment.cash', $payment->refresh()->number ?: '#'.$payment->id, money($payment->amount_cents).' · '.$method.' · '.fmt_date($payment->paid_at));
 
-        return back()->with('ok', 'Cobrado en '.$method.'. Recibo '.$payment->number.' enviado a '.$payment->user->email.'.');
+        return back()->with('ok', 'Cobrado en '.$method.' el '.fmt_date($payment->paid_at).'. Recibo '.$payment->number.($receipt ? ' enviado a '.$payment->user->email.'.' : ' (no se ha enviado por email).'));
     }
 
     /** Un cobro rechazado deja de reintentarse y queda pendiente de pago (p. ej. pagará en la escuela). */

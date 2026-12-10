@@ -109,12 +109,39 @@
     });
   });
 
+  /* ---------- Diálogos de hoja (admin): cerrar con [data-close] o fuera ---------- */
+  $$('dialog.sheet').forEach(function (d) {
+    if (d.hasAttribute('data-own-js')) { return; }
+    $$('[data-close]', d).forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
+    d.addEventListener('click', function (e) { if (e.target === d) { d.close(); } });
+  });
+
+  /* ---------- Registrar pago en mano ---------- */
+  var cash = document.getElementById('dlg-cash');
+  if (cash) {
+    $$('[data-cash]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        $('[data-cash-form]', cash).action = b.getAttribute('data-cash');
+        $('[data-cash-out="amount"]', cash).textContent = b.getAttribute('data-cash-amount');
+        $('[data-cash-out="email"]', cash).textContent = b.getAttribute('data-cash-email');
+        cash.showModal();
+      });
+    });
+  }
+
   /* ---------- Copiar al portapapeles ---------- */
   $$('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
       var label = b.textContent;
       var done = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = label; }, 1600); };
-      if (navigator.clipboard) { navigator.clipboard.writeText(b.getAttribute('data-copy')).then(done); } else { window.prompt('Copia el enlace:', b.getAttribute('data-copy')); }
+      var text = b.getAttribute('data-copy');
+      var legacy = function () {
+        var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); done(); } catch (e) { b.textContent = 'No se ha podido copiar'; }
+        t.remove();
+      };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, legacy); } else { legacy(); }
     });
   });
 

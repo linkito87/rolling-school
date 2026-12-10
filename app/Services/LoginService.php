@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\Notice;
 use App\Mail\OtpMail;
 use App\Models\OtpCode;
 use App\Models\User;
@@ -64,6 +65,29 @@ class LoginService
         $row->update(['used_at' => now()]);
 
         return [true, ''];
+    }
+
+    /** Enlace de acceso por email: de un solo uso, caduca en 48 horas. Lo envía el equipo desde la ficha. */
+    public function sendLink(User $user): void
+    {
+        $token = bin2hex(random_bytes(24));
+        $user->forceFill(['login_link_hash' => hash('sha256', $token), 'login_link_expires_at' => now()->addHours(48)])->save();
+        Mail::to($user->email)->send(new Notice('Tu enlace para entrar en Rolling School', [
+            'Hola'.($user->name ? ' '.$user->name : '').', con este botón entras directamente en tu app de Rolling School.',
+            'El enlace sirve una sola vez y caduca en 48 horas. Después podrás entrar siempre con tu email y el código que te enviamos, o con una passkey.',
+        ], url('/entrar/enlace/'.$token), 'Entrar en mi app'));
+    }
+
+    public function userForLink(string $token): ?User
+    {
+        $user = User::where('login_link_hash', hash('sha256', $token))->first();
+
+        return $user && $user->login_link_expires_at?->isFuture() ? $user : null;
+    }
+
+    public function consumeLink(User $user): void
+    {
+        $user->forceFill(['login_link_hash' => null, 'login_link_expires_at' => null])->save();
     }
 
     public function login(User $user): void

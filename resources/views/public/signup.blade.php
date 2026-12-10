@@ -26,7 +26,7 @@ $old = old('students', $preset ? [$preset] : []);
     @csrf
     <div>
       <section class="stepcard">
-        <div class="stepcard__head"><span class="stepcard__n">1</span><div><h2 class="h3 mb-0">Titular</h2><p class="muted small">Quien paga y accede a la app. Si apuntas a un menor, eres su tutor legal.</p></div></div>
+        <div class="stepcard__head"><span class="stepcard__n">1</span><div><h2 class="h3 mb-0">Tu cuenta</h2><p class="muted small">Quien paga y entra en la app. Si apuntas a un menor, pon tus datos.</p></div></div>
         @if ($me)
           <div class="as-user">Inscribiendo como <strong>{{ $me->email }}</strong></div>
         @endif

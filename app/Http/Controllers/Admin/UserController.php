@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Mail\Notice;
 use App\Models\ClassGroup;
+use App\Models\Passkey;
 use App\Models\User;
+use App\Services\LoginService;
 use App\Support\Audit;
+use App\Support\Impersonation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
@@ -30,6 +33,34 @@ class UserController extends Controller
         $user->update($data);
 
         return back()->with('ok', 'Cuenta guardada.');
+    }
+
+    /** Envía a la cuenta un enlace para entrar sin código (de un solo uso). */
+    public function sendLink(User $user, LoginService $login)
+    {
+        abort_if($user->isStaff(), 403);
+        $login->sendLink($user);
+        Audit::log('access.link', $user->email);
+
+        return back()->with('ok', 'Enlace de acceso enviado a '.$user->email.'. Sirve una vez y caduca en 48 horas.');
+    }
+
+    /** Ver la app como esa familia (solo lectura). */
+    public function impersonate(Request $request, User $user)
+    {
+        abort_if($user->isStaff(), 403, 'Solo se puede ver la app de familias y alumnos.');
+        Impersonation::start($request->user(), $user, url()->previous());
+
+        return redirect('/app');
+    }
+
+    public function revokePasskey(User $user, Passkey $passkey)
+    {
+        abort_unless($passkey->user_id === $user->id, 404);
+        $passkey->delete();
+        Audit::log('passkey.revoke', $user->email, $passkey->name);
+
+        return back()->with('ok', 'Passkey «'.$passkey->name.'» quitada. Ya no podrá entrar con ella.');
     }
 
     public function team()

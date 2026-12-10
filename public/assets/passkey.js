@@ -18,7 +18,12 @@
   }
   function post(url, body) {
     return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify(body || {}) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || j.message || 'Error'); return j; }); });
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) { var e = new Error(j.error || j.message || 'No se ha podido completar. Recarga la página y vuelve a intentarlo.'); e.confirm = j.confirm; throw e; }
+          return j;
+        });
+      });
   }
   function fixCreate(o) {
     var pk = o.publicKey;
@@ -36,15 +41,45 @@
     return { id: c.id, clientDataJSON: bufToB64url(c.response.clientDataJSON), authenticatorData: bufToB64url(c.response.authenticatorData), signature: bufToB64url(c.response.signature) };
   }
 
+  /* Safari solo abre la ventana de passkey si se llama justo al pulsar: las opciones se piden antes
+     (al cargar y cada 4 minutos) para no tener que esperar al servidor dentro del clic. */
+  var cache = {};
+  function optionsUrl(mode) { return mode === 'create' ? '/cuenta/passkeys/opciones' : (mode === 'login' ? '/entrar/passkey/opciones' : '/cuenta/confirmar/passkey/opciones'); }
+  function prefetch(mode) {
+    cache[mode] = { at: Date.now(), p: post(optionsUrl(mode)) };
+    cache[mode].p.catch(function () {});
+  }
+  function options(mode) {
+    var c = cache[mode];
+    var fresh = c && Date.now() - c.at < 240000;
+    delete cache[mode];
+    return fresh ? c.p : post(optionsUrl(mode));
+  }
+  function guessName() {
+    var ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return 'iPhone'; if (/iPad/.test(ua)) return 'iPad'; if (/Android/.test(ua)) return 'Android';
+    if (/Macintosh/.test(ua)) return 'Mac'; if (/Windows/.test(ua)) return 'Windows'; return 'Este dispositivo';
+  }
+
   btns.forEach(function (btn) {
     var box = btn.closest('[data-passkey-box]') || btn.parentNode;
     var err = box.querySelector('[data-passkey-error]');
     if (!supported) { btn.hidden = true; var ns = box.querySelector('[data-passkey-unsupported]'); if (ns) ns.hidden = false; return; }
     btn.hidden = false;
+    var mode0 = btn.dataset.passkey;
+    prefetch(mode0);
+    setInterval(function () { prefetch(mode0); }, 240000);
     function fail(e) {
       btn.classList.remove('is-busy'); btn.disabled = false;
-      if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return; // el usuario lo ha cancelado
-      if (err) { err.textContent = (e && e.message) || 'No se ha podido usar la passkey.'; err.hidden = false; }
+      prefetch(mode0);
+      var msg = (e && e.message) || 'No se ha podido usar la passkey.';
+      if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) {
+        msg = 'No se ha completado. Si no lo has cancelado tú, vuelve a intentarlo (y comprueba que el dispositivo tiene bloqueo con huella, cara o PIN).';
+      } else if (e && e.name === 'InvalidStateError') {
+        msg = 'Este dispositivo ya tiene una passkey guardada para tu cuenta.';
+      }
+      if (e && e.confirm) { location.href = e.confirm + '?next=' + encodeURIComponent(location.pathname); return; }
+      if (err) { err.textContent = msg; err.hidden = false; }
     }
     btn.addEventListener('click', function () {
       if (err) err.hidden = true;
@@ -52,15 +87,15 @@
       var mode = btn.dataset.passkey;
       if (mode === 'create') {
         var nameInput = box.querySelector('[name=passkey_name]');
-        post('/cuenta/passkeys/opciones').then(function (o) { return navigator.credentials.create(fixCreate(o)); })
+        options('create').then(function (o) { return navigator.credentials.create(fixCreate(o)); })
           .then(function (c) {
-            return post('/cuenta/passkeys', { name: nameInput ? nameInput.value : '', credential: { clientDataJSON: bufToB64url(c.response.clientDataJSON), attestationObject: bufToB64url(c.response.attestationObject) } });
+            return post('/cuenta/passkeys', { name: (nameInput && nameInput.value.trim()) || guessName(), credential: { clientDataJSON: bufToB64url(c.response.clientDataJSON), attestationObject: bufToB64url(c.response.attestationObject) } });
           })
           .then(function () { location.reload(); }).catch(fail);
         return;
       }
       var base = mode === 'login' ? '/entrar/passkey' : '/cuenta/confirmar/passkey';
-      post(base + '/opciones').then(function (o) { return navigator.credentials.get(fixGet(o)); })
+      options(mode).then(function (o) { return navigator.credentials.get(fixGet(o)); })
         .then(function (c) { return post(base, { credential: assertion(c) }); })
         .then(function (j) { location.href = j.redirect || '/'; }).catch(fail);
     });

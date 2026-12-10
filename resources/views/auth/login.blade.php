@@ -1,4 +1,4 @@
-@extends('layouts.app', ['scripts' => ['passkey.js']])
+@extends('layouts.app', ['scripts' => ['passkey.js'], 'flashInCard' => true])
 
 @section('content')
 <section class="auth--photo">
@@ -14,11 +14,12 @@
     </div>
     <p class="authsep"><span>o con un código por email</span></p>
 
-    <form method="post" action="/entrar" class="stack">
+    @include('partials.flash')
+    <form method="post" action="/entrar" class="stack" data-once="Enviando…">
       @csrf
       <label class="field">
         <span>Email</span>
-        <input type="email" name="email" value="{{ $email }}" autocomplete="email" inputmode="email" required autofocus placeholder="tu@email.com">
+        <input type="email" name="email" value="{{ old('email', $email) }}" autocomplete="email" inputmode="email" required autofocus placeholder="tu@email.com">
       </label>
       <button class="btn btn--block" type="submit">Enviarme el código</button>
     </form>

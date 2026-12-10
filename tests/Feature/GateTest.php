@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
-/** Web cerrada con contraseña («Acceso privado») y entrada con código: la contraseña se pide una vez por navegador. */
+/** Web cerrada con contraseña («Acceso privado») y entrada con código: la contraseña se pide una vez por navegador, el código entra a la primera y los avisos salen en la propia tarjeta. */
 class GateTest extends TestCase
 {
     use RefreshDatabase;
@@ -100,5 +100,55 @@ class GateTest extends TestCase
         $this->post('/salir')->assertRedirect('/');
         $this->assertGuest();
         $this->get('/entrar')->assertOk()->assertDontSee('Contraseña de acceso');
+    }
+
+    public function test_a_wrong_code_is_said_inside_the_login_card(): void
+    {
+        config(['school.site_lock' => false]);
+        User::create(['email' => 'marta@example.com', 'name' => 'Marta', 'role' => 'member']);
+        $code = $this->codeFor('marta@example.com');
+        $wrong = $code === '000000' ? '111111' : '000000';
+
+        $this->post('/entrar/codigo', ['code' => $wrong])->assertRedirect('/entrar/codigo');
+        $html = $this->get('/entrar/codigo')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'El código no es correcto.'), 'Una sola vez.');
+        $this->assertGreaterThan(strpos($html, 'auth__card'), strpos($html, 'El código no es correcto.'), 'Dentro de la tarjeta, no arriba.');
+        $this->assertStringContainsString('data-once="Entrando…"', $html);
+
+        // Y con el bueno se entra.
+        $this->post('/entrar/codigo', ['code' => $code])->assertOk()->assertSee('url=/app', false);
+        $this->assertAuthenticated();
+    }
+
+    public function test_each_form_counts_its_own_attempts(): void
+    {
+        config(['school.site_lock' => false]);
+        // La pantalla de entrar pide las opciones de passkey cada vez que se abre: no gastan los intentos del código.
+        for ($i = 0; $i < 12; $i++) {
+            $this->postJson('/entrar/passkey/opciones')->assertOk();
+        }
+        $this->post('/entrar', ['email' => 'marta@example.com'])->assertRedirect('/entrar/codigo');
+    }
+
+    public function test_too_many_attempts_are_explained_in_the_form(): void
+    {
+        config(['school.site_lock' => false]);
+        for ($i = 0; $i < 10; $i++) {
+            $this->from('/entrar')->post('/entrar', ['email' => 'familia'.$i.'@example.com'])->assertRedirect('/entrar/codigo');
+        }
+        // El undécimo en un minuto: vuelve al formulario con el aviso, no a una página de error.
+        $this->from('/entrar')->post('/entrar', ['email' => 'otra@example.com'])->assertRedirect('/entrar')
+            ->assertSessionHas('error', fn ($text) => str_starts_with($text, 'Demasiados intentos seguidos. Espera ') && str_ends_with($text, ' y vuelve a probar.'));
+        session()->forget('otp_email');
+        $html = $this->get('/entrar')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'Demasiados intentos seguidos.'));
+        $this->assertGreaterThan(strpos($html, 'auth__card'), strpos($html, 'Demasiados intentos seguidos.'));
+        $this->assertStringContainsString('value="otra@example.com"', $html, 'El email escrito no se pierde.');
+
+        // Las llamadas de la app reciben el mismo texto.
+        for ($i = 0; $i < 20; $i++) {
+            $this->getJson('/api/descuento?code=X');
+        }
+        $this->getJson('/api/descuento?code=X')->assertStatus(429)->assertJsonPath('error', fn ($text) => str_starts_with($text, 'Demasiados intentos seguidos.'));
     }
 }

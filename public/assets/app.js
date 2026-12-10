@@ -29,31 +29,34 @@
   };
 
   /* ---------- Código OTP: solo cifras y envío automático ---------- */
-  // Se envía una sola vez: un segundo envío (el autorrelleno del móvil, o tocar «Entrar» mientras carga)
-  // cancela el primero y deja al navegador sin la sesión recién creada.
+  // Los formularios de entrar se envían una sola vez (data-once="Texto del botón mientras carga"): un segundo
+  // envío, por el autorrelleno del móvil o por tocar otra vez, cancela el primero y deja al navegador sin la
+  // sesión recién creada (o pide dos códigos y el primero deja de valer).
+  var once = function (form) {
+    if (form.getAttribute('data-sent')) { return false; }
+    form.setAttribute('data-sent', '1');
+    var label = form.getAttribute('data-once');
+    $$('button[type="submit"]', form).forEach(function (btn) {
+      btn.disabled = true;
+      if (label) { btn.textContent = label; }
+    });
+    return true;
+  };
+  $$('form[data-once]').forEach(function (form) {
+    form.addEventListener('submit', function (e) { if (!once(form)) { e.preventDefault(); } });
+  });
   var otp = $('[data-otp-form] .otp');
   if (otp) {
-    var otpSent = false;
-    var otpBusy = function () {
-      otpSent = true;
-      otp.readOnly = true;
-      var btn = otp.form.querySelector('button[type="submit"]');
-      if (btn) { btn.disabled = true; btn.textContent = 'Entrando…'; }
-    };
-    otp.form.addEventListener('submit', function (e) {
-      if (otpSent) { e.preventDefault(); return; }
-      otpBusy();
-    });
     otp.addEventListener('input', function () {
-      if (otpSent) { return; }
+      if (otp.form.getAttribute('data-sent')) { return; }
       otp.value = otp.value.replace(/\D/g, '').slice(0, 6);
-      if (otp.value.length === 6) { otpBusy(); otp.form.submit(); }
-    });
-    // Al volver atrás desde la app, el navegador puede enseñar esta página tal como quedó.
-    window.addEventListener('pageshow', function (e) {
-      if (e.persisted && otpSent) { location.reload(); }
+      if (otp.value.length === 6 && once(otp.form)) { otp.readOnly = true; otp.form.submit(); }
     });
   }
+  // Al volver atrás, el navegador puede enseñar la página tal como quedó, con el botón ya gastado.
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && $('form[data-sent]')) { location.reload(); }
+  });
 
   /* ---------- Confirmaciones y autosubmit ---------- */
   // Diálogo propio (no el confirm() del navegador). En el formulario:

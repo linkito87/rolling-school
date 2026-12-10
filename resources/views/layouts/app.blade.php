@@ -34,7 +34,9 @@
 </header>
 
 <main id="contenido">
+  @unless ($flashInCard ?? false)
   <div class="wrap">@include('partials.flash')</div>
+  @endunless
   @yield('content')
 </main>
 

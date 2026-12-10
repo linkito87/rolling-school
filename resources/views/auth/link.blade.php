@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.app', ['flashInCard' => true])
 
 @section('content')
 <section class="auth--photo">
@@ -8,11 +8,13 @@
     @if ($user)
       <h1 class="h2">Entra en tu app</h1>
       <p class="muted">Vas a entrar como <strong>{{ $user->email }}</strong>.</p>
-      <form method="post" action="/entrar/enlace/{{ $token }}">@csrf @if (! empty($next))<input type="hidden" name="next" value="{{ $next }}">@endif<button class="btn btn--lg btn--block" type="submit">Entrar</button></form>
+      @include('partials.flash')
+      <form method="post" action="/entrar/enlace/{{ $token }}" data-once="Entrando…">@csrf @if (! empty($next))<input type="hidden" name="next" value="{{ $next }}">@endif<button class="btn btn--lg btn--block" type="submit">Entrar</button></form>
       <p class="legal">El enlace sirve una sola vez. Después podrás entrar con tu email y un código, o con una passkey.</p>
     @else
       <h1 class="h2">Este enlace ya no vale</h1>
       <p class="muted">Ha caducado o ya se ha usado. Entra con tu email y te enviamos un código.</p>
+      @include('partials.flash')
       <a class="btn btn--lg btn--block" href="/entrar">Entrar con mi email</a>
     @endif
   </div>

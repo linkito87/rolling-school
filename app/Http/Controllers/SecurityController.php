@@ -8,6 +8,7 @@ use App\Services\Passkeys;
 use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 
 /** Acceso de cada usuario: passkeys, código por email y confirmación de identidad. */
 class SecurityController extends Controller
@@ -29,11 +30,25 @@ class SecurityController extends Controller
         return response()->json($this->passkeys->createOptions($request->user()));
     }
 
+    /** El navegador avisa de por qué no ha podido crear o usar la passkey: queda en el log para poder diagnosticarlo. */
+    public function clientError(Request $request)
+    {
+        Log::warning('passkey: fallo en el navegador', [
+            'user' => $request->user()?->id, 'mode' => substr((string) $request->input('mode'), 0, 20),
+            'name' => substr((string) $request->input('name'), 0, 60), 'message' => substr((string) $request->input('message'), 0, 300),
+            'seconds' => (int) $request->input('seconds'), 'host' => $request->getHost(), 'ua' => substr((string) $request->userAgent(), 0, 200),
+        ]);
+
+        return response()->json(['ok' => true]);
+    }
+
     public function store(Request $request)
     {
         $name = (string) $request->input('name', '');
         [$ok, $error] = $this->passkeys->register($request->user(), (array) $request->input('credential', []), $name);
         if (! $ok) {
+            Log::warning('passkey: registro rechazado', ['user' => $request->user()->id, 'error' => $error, 'ua' => substr((string) $request->userAgent(), 0, 200)]);
+
             return response()->json(['error' => $error], 422);
         }
         Audit::log('passkey.add', $request->user()->email, $name);

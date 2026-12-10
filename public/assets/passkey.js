@@ -69,19 +69,36 @@
     var mode0 = btn.dataset.passkey;
     prefetch(mode0);
     setInterval(function () { prefetch(mode0); }, 240000);
+    var started = 0;
     function fail(e) {
       btn.classList.remove('is-busy'); btn.disabled = false;
       prefetch(mode0);
+      if (e && e.confirm) { location.href = e.confirm + '?next=' + encodeURIComponent(location.pathname); return; }
+      var secs = Math.round((Date.now() - started) / 1000);
       var msg = (e && e.message) || 'No se ha podido usar la passkey.';
       if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) {
-        msg = 'No se ha completado. Si no lo has cancelado tú, vuelve a intentarlo (y comprueba que el dispositivo tiene bloqueo con huella, cara o PIN).';
+        var ua = navigator.userAgent;
+        if (secs < 2) {
+          msg = 'El navegador no ha abierto la ventana de la passkey. Prueba desde Safari o Chrome (no desde el navegador de dentro de otra app) y con el dispositivo actualizado.';
+        } else if (/iPhone|iPad|Macintosh/.test(ua)) {
+          msg = 'No se ha guardado. En el iPhone tiene que estar activado Ajustes → Contraseñas → Autorrelleno de contraseñas (Llavero de iCloud u otro gestor) y el bloqueo con Face ID o código. Actívalo y vuelve a intentarlo.';
+        } else if (/Android/.test(ua)) {
+          msg = 'No se ha guardado. En Android hace falta bloqueo de pantalla y tener activo el Gestor de contraseñas de Google (u otro). Revísalo y vuelve a intentarlo.';
+        } else {
+          msg = 'No se ha guardado. Si usas el móvil con el código QR, activa el Bluetooth en el ordenador y en el móvil y tenlos cerca; si usas este ordenador, necesita PIN, huella o cara configurados.';
+        }
       } else if (e && e.name === 'InvalidStateError') {
         msg = 'Este dispositivo ya tiene una passkey guardada para tu cuenta.';
+      } else if (e && e.name === 'SecurityError') {
+        msg = 'El navegador ha bloqueado la passkey para esta dirección. Avísanos para revisarlo.';
       }
-      if (e && e.confirm) { location.href = e.confirm + '?next=' + encodeURIComponent(location.pathname); return; }
+      if (e && e.name) {
+        fetch('/passkey/error', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify({ mode: mode0, name: e.name, message: String(e.message || ''), seconds: secs }) }).catch(function () {});
+      }
       if (err) { err.textContent = msg; err.hidden = false; }
     }
     btn.addEventListener('click', function () {
+      started = Date.now();
       if (err) err.hidden = true;
       btn.classList.add('is-busy'); btn.disabled = true;
       var mode = btn.dataset.passkey;

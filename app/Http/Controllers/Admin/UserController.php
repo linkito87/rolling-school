@@ -70,12 +70,12 @@ class UserController extends Controller
 
     public function addMember(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email:filter|max:190', 'name' => 'nullable|string|max:120', 'role' => 'required|in:monitor,admin', 'notify' => 'nullable|boolean']);
+        $data = $request->validate(['email' => 'required|email:filter|max:190', 'name' => 'nullable|string|max:120', 'phone' => 'nullable|string|max:30', 'role' => 'required|in:monitor,admin', 'notify' => 'nullable|boolean']);
         $user = User::forVerifiedEmail($data['email'], $data['name'] ?? null);
         if ($user->isSuperAdmin()) {
             return back()->with('error', 'Esa persona es el superadmin.');
         }
-        $user->update(['role' => $data['role']]);
+        $user->update(['role' => $data['role']] + array_filter(['name' => $data['name'] ?? null, 'phone' => $data['phone'] ?? null]));
         Audit::log('team.add', $user->email, $data['role']);
         $link = url($data['role'] === 'monitor' ? '/monitor' : '/admin');
         if ($request->boolean('notify')) {
@@ -87,6 +87,36 @@ class UserController extends Controller
         }
 
         return back()->with('ok', $user->email.' ya es '.mb_strtolower(User::ROLES[$data['role']]).'. '.($request->boolean('notify') ? 'Le hemos enviado su enlace: ' : 'Entra en ').$link.'.');
+    }
+
+    /** Editar a alguien del equipo: nombre, teléfono, email de acceso y rol. */
+    public function updateMember(Request $request, User $user)
+    {
+        abort_unless($user->isStaff() || $user->isAdmin(), 404);
+        $fixed = $user->isSuperAdmin() || in_array($user->email, config('school.admins'), true);
+        $data = $request->validate([
+            'name' => 'required|string|max:120', 'phone' => 'nullable|string|max:30',
+            'email' => [$fixed ? 'nullable' : 'required', 'email:filter', 'max:190', Rule::unique('users')->ignore($user->id)],
+            'role' => 'nullable|in:monitor,admin',
+        ], ['email.unique' => 'Ya hay otra cuenta con ese email.']);
+        $changes = ['name' => $data['name'], 'phone' => $data['phone'] ?? null];
+        $note = [];
+        if (! $fixed) {
+            $email = User::normalizeEmail($data['email']);
+            if ($email !== $user->email) {
+                $note[] = $user->email.' → '.$email;
+                $changes['email'] = $email;
+            }
+            $role = $data['role'] ?? $user->role;
+            if ($role !== $user->role && $user->id !== $request->user()->id) {
+                $note[] = $user->role.' → '.$role;
+                $changes['role'] = $role;
+            }
+        }
+        $user->update($changes);
+        Audit::log('team.edit', $user->email, $note ? implode(' · ', $note) : null);
+
+        return back()->with('ok', 'Guardado.'.(isset($changes['email']) ? ' A partir de ahora entra con '.$changes['email'].'.' : '').(isset($changes['role']) ? ' Ahora es '.mb_strtolower(User::ROLES[$changes['role']]).'.' : ''));
     }
 
     public function role(Request $request, User $user)

@@ -40,6 +40,7 @@ Route::post('/salir', [AuthController::class, 'logout']);
 Route::post('/volver-admin', [AuthController::class, 'stopImpersonating'])->middleware('auth');
 Route::get('/entrar/enlace/{token}', [AuthController::class, 'linkForm'])->where('token', '[a-f0-9]{48}');
 Route::post('/entrar/enlace/{token}', [AuthController::class, 'linkLogin'])->where('token', '[a-f0-9]{48}')->middleware('throttle:10,1');
+Route::post('/passkey/error', [SecurityController::class, 'clientError'])->middleware('throttle:20,1');
 Route::post('/entrar/passkey/opciones', [SecurityController::class, 'loginOptions'])->middleware('throttle:20,1');
 Route::post('/entrar/passkey', [SecurityController::class, 'loginVerify'])->middleware('throttle:10,1');
 
@@ -116,6 +117,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/titulares/{user}', [Admin\UserController::class, 'update'])->whereNumber('user');
     Route::get('/equipo', [Admin\UserController::class, 'team']);
     Route::post('/equipo', [Admin\UserController::class, 'addMember']);
+    Route::post('/equipo/{user}', [Admin\UserController::class, 'updateMember'])->whereNumber('user');
     Route::post('/equipo/{user}/quitar', [Admin\UserController::class, 'removeMember'])->whereNumber('user');
     Route::post('/equipo/{user}/rol', [Admin\UserController::class, 'role'])->whereNumber('user');
 

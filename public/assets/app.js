@@ -129,6 +129,16 @@
     });
   }
 
+  /* ---------- Abrir un diálogo: data-dialog="id" ---------- */
+  $$('[data-dialog]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var d = document.getElementById(b.getAttribute('data-dialog'));
+      if (!d || d.open) { return; }
+      if (d.showModal) { d.showModal(); } else { d.setAttribute('open', ''); }
+      var first = d.querySelector('input:not([type=hidden]):not([disabled])'); if (first) { first.focus(); }
+    });
+  });
+
   /* ---------- Copiar al portapapeles ---------- */
   $$('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {

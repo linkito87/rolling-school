@@ -122,4 +122,23 @@ class AccessTest extends TestCase
         $this->actingAs($this->admin)->post($url, ['groups' => [$g->id], 'notify' => '1'])->assertSessionHas('ok');
         Mail::assertSent(Notice::class, fn ($m) => $m->hasTo('familia@example.com'));
     }
+
+    public function test_team_is_split_and_members_can_be_edited(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/equipo', ['name' => 'Laura', 'email' => 'laura@example.com', 'phone' => '600', 'role' => 'monitor', 'notify' => '0'])->assertSessionHas('ok');
+        Mail::assertNothingSent();
+        $laura = User::where('email', 'laura@example.com')->first();
+        $this->assertSame(['monitor', '600'], [$laura->role, $laura->phone]);
+        $this->actingAs($this->admin)->get('/admin/equipo')->assertOk()->assertSee('Monitores')->assertSee('Administradores')->assertSee('Añadir monitor')->assertSee('Añadir administrador');
+
+        $this->actingAs($this->admin)->post('/admin/equipo/'.$laura->id, ['name' => 'Laura Gil', 'email' => 'laura.gil@example.com', 'role' => 'admin'])->assertSessionHas('ok');
+        $laura->refresh();
+        $this->assertSame(['Laura Gil', 'laura.gil@example.com', 'admin'], [$laura->name, $laura->email, $laura->role]);
+        $this->assertSame(1, AuditLog::where('action', 'team.edit')->count());
+
+        // Nadie se cambia el rol a sí mismo, ni se edita a una familia desde Equipo
+        $this->actingAs($this->admin)->post('/admin/equipo/'.$this->admin->id, ['name' => 'Admin', 'email' => 'admin@example.com', 'role' => 'monitor']);
+        $this->assertSame('admin', $this->admin->fresh()->role);
+        $this->actingAs($this->admin)->post('/admin/equipo/'.$this->family->id, ['name' => 'X', 'email' => 'x@example.com'])->assertNotFound();
+    }
 }

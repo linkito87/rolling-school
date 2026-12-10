@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\OtpMail;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ConfigTest extends TestCase
@@ -37,7 +39,17 @@ class ConfigTest extends TestCase
         $boss = User::create(['email' => 'jefa@example.com', 'name' => 'Jefa', 'role' => 'admin']);
         $this->actingAs($boss)->withSession(['confirmed_at' => time() - 3600])
             ->post('/admin/configuracion/correo', ['mail__host' => 'x'])->assertRedirect('/cuenta/confirmar');
-        $this->actingAs($boss)->get('/cuenta/confirmar')->assertOk()->assertSee('Enviarme un código');
+        $this->actingAs($boss)->get('/cuenta/confirmar')->assertOk()->assertSee('Enviarme un código')->assertDontSee('envíalo de nuevo');
+
+        // Pedido el código, se puede volver a pedir: llega uno nuevo y el anterior deja de valer.
+        Mail::fake();
+        $this->post('/cuenta/confirmar/enviar')->assertRedirect('/cuenta/confirmar')->assertSessionHas('ok', 'Te hemos enviado un código a jefa@example.com.');
+        $this->get('/cuenta/confirmar')->assertOk()->assertSee('envíalo de nuevo')->assertSee('action="/cuenta/confirmar/enviar"', false);
+        $this->post('/cuenta/confirmar/enviar')->assertRedirect('/cuenta/confirmar')
+            ->assertSessionHas('ok', 'Te hemos enviado un código nuevo a jefa@example.com. El anterior ya no vale.');
+        $codes = Mail::sent(OtpMail::class)->map->code->values();
+        $this->assertCount(2, $codes);
+        $this->post('/cuenta/confirmar/codigo', ['code' => $codes[1]])->assertRedirect()->assertSessionHas('ok', 'Identidad confirmada.');
     }
 
     public function test_admin_saves_smtp_and_secret_is_encrypted(): void

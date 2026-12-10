@@ -103,12 +103,16 @@ class SecurityController extends Controller
 
     public function confirmSendCode(Request $request)
     {
+        $again = (bool) session('confirm_code_sent');
         [$ok, $error] = $this->login->sendOtp($request->user()->email, $request->ip());
         if ($ok) {
             session(['confirm_code_sent' => true]);
         }
+        $sent = $again
+            ? 'Te hemos enviado un código nuevo a '.$request->user()->email.'. El anterior ya no vale.'
+            : 'Te hemos enviado un código a '.$request->user()->email.'.';
 
-        return redirect('/cuenta/confirmar')->with($ok ? 'ok' : 'error', $ok ? 'Te hemos enviado un código a '.$request->user()->email.'.' : $error);
+        return redirect('/cuenta/confirmar')->with($ok ? 'ok' : 'error', $ok ? $sent : $error);
     }
 
     public function confirmCode(Request $request)

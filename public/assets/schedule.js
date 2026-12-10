@@ -31,6 +31,7 @@
       st.className = 'sheet__state is-' + d.state;
       st.textContent = d.state === 'on' ? '' : STATES[d.state] + (d.reason ? ': ' + d.reason : '');
       $('[data-f-href="edit"]', evBox).href = d.edit;
+      var roll = $('[data-f-href="roll"]', evBox); if (roll) roll.href = d.roll;
       $('[data-f-action="cancel"]', evBox).action = d.cancel;
       $('[data-f-action="restore"]', evBox).action = d.restore;
       $$('[data-show-when]', evBox).forEach(function (x) {

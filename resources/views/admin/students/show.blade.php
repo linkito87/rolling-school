@@ -159,13 +159,19 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
       </div>
 
       <section class="card">
-        <h2 class="h3">Asistencia</h2>
+        <div class="sf__cardhead"><h2 class="h3">Asistencia</h2><button class="btn btn--sm btn--ghost" type="button" data-dialog="dlg-att">@icon('plus') Añadir asistencia</button></div>
+        <p class="small muted sf__help">Los días que consta que vino, del más reciente al más antiguo. Si se le marcó por error, quítala; si vino y no se le marcó, añádela. No se avisa a la familia.</p>
         @if ($attendances->isEmpty())
           <p class="muted">Sin asistencias registradas.</p>
         @else
           <ul class="sf__list">
             @foreach ($attendances as $a)
-              <li><span>{{ $a->session->label() }}<small>{{ $a->session->group->label(false) }}</small></span><span class="tag tag--{{ $a->kind }}">{{ \App\Models\Attendance::KINDS[$a->kind] }}</span></li>
+              @php $ad = $a->session->date; @endphp
+              <li><span><a href="/admin/sesiones/{{ $a->session->class_group_id }}/{{ $ad->toDateString() }}" title="Ver la lista de ese día">{{ $a->session->label() }}</a><small>{{ $a->session->group->label(false) }}</small></span>
+                <span class="sf__acts"><span class="tag tag--{{ $a->kind }}">{{ \App\Models\Attendance::KINDS[$a->kind] }}</span>
+                  <form method="post" action="/admin/sesiones/{{ $a->session->class_group_id }}/{{ $ad->toDateString() }}/asistencia" data-confirm-title="¿Quitar esta asistencia?"
+                    data-confirm="{{ $student->fullName() }} constará como que no vino el {{ mb_strtolower(DAY_NAMES[$ad->dayOfWeekIso]) }} {{ fmt_date($ad) }}.{{ $a->absence_id ? ' Vino a recuperar sin reserva: se le devuelve la clase por recuperar.' : ($a->kind === 'recovery' ? ' Tenía la recuperación reservada para ese día: sigue contando como usada.' : '') }} No se avisa a la familia y queda en su historial."
+                    data-confirm-ok="Quitar asistencia">@csrf<input type="hidden" name="student" value="{{ $student->id }}"><input type="hidden" name="present" value="0"><button class="link link--danger" type="submit">Quitar</button></form></span></li>
             @endforeach
           </ul>
         @endif
@@ -404,6 +410,32 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
 
 @include('admin.payments._cash')
 @if ($sub && $student->status !== 'cancelled')
+{{-- Añadir una asistencia que no se marcó --}}
+<dialog class="sheet sheet--sm" id="dlg-att" aria-labelledby="att-title">
+  <header class="sheet__head"><div><p class="sheet__eyebrow">{{ $student->fullName() }}</p><h2 class="h3" id="att-title">Añadir asistencia</h2></div><button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button></header>
+  <p class="small muted">Para un día que vino y no se le marcó. Si la clase no es una de las suyas y tiene clases por recuperar, se le descuenta la más antigua; si no, queda como clase extra. No se avisa a la familia.</p>
+  <form method="post" action="/admin/alumnos/{{ $student->id }}/asistencia">
+    @csrf
+    @php $own = $student->groups->pluck('id')->all(); @endphp
+    <label class="field"><span>Clase</span>
+      <select name="group" required>
+        <option value="">Elige la clase…</option>
+        @if ($own)
+          <optgroup label="Sus clases fijas">
+            @foreach ($allGroups->whereIn('id', $own) as $g)<option value="{{ $g->id }}" @selected((int) old('group') === $g->id)>{{ $g->label() }}</option>@endforeach
+          </optgroup>
+        @endif
+        @foreach ($allGroups->whereNotIn('id', $own)->groupBy('weekday') as $wd => $set)
+          <optgroup label="{{ DAY_NAMES[$wd] }}">
+            @foreach ($set as $g)<option value="{{ $g->id }}" @selected((int) old('group') === $g->id)>{{ $g->label() }}</option>@endforeach
+          </optgroup>
+        @endforeach
+      </select></label>
+    <label class="field"><span>Día <small>tiene que caer en el día de la semana de esa clase</small></span><input type="date" name="date" max="{{ today()->toDateString() }}" value="{{ old('date') }}" required></label>
+    <div class="sheet__foot"><button type="button" class="btn btn--ghost" data-close>Cancelar</button><button class="btn" type="submit">@icon('check') Marcar que vino</button></div>
+  </form>
+</dialog>
+
 <dialog class="sheet sheet--sm" id="dlg-pause" aria-labelledby="pause-title">
   <header class="sheet__head">
     <div><p class="sheet__eyebrow">{{ $student->fullName() }}</p><h2 class="h3" id="pause-title">{{ $paused ? 'Cambiar la pausa' : 'Pausar la cuota' }}</h2></div>

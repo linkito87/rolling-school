@@ -78,8 +78,18 @@ class GroupController extends Controller
             }
         }
 
+        // Los últimos días que ya pasaron, con cuántos vinieron: desde ahí se corrige la asistencia.
+        $past = [];
+        if ($group->exists) {
+            $from = max(today()->subWeeks(8), $group->created_at?->copy()->startOfDay() ?? today()->subWeeks(8));
+            foreach (array_reverse($group->datesBetween($from, today()->subDay())) as $d) {
+                $session = ClassSession::findFor($group->id, $d);
+                $past[] = ['date' => $d, 'session' => $session, 'came' => $session ? $session->attendances()->count() : 0];
+            }
+        }
+
         return view('admin.groups.form', [
-            'title' => $group->exists ? $group->label() : 'Nueva clase', 'group' => $group, 'levels' => Level::ordered(),
+            'title' => $group->exists ? $group->label() : 'Nueva clase', 'past' => $past, 'group' => $group, 'levels' => Level::ordered(),
             'monitors' => User::whereIn('role', ['monitor', 'admin'])->orderBy('name')->get(),
             'students' => $group->exists ? $group->students()->with('level', 'guardian', 'subscription')->orderBy('first_name')->get() : collect(),
             // Quién se puede añadir: de la misma modalidad, no de baja y que aún no esté en esta clase.

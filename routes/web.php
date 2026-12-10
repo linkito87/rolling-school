@@ -145,6 +145,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/clases/{group}', [Admin\GroupController::class, 'edit'])->whereNumber('group');
     Route::post('/clases/{group}', [Admin\GroupController::class, 'update'])->whereNumber('group');
     Route::post('/clases/{group}/eliminar', [Admin\GroupController::class, 'destroy'])->whereNumber('group');
+    Route::get('/sesiones/{group}/{date}', [Admin\AttendanceController::class, 'show'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/sesiones/{group}/{date}/asistencia', [Admin\AttendanceController::class, 'mark'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/alumnos/{student}/asistencia', [Admin\AttendanceController::class, 'markFor'])->whereNumber('student');
     Route::post('/sesiones/{group}/{date}/cancelar', [Admin\GroupController::class, 'cancelSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
     Route::post('/sesiones/{group}/{date}/reactivar', [Admin\GroupController::class, 'restoreSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
     Route::post('/clases/{group}/alumnos', [Admin\GroupController::class, 'addStudents'])->whereNumber('group');
@@ -178,7 +181,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/informes/recibos.pdf', [Admin\ReportController::class, 'receipts']);
     Route::get('/papelera', [Admin\TrashController::class, 'index']);
     Route::post('/papelera/{type}/{id}/restaurar', [Admin\TrashController::class, 'restore'])->whereAlpha('type')->whereNumber('id');
-    Route::post('/papelera/clases/{id}/para-siempre', [Admin\TrashController::class, 'purge'])->whereNumber('id');
+    Route::post('/papelera/{type}/{id}/para-siempre', [Admin\TrashController::class, 'purge'])->whereAlpha('type')->whereNumber('id');
     Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
     Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
     Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);

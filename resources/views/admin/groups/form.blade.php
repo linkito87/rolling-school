@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['scripts' => ['tabs.js', 'bulk.js']])
 
 @php
-$tabs = ['alumnos' => 'Alumnos', 'espera' => 'Lista de espera', 'fechas' => 'Próximas fechas', 'datos' => 'Datos de la clase'];
+$tabs = ['alumnos' => 'Alumnos', 'espera' => 'Lista de espera', 'fechas' => 'Fechas y asistencia', 'datos' => 'Datos de la clase'];
 $tab = array_key_exists((string) request('tab'), $tabs) ? request('tab') : 'alumnos';
 $enrolled = $students->where('status', 'active')->count();
 @endphp
@@ -106,7 +106,7 @@ $enrolled = $students->where('status', 'active')->count();
       <div class="crud__head">
         <div><h2 class="h3">Próximas fechas</h2><p class="small muted">Si un día da la clase otra persona, ponla de sustituto: ese día le sale en su app de monitores. Para cancelar un día, escribe el motivo: se envía por email a los apuntados y se les da una recuperación. Los festivos se ponen en <a href="/admin/calendario?vista=mes">Calendario</a>.</p></div>
       </div>
-      <div class="tablewrap"><table class="table">
+      <div class="tablewrap"><table class="table table--dates">
         <thead><tr><th>Fecha</th><th>Estado</th><th>Monitor</th><th></th></tr></thead>
         <tbody>
         @foreach ($upcoming as $u)
@@ -120,7 +120,7 @@ $enrolled = $students->where('status', 'active')->count();
             </td>
             <td>@if ($s?->substitute){{ $s->substitute->displayName() }}<small>Sustituye a {{ $group->monitor?->displayName() ?? 'su monitor' }}</small>@else{{ $group->monitor?->displayName() ?? 'Sin asignar' }}@endif</td>
             <td class="t-right crud__act">
-              <a class="btn btn--sm btn--ghost" href="/monitor/clase/{{ $group->id }}/{{ $d }}">@icon('eye') Ver lista</a>
+              <a class="btn btn--sm btn--ghost" href="/admin/sesiones/{{ $group->id }}/{{ $d }}">@icon('eye') Ver lista</a>
               @if (! $s?->cancelled && $group->active)<button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-sub-{{ $d }}">@icon('user') {{ $s?->substitute ? 'Cambiar sustituto' : 'Sustituto…' }}</button>@endif
               @if ($s?->cancelled)
                 @unless ($s->holiday_id)<form method="post" action="/admin/sesiones/{{ $group->id }}/{{ $d }}/reactivar">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('undo') Reactivar</button></form>@endunless
@@ -130,6 +130,33 @@ $enrolled = $students->where('status', 'active')->count();
             </td>
           </tr>
         @endforeach
+        </tbody>
+      </table></div>
+    </section>
+
+    {{-- Días que ya pasaron: quién vino, para corregirlo --}}
+    <section class="card crud">
+      <div class="crud__head">
+        <div><h2 class="h3">Días pasados</h2><p class="small muted">Las últimas semanas, con quién vino. Si a alguien se le marcó por error (o no se le marcó), abre el día y corrígelo.</p></div>
+      </div>
+      <div class="tablewrap"><table class="table table--dates">
+        <thead><tr><th>Fecha</th><th>Lista</th><th>Asistencia</th><th></th></tr></thead>
+        <tbody>
+        @forelse ($past as $u)
+          @php $s = $u['session']; $d = $u['date']->toDateString(); @endphp
+          <tr>
+            <td class="t-name"><strong>{{ DAY_NAMES[$u['date']->dayOfWeekIso] }} {{ fmt_date($u['date']) }}</strong><small>{{ $group->time() }}</small></td>
+            <td>
+              @if ($s?->cancelled)<span class="tag tag--ko">{{ $s->offLabel() }}</span>
+              @elseif ($u['came'])<span class="tag tag--ok">Pasada</span>
+              @else<span class="tag tag--pending">Sin pasar</span>@endif
+            </td>
+            <td>@if ($s?->cancelled || ! $u['came'])<span class="muted">—</span>@else{{ $u['came'] }} {{ $u['came'] === 1 ? 'alumno vino' : 'alumnos vinieron' }}@endif</td>
+            <td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="/admin/sesiones/{{ $group->id }}/{{ $d }}">@icon('eye') Ver asistencia</a></td>
+          </tr>
+        @empty
+          <tr><td colspan="4" class="muted">Esta clase aún no tiene días pasados.</td></tr>
+        @endforelse
         </tbody>
       </table></div>
     </section>

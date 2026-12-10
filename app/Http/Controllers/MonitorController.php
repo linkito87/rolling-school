@@ -5,38 +5,80 @@ namespace App\Http\Controllers;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\Agenda;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 /** App del monitor: sus clases del día y pase de lista. */
 class MonitorController extends Controller
 {
+    private ?Collection $monitors = null;
+
     public function __construct(private Agenda $agenda) {}
 
-    /** ¿Se ven todas las clases o solo las propias? El equipo ve todas salvo que pida las suyas; el monitor, al revés. */
+    /** Quién da clases: los monitores y cualquiera del equipo con una clase activa a su nombre. */
+    private function monitors(): Collection
+    {
+        return $this->monitors ??= User::where(fn ($w) => $w->where('role', 'monitor')
+            ->orWhereIn('id', ClassGroup::where('active', true)->whereNotNull('monitor_id')->select('monitor_id')))->orderBy('name')->get();
+    }
+
+    /** El equipo puede ver la app como la ve un monitor (sus clases y sus sustituciones) y pasar lista por él. */
+    private function viewedMonitor(): ?User
+    {
+        $user = Auth::user();
+        if (! $user->isAdmin()) {
+            return null;
+        }
+        if (request()->query('mias')) {
+            return $user;
+        }
+        $id = (int) request()->query('monitor');
+
+        return $id ? ($id === $user->id ? $user : $this->monitors()->firstWhere('id', $id)) : null;
+    }
+
+    /** De quién son las clases que se ven: del monitor elegido o de quien ha entrado. */
+    private function subject(): User
+    {
+        return $this->viewedMonitor() ?? Auth::user();
+    }
+
+    /** ¿Se ven todas las clases? El equipo ve todas salvo que elija un monitor; el monitor, las suyas salvo que pida todas. */
     private function showsAll(): bool
     {
-        return Auth::user()->isAdmin() ? ! request()->query('mias') : (bool) request()->query('todas');
+        return Auth::user()->isAdmin() ? ! $this->viewedMonitor() : (bool) request()->query('todas');
+    }
+
+    /** Lo que hay que conservar en los enlaces para no perder lo elegido al cambiar de día o al volver de pasar lista. */
+    private function keep(): string
+    {
+        if (Auth::user()->isAdmin()) {
+            return ($m = $this->viewedMonitor()) ? '&monitor='.$m->id : '';
+        }
+
+        return request()->query('todas') ? '&todas=1' : '';
     }
 
     /** Clases del día: las suyas, menos las que ese día da otro, más las que sustituye. */
     private function groupsFor(Carbon $date)
     {
-        $user = Auth::user();
+        $who = $this->subject();
         $subs = ClassSession::with('substitute')->where('date', $date->toDateString())->whereNotNull('substitute_id')->get()->keyBy('class_group_id');
 
         $groups = ClassGroup::where('active', true)->with('level', 'monitor')->where('weekday', $date->dayOfWeekIso)->orderBy('starts_at')->get()
             ->each(fn (ClassGroup $g) => $g->setRelation('substitute', $subs->get($g->id)?->substitute));
 
-        return $this->showsAll() ? $groups : $groups->filter(fn (ClassGroup $g) => $g->substitute ? $g->substitute->id === $user->id : $g->monitor_id === $user->id)->values();
+        return $this->showsAll() ? $groups : $groups->filter(fn (ClassGroup $g) => $g->substitute ? $g->substitute->id === $who->id : $g->monitor_id === $who->id)->values();
     }
 
     /** La semana de esa fecha, de lunes a domingo, con cuántas clases toca dar cada día. */
     private function week(Carbon $date): array
     {
-        $user = Auth::user();
+        $who = $this->subject();
         $monday = $date->copy()->startOfWeek(Carbon::MONDAY);
         $groups = ClassGroup::where('active', true)->get(['id', 'weekday', 'monitor_id']);
         $subs = ClassSession::whereBetween('date', [$monday->toDateString(), $monday->copy()->addDays(6)->toDateString()])->whereNotNull('substitute_id')
@@ -45,10 +87,10 @@ class MonitorController extends Controller
         $days = [];
         for ($i = 0; $i < 7; $i++) {
             $day = $monday->copy()->addDays($i);
-            $days[] = ['date' => $day, 'count' => $groups->where('weekday', $day->dayOfWeekIso)->filter(function (ClassGroup $g) use ($all, $subs, $day, $user) {
+            $days[] = ['date' => $day, 'count' => $groups->where('weekday', $day->dayOfWeekIso)->filter(function (ClassGroup $g) use ($all, $subs, $day, $who) {
                 $sub = $subs->get($g->id.'|'.$day->toDateString());
 
-                return $all || ($sub ? $sub->substitute_id === $user->id : $g->monitor_id === $user->id);
+                return $all || ($sub ? $sub->substitute_id === $who->id : $g->monitor_id === $who->id);
             })->count()];
         }
 
@@ -72,7 +114,8 @@ class MonitorController extends Controller
         // La siguiente clase de hoy que aún no ha terminado: la pieza protagonista.
         $next = $date->isToday() ? $rows->first(fn ($r) => $r['state'] !== 'off' && ! $r['over']) : null;
 
-        return view('monitor.index', ['title' => 'Mis clases', 'date' => $date, 'rows' => $rows, 'next' => $next, 'week' => $this->week($date), 'all' => $this->showsAll()]);
+        return view('monitor.index', ['title' => 'Mis clases', 'date' => $date, 'rows' => $rows, 'next' => $next, 'week' => $this->week($date), 'all' => $this->showsAll(),
+            'keep' => $this->keep(), 'subject' => $this->subject(), 'monitors' => Auth::user()->isAdmin() ? $this->monitors() : collect()]);
     }
 
     /** Pase de lista de un día. Abrirlo no crea el registro del día: nace con la primera marca. */
@@ -87,7 +130,7 @@ class MonitorController extends Controller
         $session->exists && $session->loadMissing('substitute');
 
         return view('monitor.session', ['title' => $group->label(false), 'group' => $group, 'session' => $session, 'roster' => $this->agenda->roster($session),
-            'bare' => true, 'bodyClass' => 'has-dock']);
+            'keep' => $this->keep(), 'bare' => true, 'bodyClass' => 'has-dock']);
     }
 
     /** Marca o desmarca a un alumno. Se identifica la clase por horario y fecha; el registro del día se crea aquí si hace falta. */
@@ -111,9 +154,13 @@ class MonitorController extends Controller
             $session->setRelation('group', $group);
         }
         $student = Student::findOrFail($data['student']);
-        $kind = $this->agenda->check($session, $student, $present, Auth::user());
+        $result = $this->agenda->mark($session, $student, $present, Auth::user());
+        // Cambiar la lista de un día que ya pasó es una corrección: queda en el historial del alumno.
+        if ($session->date->lt(today())) {
+            $this->agenda->logCorrection($session, $student, $present, $result);
+        }
 
-        return response()->json(['ok' => true, 'kind' => $kind, 'present' => $present]);
+        return response()->json(['ok' => true, 'kind' => $result['kind'], 'present' => $present]);
     }
 
     /** Buscar alumnos de otras clases (recuperaciones o extras). */

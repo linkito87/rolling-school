@@ -8,6 +8,7 @@ use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Support\Carbon;
 
 /** Reglas de clases: avisos de ausencia, recuperaciones y pase de lista. */
@@ -169,30 +170,59 @@ class Agenda
     /** Marca o desmarca asistencia. Si el alumno no es de la clase y tiene recuperaciones pendientes, consume una. */
     public function check(ClassSession $session, Student $student, bool $present, User $by): string
     {
+        return $this->mark($session, $student, $present, $by)['kind'];
+    }
+
+    /**
+     * Lo mismo, diciendo además si ha cambiado algo y si se ha devuelto una recuperación.
+     * Al quitar la marca de quien vino a recuperar sin reserva, la recuperación vuelve a estar pendiente:
+     * una marca por error no le cuesta una clase a la familia. La que estaba reservada sigue reservada.
+     *
+     * @return array{changed: bool, kind: string, returned: bool, used: bool}
+     */
+    public function mark(ClassSession $session, Student $student, bool $present, User $by): array
+    {
         $existing = Attendance::where('class_session_id', $session->id)->where('student_id', $student->id)->first();
         if (! $present) {
+            $returned = false;
+            if ($existing?->absence_id) {
+                $returned = (bool) Absence::whereKey($existing->absence_id)->where('recovery_session_id', $session->id)->update(['recovery_session_id' => null]);
+            }
             $existing?->delete();
 
-            return $existing?->kind ?? 'regular';
+            return ['changed' => (bool) $existing, 'kind' => $existing?->kind ?? 'regular', 'returned' => $returned, 'used' => false];
         }
         if ($existing) {
-            return $existing->kind;
+            return ['changed' => false, 'kind' => $existing->kind, 'returned' => false, 'used' => false];
         }
         $kind = $this->kindFor($session, $student);
+        $used = null;
         if ($kind === 'extra') {
             // Si viene a recuperar sin reserva previa, se usa su recuperación más antigua.
-            $open = $student->absences()->whereNull('recovery_session_id')->whereDate('recover_until', '>=', $session->date)->oldest('id')->first();
-            if ($open) {
-                $open->update(['recovery_session_id' => $session->id]);
+            $used = $student->absences()->whereNull('recovery_session_id')->whereDate('recover_until', '>=', $session->date)->oldest('id')->first();
+            if ($used) {
+                $used->update(['recovery_session_id' => $session->id]);
                 $kind = 'recovery';
             }
         }
         Attendance::create([
             'class_session_id' => $session->id, 'student_id' => $student->id, 'kind' => $kind,
-            'checked_by' => $by->id, 'checked_at' => now(),
+            'checked_by' => $by->id, 'checked_at' => now(), 'absence_id' => $used?->id,
         ]);
 
-        return $kind;
+        return ['changed' => true, 'kind' => $kind, 'returned' => false, 'used' => (bool) $used];
+    }
+
+    /** Apunta en el historial del alumno una corrección de asistencia (desde el panel, o del monitor en un día pasado). */
+    public function logCorrection(ClassSession $session, Student $student, bool $present, array $result): void
+    {
+        if (! $result['changed']) {
+            return;
+        }
+        $session->loadMissing('group.level');
+        Audit::student($student, $present ? 'attendance.add' : 'attendance.remove',
+            DAY_NAMES[$session->date->dayOfWeekIso].' '.fmt_date($session->date).' · '.$session->group->label(false)
+            .' · '.Attendance::KINDS[$result['kind']].($result['returned'] ? ' · se le devuelve la clase por recuperar' : '').($result['used'] ? ' · gasta una clase por recuperar' : ''));
     }
 
     public function kindFor(ClassSession $session, Student $student): string

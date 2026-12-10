@@ -378,7 +378,8 @@ class StudentController extends Controller
         return view('admin.students.show', [
             'title' => $student->fullName(), 'student' => $student, 'payments' => $payments,
             'groups' => $groups, 'trialDates' => $trialDates, 'levels' => Level::ordered(), 'prices' => Price::matrix(),
-            'attendances' => $student->attendances()->with('session.group')->limit(30)->get(),
+            'attendances' => $student->attendances()->with('session.group.level')->limit(30)->get(),
+            'allGroups' => ClassGroup::with('level')->where('active', true)->orderBy('weekday')->orderBy('starts_at')->get(),
             'absences' => $student->absences()->with('session.group', 'recoverySession.group')->limit(20)->get(),
             'timeline' => Timeline::for($student), 'discounts' => Discount::ordered(),
         ]);

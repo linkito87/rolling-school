@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\AuditLog;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Level;
@@ -102,5 +103,46 @@ class MonitorAppTest extends TestCase
     {
         $this->actingAs($this->laura)->get('/cuenta/seguridad')->assertOk()
             ->assertSee('Mi cuenta')->assertSee('Instalar la app')->assertSee('light.css', false)->assertSee('href="/monitor"', false);
+    }
+
+    public function test_the_team_can_see_the_app_as_a_monitor_and_check_their_classes(): void
+    {
+        $admin = User::create(['email' => 'admin@example.com', 'name' => 'Ana Admin', 'role' => 'admin']);
+        // Sin elegir a nadie ve todas; con un monitor elegido, solo las suyas, y los enlaces conservan la elección.
+        $this->actingAs($admin)->get('/monitor')->assertOk()->assertSeeInOrder(['Todas', 'Dani', 'Laura'])
+            ->assertSee('/monitor?fecha=2026-12-10&monitor='.$this->laura->id, false);
+        $this->actingAs($admin)->get('/monitor?monitor='.$this->laura->id)->assertOk()
+            ->assertSee('Clases de Laura')->assertSee('2 clases')->assertSee('Empieza en 40 min')
+            ->assertSee('/monitor/clase/'.$this->evening->id.'/2026-12-10?monitor='.$this->laura->id, false)
+            ->assertSee('/monitor?fecha=2026-12-12&amp;monitor='.$this->laura->id, false)
+            ->assertSee('cada marca queda a tu nombre');
+        $this->actingAs($admin)->get('/monitor?monitor='.$this->dani->id)->assertOk()->assertSee('Clases de Dani')->assertSee('Dani no tiene clases este día.');
+        // Un día que Laura sustituye a Dani, la clase sale entre las de Laura y no entre las de Dani.
+        $this->monday->sessionOn('2026-12-14')->update(['substitute_id' => $this->laura->id]);
+        $this->actingAs($admin)->get('/monitor?fecha=2026-12-14&monitor='.$this->laura->id)->assertOk()->assertSee('Sustituye a Dani Ruiz');
+        $this->actingAs($admin)->get('/monitor?fecha=2026-12-14&monitor='.$this->dani->id)->assertOk()->assertSee('Dani no tiene clases este día.');
+        // Pasa lista por ella: la vuelta conserva el monitor y la marca queda a nombre de quien la pone.
+        $this->actingAs($admin)->get('/monitor/clase/'.$this->evening->id.'/2026-12-10?monitor='.$this->laura->id)->assertOk()
+            ->assertSee('/monitor?fecha=2026-12-10&amp;monitor='.$this->laura->id, false);
+        $this->actingAs($admin)->postJson('/monitor/api/check', ['group' => $this->evening->id, 'date' => '2026-12-10', 'student' => $this->lucia->id, 'present' => true])->assertOk();
+        $this->assertSame($admin->id, Attendance::first()->checked_by);
+        // Un monitor no puede elegir a otro: sigue viendo lo suyo.
+        $this->actingAs($this->dani)->get('/monitor?monitor='.$this->laura->id)->assertOk()->assertSee('Hola, Dani')->assertDontSee('Clases de Laura');
+    }
+
+    public function test_a_monitor_can_fix_a_past_day_and_it_stays_in_the_student_history(): void
+    {
+        // Jueves pasado: marca a Lucía por error y la quita. Las dos cosas quedan en su historial.
+        $this->actingAs($this->laura)->get('/monitor/clase/'.$this->evening->id.'/2026-12-03')->assertOk()->assertSee('Este día ya pasó: puedes corregir la lista');
+        $check = fn (bool $present) => $this->actingAs($this->laura)->postJson('/monitor/api/check',
+            ['group' => $this->evening->id, 'date' => '2026-12-03', 'student' => $this->lucia->id, 'present' => $present])->assertOk();
+        $check(true);
+        $this->assertSame(1, Attendance::count());
+        $check(false);
+        $this->assertSame(0, Attendance::count());
+        $this->assertSame(['attendance.remove', 'attendance.add'], AuditLog::where('student_id', $this->lucia->id)->latest('id')->pluck('action')->all());
+        // Pasar lista hoy es lo normal: no llena el historial.
+        $this->actingAs($this->laura)->postJson('/monitor/api/check', ['group' => $this->evening->id, 'date' => '2026-12-10', 'student' => $this->lucia->id, 'present' => true])->assertOk();
+        $this->assertSame(2, AuditLog::where('student_id', $this->lucia->id)->count());
     }
 }

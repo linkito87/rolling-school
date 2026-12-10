@@ -7,7 +7,7 @@ $day = $session->date;
 @endphp
 
 @section('content')
-<a class="back" href="/monitor?fecha={{ $day->toDateString() }}">← {{ $day->isToday() ? 'Clases de hoy' : 'Clases del '.mb_strtolower(DAY_NAMES[$day->dayOfWeekIso]).' '.$day->day }}</a>
+<a class="back" href="/monitor?fecha={{ $day->toDateString() }}{{ $keep }}">← {{ $day->isToday() ? 'Clases de hoy' : 'Clases del '.mb_strtolower(DAY_NAMES[$day->dayOfWeekIso]).' '.$day->day }}</a>
 <div class="pagehead">
   <p class="eyebrow">{{ DAY_NAMES[$day->dayOfWeekIso] }} {{ fmt_date($day) }} · {{ $group->time() }}</p>
   <h1 class="h1">{{ modality_label($group->modality) }} · {{ $group->level?->name ?? 'Todos los niveles' }}</h1>
@@ -26,7 +26,7 @@ $day = $session->date;
   <div class="tally__row"><span class="tally__k">Han venido</span><span class="tally__n"><b data-count>0</b> de <span data-total>{{ count($roster) }}</span></span></div>
   <div class="tally__bar" aria-hidden="true"><i data-rollbar></i></div>
 </div>
-<p class="legal tally__hint">Toca a cada alumno que haya venido. Se guarda solo, también sin cobertura.</p>
+<p class="legal tally__hint">@if ($day->lt(today()))Este día ya pasó: puedes corregir la lista. Toca a quien vino, o vuelve a tocar para quitar una marca puesta por error. Cada cambio queda en el historial del alumno.@else Toca a cada alumno que haya venido; si te equivocas, vuelve a tocarlo para quitar la marca. Se guarda solo, también sin cobertura.@endif</p>
 
 <div data-roster data-group="{{ $group->id }}" data-date="{{ $day->toDateString() }}">
   <div class="roster">

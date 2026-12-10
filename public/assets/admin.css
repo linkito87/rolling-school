@@ -648,6 +648,9 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .sf__list { list-style: none; margin: 0; padding: 0; }
 .adm .sf__list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--a-line); }
 .adm .sf__list li:last-child { border-bottom: 0; }
+.adm .sf__list .sf__acts { display: flex; align-items: center; gap: 12px; flex: none; }
+.adm .sf__list li > span > a { color: inherit; font-weight: 600; text-decoration: none; }
+.adm .sf__list li > span > a:hover { text-decoration: underline; }
 .adm .sf__right { text-align: right; }
 .adm .sf__sub { font: 600 13.5px/1.3 var(--a-ui); color: var(--a-ink); margin: 18px 0 4px; }
 .adm .sf__cardhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
@@ -863,6 +866,8 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .table--trash th:nth-child(1) { width: 34%; } .adm .table--trash th:nth-child(3) { width: 170px; } .adm .table--trash th:nth-child(4) { width: 160px; }
 .adm .table--trash td { overflow: hidden; text-overflow: ellipsis; }
 .adm .table--trash td.crud__act { overflow: visible; }
+.adm .table--trash .trash__why { display: block; margin-top: 3px; color: var(--a-muted); font-size: 12.5px; line-height: 1.4; white-space: normal; }
+.adm .table--trash .trash__why a { color: var(--a-ink); }
 .adm .table--trash.has-purge th:nth-child(1) { width: 28%; } .adm .table--trash.has-purge th:nth-child(4) { width: 370px; }
 /* Informes */
 .adm .table tfoot th { padding: 10px 12px; border-top: 2px solid var(--a-line-strong); background: var(--a-sunk); font: 600 13.5px var(--a-ui); color: var(--a-ink); text-align: left; }
@@ -958,6 +963,11 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
   /* Papelera: la tabla se desliza en vez de aplastar el nombre. */
   .adm .table--trash { min-width: 620px; }
   .adm .table--trash.has-purge { min-width: 900px; }
+  /* Fechas de una clase: la tabla se desliza en vez de partir la fecha en tres líneas. */
+  .adm .table--dates { min-width: 640px; }
+  /* Asistencia de un día: en el móvil quedan el alumno, si vino y el botón; el resto se ve en el ordenador. */
+  .adm .table--day th:nth-child(2), .adm .table--day td:nth-child(2), .adm .table--day th:nth-child(4), .adm .table--day td:nth-child(4) { display: none; }
+  .adm .table--day .btn .ico { display: none; }
   /* Diálogos con tres botones: «Cancelar» y el secundario arriba, el principal debajo a todo el ancho. */
   .sheet__foot { flex-wrap: wrap; }
   .sheet__foot .btn { flex: 1 1 auto; justify-content: center; }

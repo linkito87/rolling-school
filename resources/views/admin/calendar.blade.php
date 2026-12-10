@@ -10,7 +10,7 @@
           'data-when' => DAY_NAMES[$o['date']->dayOfWeekIso].' '.fmt_date($o['date']).' · '.$g->time(),
           'data-meta' => trim(($o['monitor']?->displayName() ?? 'Sin monitor').($o['substituted'] ? ' (sustituye a '.($g->monitor?->displayName() ?? 'su monitor').')' : '').($g->location ? ' · '.$g->location : '')),
           'data-booked' => $o['booked'].'/'.$g->capacity, 'data-state' => $o['state'], 'data-reason' => (string) $o['reason'],
-          'data-edit' => '/admin/clases/'.$g->id, 'data-roll' => '/monitor/clase/'.$g->id.'/'.$d,
+          'data-edit' => '/admin/clases/'.$g->id, 'data-roll' => '/admin/sesiones/'.$g->id.'/'.$d,
           'data-cancel' => '/admin/sesiones/'.$g->id.'/'.$d.'/cancelar', 'data-restore' => '/admin/sesiones/'.$g->id.'/'.$d.'/reactivar',
           'data-past' => $o['date']->lt(today()) ? '1' : '',
       ];
@@ -97,7 +97,7 @@
     </div>
   </div>
   </div>
-  <p class="cal__hint">Pulsa una clase para cancelarla ese día (se avisa a los apuntados). Pulsa el número de un día para marcarlo como festivo.</p>
+  <p class="cal__hint">Pulsa una clase para ver quién vino ese día y corregir la asistencia, o para cancelarla (se avisa a los apuntados). Pulsa el número de un día para marcarlo como festivo.</p>
 
 @elseif ($view === 'mes')
   <div class="mo">
@@ -124,7 +124,7 @@
       </div>
     @endforeach
   </div>
-  <p class="cal__hint">Pulsa el número de un día para marcarlo como festivo (o el inicio de unas vacaciones). Pulsa una clase para cancelarla ese día.</p>
+  <p class="cal__hint">Pulsa el número de un día para marcarlo como festivo (o el inicio de unas vacaciones). Pulsa una clase para ver quién vino ese día o para cancelarla.</p>
 
 @endif
 
@@ -167,6 +167,7 @@
     <div><dt>Plazas ocupadas</dt><dd data-f="booked"></dd></div>
   </dl>
   <div class="sheet__actions">
+    <a class="btn btn--ghost" data-f-href="roll">@icon('list-check') Ver la lista y la asistencia de este día</a>
     <a class="btn btn--ghost" data-f-href="edit">@icon('eye') Abrir la clase y sus alumnos</a>
   </div>
   <form method="post" class="sheet__cancel" data-f-action="cancel" data-show-when="on">

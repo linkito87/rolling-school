@@ -41,6 +41,11 @@ class ClassGroup extends Model
         return $this->hasMany(ClassSession::class);
     }
 
+    public function waitlist(): HasMany
+    {
+        return $this->hasMany(WaitlistEntry::class)->orderBy('created_at');
+    }
+
     public function activeStudents(): BelongsToMany
     {
         return $this->students()->where('status', 'active');

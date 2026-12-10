@@ -15,23 +15,26 @@ class MonitorController extends Controller
 {
     public function __construct(private Agenda $agenda) {}
 
-    private function groupsQuery()
+    /** Clases del día: las suyas, menos las que ese día da otro, más las que sustituye. */
+    private function groupsFor(Carbon $date)
     {
         $user = Auth::user();
         $all = $user->isAdmin() ? ! request()->query('mias') : (bool) request()->query('todas');
+        $subs = ClassSession::with('substitute')->where('date', $date->toDateString())->whereNotNull('substitute_id')->get()->keyBy('class_group_id');
 
-        return ClassGroup::where('active', true)->with('level', 'monitor')
-            ->when(! $all, fn ($q) => $q->where('monitor_id', $user->id));
+        $groups = ClassGroup::where('active', true)->with('level', 'monitor')->where('weekday', $date->dayOfWeekIso)->orderBy('starts_at')->get()
+            ->each(fn (ClassGroup $g) => $g->setRelation('substitute', $subs->get($g->id)?->substitute));
+
+        return $all ? $groups : $groups->filter(fn (ClassGroup $g) => $g->substitute ? $g->substitute->id === $user->id : $g->monitor_id === $user->id)->values();
     }
 
     public function index(Request $request)
     {
         $date = $this->date($request->query('fecha'));
-        $groups = $this->groupsQuery()->where('weekday', $date->dayOfWeekIso)->orderBy('starts_at')->get();
-        $rows = $groups->map(function (ClassGroup $g) use ($date) {
+        $rows = $this->groupsFor($date)->map(function (ClassGroup $g) use ($date) {
             $session = ClassSession::findFor($g->id, $date);
 
-            return ['group' => $g, 'session' => $session,
+            return ['group' => $g, 'session' => $session, 'substitute' => $g->substitute,
                 'expected' => $session ? count(array_filter($this->agenda->roster($session), fn ($r) => ! $r['notified'])) : $g->activeStudents()->count(),
                 'checked' => $session ? $session->attendances()->count() : 0];
         });
@@ -47,6 +50,7 @@ class MonitorController extends Controller
         abort_unless($date->dayOfWeekIso === (int) $group->weekday, 404);
         $session = $group->sessionOn($date);
         $session->setRelation('group', $group);
+        $session->load('substitute');
 
         return view('monitor.session', ['title' => $group->label(false), 'group' => $group, 'session' => $session, 'roster' => $this->agenda->roster($session)]);
     }

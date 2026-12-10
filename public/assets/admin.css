@@ -855,3 +855,5 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .sheet .btn--danger:not(.btn--ghost):hover { filter: brightness(.92); }
 .adm__grid--half .crud__head { flex-wrap: nowrap; }
 .adm__grid--half .crud__head > div:first-child { flex-basis: 0; }
+.adm .table a.btn:not(.btn--ghost) { color: #fff; }
+.adm .sheet form > p:first-child { margin-bottom: 14px; }

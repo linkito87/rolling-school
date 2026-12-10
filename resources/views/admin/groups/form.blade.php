@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['scripts' => ['tabs.js', 'bulk.js']])
 
 @php
-$tabs = ['alumnos' => 'Alumnos', 'fechas' => 'Próximas fechas', 'datos' => 'Datos de la clase'];
+$tabs = ['alumnos' => 'Alumnos', 'espera' => 'Lista de espera', 'fechas' => 'Próximas fechas', 'datos' => 'Datos de la clase'];
 $tab = array_key_exists((string) request('tab'), $tabs) ? request('tab') : 'alumnos';
 $enrolled = $students->where('status', 'active')->count();
 @endphp
@@ -31,7 +31,7 @@ $enrolled = $students->where('status', 'active')->count();
 <div class="sf" data-tabs>
   <nav class="sf__tabs" role="tablist" aria-label="Clase">
     @foreach ($tabs as $k => $label)
-      <a href="?tab={{ $k }}" role="tab" data-tab="{{ $k }}" aria-selected="{{ $tab === $k ? 'true' : 'false' }}">{{ $label }}@if ($k === 'alumnos')<b class="sf__count sf__count--soft">{{ $students->count() }}</b>@endif</a>
+      <a href="?tab={{ $k }}" role="tab" data-tab="{{ $k }}" aria-selected="{{ $tab === $k ? 'true' : 'false' }}">{{ $label }}@if ($k === 'alumnos')<b class="sf__count sf__count--soft">{{ $students->count() }}</b>@elseif ($k === 'espera' && $waitlist->isNotEmpty())<b class="sf__count {{ $enrolled < $group->capacity ? '' : 'sf__count--soft' }}">{{ $waitlist->count() }}</b>@endif</a>
     @endforeach
   </nav>
 
@@ -64,14 +64,54 @@ $enrolled = $students->where('status', 'active')->count();
     </section>
   </section>
 
+  {{-- ================= Lista de espera ================= --}}
+  <section class="sf__panel" data-panel="espera" role="tabpanel" @if ($tab !== 'espera') hidden @endif>
+    <section class="card crud">
+      <div class="crud__head">
+        <div><h2 class="h3">Lista de espera <span class="tag">{{ $waitlist->count() }}</span></h2><p class="small muted">Quien quiere entrar en esta clase cuando haya sitio, por orden de llegada. Puede ser un alumno que quiere cambiarse o alguien que todavía no lo es. Nada se envía solo: tú decides a quién avisar y a quién dar la plaza.</p></div>
+        <button type="button" class="btn btn--sm" data-dialog="dlg-wait-add">+ Añadir a la lista</button>
+      </div>
+      @if ($waitlist->isNotEmpty())
+        <p class="crud__note small {{ $enrolled < $group->capacity ? '' : 'muted' }}">@if ($enrolled < $group->capacity)<strong>{{ $group->capacity - $enrolled === 1 ? 'Hay 1 plaza libre.' : 'Hay '.($group->capacity - $enrolled).' plazas libres.' }}</strong> Avisa al primero de la lista o dale la plaza.@else La clase está completa. Cuando alguien la deje, te lo recordamos en el Resumen.@endif</p>
+      @endif
+      <div class="tablewrap"><table class="table">
+        <thead><tr><th>#</th><th>Persona</th><th>Contacto</th><th>Desde</th><th>Aviso</th><th></th></tr></thead>
+        <tbody>
+          @forelse ($waitlist as $w)
+            <tr>
+              <td class="muted">{{ $loop->iteration }}</td>
+              <td class="t-name">@if ($w->student)<a href="/admin/alumnos/{{ $w->student->id }}"><strong>{{ $w->student->fullName() }}</strong></a><small>Alumno · {{ $w->student->groups->isEmpty() ? 'sin clase fija' : 'ahora '.$w->student->groups->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }}</small>@else<strong>{{ $w->name }}</strong><small>Todavía no es alumno</small>@endif @if ($w->note)<small>«{{ $w->note }}»</small>@endif</td>
+              <td class="t-mail">{{ $w->contactEmail() ?: '—' }}<small>{{ $w->contactPhone() }}</small></td>
+              <td class="t-nowrap">{{ fmt_date($w->created_at) }}</td>
+              <td class="t-nowrap">@if ($w->notified_at)<span class="tag tag--ok">Avisado</span><small>{{ fmt_date($w->notified_at) }}</small>@else<span class="muted">Sin avisar</span>@endif</td>
+              <td class="t-right crud__act">
+                @if ($w->contactEmail())
+                  <form method="post" action="/admin/clases/{{ $group->id }}/espera/{{ $w->id }}/avisar" data-confirm-title="¿Avisar a {{ $w->displayName() }}?" data-confirm="Le llegará un email a {{ $w->contactEmail() }} diciendo que hay una plaza libre en esta clase y que os responda si la quiere. No le da la plaza todavía." data-confirm-ok="Enviar email" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">{{ $w->notified_at ? 'Avisar otra vez' : 'Avisar por email' }}</button></form>
+                @endif
+                @if ($w->student)
+                  <button type="button" class="btn btn--sm" data-dialog="dlg-place-{{ $w->id }}">Dar la plaza</button>
+                @else
+                  <a class="btn btn--sm" href="/admin/alumnos/nuevo">Nueva alta</a>
+                @endif
+                <form method="post" action="/admin/clases/{{ $group->id }}/espera/{{ $w->id }}/quitar" data-confirm-title="¿Quitar a {{ $w->displayName() }} de la lista de espera?" data-confirm="Deja de esperar plaza en esta clase. No se le envía ningún email." data-confirm-ok="Quitar de la lista">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Quitar</button></form>
+              </td>
+            </tr>
+          @empty
+            <tr><td colspan="6" class="muted">Nadie espera plaza en esta clase.</td></tr>
+          @endforelse
+        </tbody>
+      </table></div>
+    </section>
+  </section>
+
   {{-- ================= Próximas fechas ================= --}}
   <section class="sf__panel" data-panel="fechas" role="tabpanel" @if ($tab !== 'fechas') hidden @endif>
     <section class="card crud">
       <div class="crud__head">
-        <div><h2 class="h3">Próximas fechas</h2><p class="small muted">Para cancelar un día, escribe el motivo: se envía por email a los apuntados y se les da una recuperación. Los festivos se ponen en <a href="/admin/clases?vista=mes">Clases y calendario</a>.</p></div>
+        <div><h2 class="h3">Próximas fechas</h2><p class="small muted">Si un día da la clase otra persona, ponla de sustituto: ese día le sale en su app de monitores. Para cancelar un día, escribe el motivo: se envía por email a los apuntados y se les da una recuperación. Los festivos se ponen en <a href="/admin/clases?vista=mes">Clases y calendario</a>.</p></div>
       </div>
       <div class="tablewrap"><table class="table">
-        <thead><tr><th>Fecha</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Estado</th><th>Monitor</th><th></th></tr></thead>
         <tbody>
         @foreach ($upcoming as $u)
           @php $s = $u['session']; $d = $u['date']->toDateString(); @endphp
@@ -82,8 +122,10 @@ $enrolled = $students->where('status', 'active')->count();
               @elseif (! $group->active)<span class="tag tag--ko">Clase desactivada</span>
               @else<span class="tag tag--ok">Hay clase</span>@endif
             </td>
+            <td>@if ($s?->substitute){{ $s->substitute->displayName() }}<small>Sustituye a {{ $group->monitor?->displayName() ?? 'su monitor' }}</small>@else{{ $group->monitor?->displayName() ?? 'Sin asignar' }}@endif</td>
             <td class="t-right crud__act">
               <a class="btn btn--sm btn--ghost" href="/monitor/clase/{{ $group->id }}/{{ $d }}">Ver lista</a>
+              @if (! $s?->cancelled && $group->active)<button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-sub-{{ $d }}">{{ $s?->substitute ? 'Cambiar sustituto' : 'Sustituto…' }}</button>@endif
               @if ($s?->cancelled)
                 @unless ($s->holiday_id)<form method="post" action="/admin/sesiones/{{ $group->id }}/{{ $d }}/reactivar">@csrf<button class="btn btn--sm btn--ghost" type="submit">Reactivar</button></form>@endunless
               @elseif ($group->active)
@@ -155,6 +197,71 @@ $enrolled = $students->where('status', 'active')->count();
     @endif
   </form>
 </dialog>
+
+{{-- Lista de espera: añadir y dar plaza --}}
+<dialog class="sheet sheet--sm" id="dlg-wait-add" aria-labelledby="wait-add-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">{{ $group->label() }}</p><h2 class="h3" id="wait-add-title">Añadir a la lista de espera</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/clases/{{ $group->id }}/espera">
+    @csrf
+    <label class="field"><span>Alumno de la escuela <small>si ya lo es</small></span>
+      <select name="student_id"><option value="">No es alumno todavía</option>@foreach ($candidates as $c)<option value="{{ $c->id }}">{{ $c->fullName() }} · {{ $c->groups->isEmpty() ? 'sin clase fija' : $c->groups->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }}</option>@endforeach</select></label>
+    <label class="field"><span>Nombre <small>si no es alumno</small></span><input type="text" name="name" maxlength="120" value="{{ old('name') }}"></label>
+    <div class="sf__grid">
+      <label class="field"><span>Teléfono <small>opcional</small></span><input type="tel" name="phone" maxlength="30" value="{{ old('phone') }}"></label>
+      <label class="field"><span>Email <small>opcional</small></span><input type="email" name="email" maxlength="190" value="{{ old('email') }}"></label>
+    </div>
+    <label class="field"><span>Nota <small>opcional</small></span><input type="text" name="note" maxlength="190" value="{{ old('note') }}" placeholder="p. ej. Solo puede a partir de enero"></label>
+    <p class="small muted">Si es alumno, usamos el email y el teléfono de su cuenta. No se envía ningún email al apuntarle.</p>
+    <div class="sheet__actions mt-s">
+      <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+      <button class="btn" type="submit">Añadir a la lista</button>
+    </div>
+  </form>
+</dialog>
+@foreach ($waitlist->whereNotNull('student_id') as $w)
+  @continue(! $w->student)
+  <dialog class="sheet sheet--sm" id="dlg-place-{{ $w->id }}" aria-labelledby="place-{{ $w->id }}-title">
+    <header class="sheet__head">
+      <div><p class="sheet__eyebrow">{{ $group->label() }}</p><h2 class="h3" id="place-{{ $w->id }}-title">Dar la plaza a {{ $w->student->fullName() }}</h2></div>
+      <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+    </header>
+    <form method="post" action="/admin/clases/{{ $group->id }}/espera/{{ $w->id }}/plaza">
+      @csrf
+      <p>Pasa a ser alumno fijo de esta clase y sale de la lista de espera.</p>
+      <p class="small muted">@if (($w->student->subscription?->weekly ?? 1) > 1)Su tarifa es de {{ $w->student->subscription->weekly }} clases a la semana: se añade a las que tenga, si le queda hueco.@elseif ($w->student->groups->isNotEmpty())Su tarifa es de 1 clase a la semana: esta sustituye a la que tiene ahora ({{ $w->student->groups->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }}), que queda libre.@else Ahora no tiene clase fija.@endif @if ($enrolled >= $group->capacity) <strong>La clase está completa: quedará por encima del aforo.</strong>@endif</p>
+      <div class="sheet__actions mt-s">
+        <button class="btn btn--ghost" type="submit" name="notify" value="0">Dar la plaza</button>
+        <button class="btn" type="submit" name="notify" value="1">Dar la plaza y avisar por email</button>
+      </div>
+    </form>
+  </dialog>
+@endforeach
+
+{{-- Sustituto de un día --}}
+@foreach ($upcoming as $u)
+  @php $s = $u['session']; $d = $u['date']->toDateString(); @endphp
+  @if (! $s?->cancelled && $group->active)
+  <dialog class="sheet sheet--sm" id="dlg-sub-{{ $d }}" aria-labelledby="sub-{{ $d }}-title">
+    <header class="sheet__head">
+      <div><p class="sheet__eyebrow">{{ $group->label(false) }}</p><h2 class="h3" id="sub-{{ $d }}-title">Quién da la clase el {{ mb_strtolower(DAY_NAMES[$u['date']->dayOfWeekIso]) }} {{ fmt_day($u['date']) }}</h2></div>
+      <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+    </header>
+    <form method="post" action="/admin/sesiones/{{ $group->id }}/{{ $d }}/sustituto">
+      @csrf
+      <label class="field"><span>Monitor ese día</span>
+        <select name="substitute_id"><option value="">{{ $group->monitor ? $group->monitor->displayName().' (el habitual)' : 'Sin sustituto' }}</option>@foreach ($monitors->where('id', '!=', $group->monitor_id) as $m)<option value="{{ $m->id }}" @selected($s?->substitute_id === $m->id)>{{ $m->displayName() }}</option>@endforeach</select></label>
+      <p class="small muted">Solo cambia ese día. Al sustituto le sale la clase en su app de monitores; a las familias no se les avisa.</p>
+      <div class="sheet__actions mt-s">
+        <button class="btn btn--ghost" type="submit" name="notify" value="0">Guardar</button>
+        <button class="btn" type="submit" name="notify" value="1">Guardar y avisar al sustituto</button>
+      </div>
+    </form>
+  </dialog>
+  @endif
+@endforeach
 
 {{-- Cancelar un día --}}
 @foreach ($upcoming as $u)

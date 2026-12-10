@@ -108,6 +108,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/alumnos/{student}/prueba', [Admin\StudentController::class, 'trial'])->whereNumber('student');
     Route::post('/alumnos/{student}/grupos', [Admin\StudentController::class, 'groups'])->whereNumber('student');
     Route::post('/alumnos/{student}/suscripcion', [Admin\StudentController::class, 'subscription'])->whereNumber('student');
+    Route::post('/alumnos/{student}/cuenta', [Admin\StudentController::class, 'moveAccount'])->whereNumber('student');
     Route::post('/alumnos/{student}/pausa', [Admin\StudentController::class, 'pause'])->whereNumber('student');
     Route::post('/alumnos/{student}/reanudar', [Admin\StudentController::class, 'resume'])->whereNumber('student');
     Route::post('/alumnos/{student}/baja', [Admin\StudentController::class, 'cancel'])->whereNumber('student');
@@ -135,6 +136,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/sesiones/{group}/{date}/reactivar', [Admin\GroupController::class, 'restoreSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
     Route::post('/clases/{group}/alumnos', [Admin\GroupController::class, 'addStudents'])->whereNumber('group');
     Route::post('/clases/{group}/alumnos/{student}/quitar', [Admin\GroupController::class, 'removeStudent'])->whereNumber('group')->whereNumber('student');
+    Route::post('/sesiones/{group}/{date}/sustituto', [Admin\GroupController::class, 'substitute'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/clases/{group}/espera', [Admin\GroupController::class, 'waitAdd'])->whereNumber('group');
+    Route::post('/clases/{group}/espera/{entry}/avisar', [Admin\GroupController::class, 'waitNotify'])->whereNumber('group')->whereNumber('entry');
+    Route::post('/clases/{group}/espera/{entry}/plaza', [Admin\GroupController::class, 'waitPlace'])->whereNumber('group')->whereNumber('entry');
+    Route::post('/clases/{group}/espera/{entry}/quitar', [Admin\GroupController::class, 'waitRemove'])->whereNumber('group')->whereNumber('entry');
     Route::post('/clases/{group}/disponibilidad', [Admin\GroupController::class, 'availability'])->whereNumber('group');
     Route::get('/calendario', [Admin\CalendarController::class, 'index']);
     Route::post('/calendario/festivos', [Admin\CalendarController::class, 'storeHoliday']);

@@ -11,6 +11,7 @@ $others = array_filter($roster, fn ($r) => $r['kind'] !== 'regular');
 <div class="pagehead">
   <p class="eyebrow">{{ DAY_NAMES[$session->date->dayOfWeekIso] }} {{ fmt_date($session->date) }} · {{ $group->time() }}</p>
   <h1 class="h2">{{ modality_label($group->modality) }} · {{ $group->level?->name ?? 'Todos los niveles' }}</h1>
+  @if ($session->substitute)<p class="small muted">{{ $session->substitute->id === auth()->id() ? 'Hoy sustituyes a '.($group->monitor?->displayName() ?? 'su monitor').'.' : 'Sustitución: da la clase '.$session->substitute->displayName().'.' }}</p>@endif
 </div>
 
 @if ($session->cancelled)

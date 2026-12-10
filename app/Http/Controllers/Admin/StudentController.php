@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Billing;
 use App\Services\Broadcaster;
 use App\Services\Enrollment;
+use App\Services\LoginService;
 use App\Services\Proration;
 use App\Services\Timeline;
 use App\Support\Audit;
@@ -466,6 +467,36 @@ class StudentController extends Controller
         }
 
         return back()->with('ok', 'Suscripción actualizada: '.money($sub->amount_cents).' cada periodo'.($discount ? ' con el descuento '.$discount->label() : '').'.');
+    }
+
+    /** Pasa el alumno a otra cuenta (otro email de acceso). Los pagos ya hechos se quedan en la cuenta anterior. */
+    public function moveAccount(Request $request, Student $student, LoginService $login)
+    {
+        $data = $request->validate([
+            'email' => 'required|email|max:190', 'name' => 'nullable|string|max:120', 'phone' => 'nullable|string|max:30',
+        ], ['email.required' => 'Escribe el email de la cuenta a la que pasa.']);
+        $email = mb_strtolower(trim($data['email']));
+        $from = $student->guardian;
+        if ($email === mb_strtolower($from->email)) {
+            return back()->with('error', 'Ya está en esa cuenta.');
+        }
+        $to = User::where('email', $email)->first();
+        if (! $to) {
+            if (empty($data['name'])) {
+                return back()->withInput()->with('error', 'No hay ninguna cuenta con '.$email.'. Para crearla, escribe también el nombre de la persona.');
+            }
+            $to = User::create(['email' => $email, 'name' => trim($data['name']), 'phone' => $data['phone'] ?? null, 'role' => 'member']);
+        }
+        $student->update(['guardian_id' => $to->id, 'is_self' => $request->boolean('is_self')]);
+        Audit::student($student, 'student.move', 'De '.$from->email.' a '.$to->email);
+        $sent = $request->boolean('notify') && ! $to->isStaff();
+        if ($sent) {
+            $login->sendLink($to);
+        }
+
+        return redirect('/admin/alumnos/'.$student->id.'?tab=acceso')->with('ok', $student->first_name.' pasa a la cuenta '.$to->email.'. Los pagos y recibos anteriores siguen en '.$from->email.'.'
+            .($to->hasCard() ? '' : ' La cuenta nueva no tiene tarjeta guardada: pídesela antes del próximo cobro.')
+            .($sent ? ' Le hemos enviado un enlace de acceso.' : ' No se ha enviado ningún email.'));
     }
 
     /** Pausa la cuota hasta un mes: no se cobra y conserva su plaza. */

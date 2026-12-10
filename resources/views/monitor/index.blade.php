@@ -27,7 +27,7 @@
     <span class="classrow__time"><strong>{{ substr($g->starts_at, 0, 5) }}</strong><small>{{ substr($g->ends_at, 0, 5) }}</small></span>
     <span class="classrow__main">
       <strong>{{ modality_label($g->modality) }}</strong>
-      <small>{{ $g->level?->name ?? 'Todos los niveles' }}{{ $g->location ? ' · '.$g->location : '' }}{{ $all && $g->monitor ? ' · '.$g->monitor->displayName() : '' }}</small>
+      <small>{{ $g->level?->name ?? 'Todos los niveles' }}{{ $g->location ? ' · '.$g->location : '' }}{{ $all && ! $r['substitute'] && $g->monitor ? ' · '.$g->monitor->displayName() : '' }}@if ($r['substitute']) · {{ $r['substitute']->id === $u->id ? 'Sustituyes a '.($g->monitor?->displayName() ?? 'su monitor') : 'Sustituye '.$r['substitute']->displayName() }}@endif</small>
     </span>
     @if ($r['session']?->cancelled)
       <span class="tag tag--ko" title="{{ $r['session']->cancel_reason }}">{{ $r['session']->offLabel() }}</span>

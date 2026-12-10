@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
 /** Una clase en una fecha concreta. */
 class ClassSession extends Model
 {
-    protected $fillable = ['class_group_id', 'date', 'cancelled', 'cancel_reason', 'cancelled_at', 'holiday_id'];
+    protected $fillable = ['class_group_id', 'date', 'cancelled', 'cancel_reason', 'cancelled_at', 'holiday_id', 'substitute_id'];
 
     protected function casts(): array
     {
@@ -33,6 +33,12 @@ class ClassSession extends Model
     public function holiday(): BelongsTo
     {
         return $this->belongsTo(Holiday::class);
+    }
+
+    /** Quien da la clase ese día si no es su monitor habitual. */
+    public function substitute(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'substitute_id');
     }
 
     /** Texto corto de por qué no hay clase. */

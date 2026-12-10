@@ -9,7 +9,7 @@
       return [
           'data-ev' => '', 'data-title' => modality_label($g->modality).' · '.($g->level?->name ?? 'Todos los niveles'),
           'data-when' => DAY_NAMES[$o['date']->dayOfWeekIso].' '.fmt_date($o['date']).' · '.$g->time(),
-          'data-meta' => trim(($g->monitor?->displayName() ?? 'Sin monitor').($g->location ? ' · '.$g->location : '')),
+          'data-meta' => trim(($o['monitor']?->displayName() ?? 'Sin monitor').($o['substituted'] ? ' (sustituye a '.($g->monitor?->displayName() ?? 'su monitor').')' : '').($g->location ? ' · '.$g->location : '')),
           'data-booked' => $o['booked'].'/'.$g->capacity, 'data-state' => $o['state'], 'data-reason' => (string) $o['reason'],
           'data-edit' => '/admin/clases/'.$g->id, 'data-roll' => '/monitor/clase/'.$g->id.'/'.$d,
           'data-cancel' => '/admin/sesiones/'.$g->id.'/'.$d.'/cancelar', 'data-restore' => '/admin/sesiones/'.$g->id.'/'.$d.'/reactivar',
@@ -89,7 +89,7 @@
               style="top: {{ $top }}px; height: {{ $h }}px; left: calc({{ $o['lane'] * $w }}% + 2px); width: calc({{ $w }}% - 4px)">
               <span class="ev__t">{{ substr($g->starts_at, 0, 5) }} · {{ $g->level?->name ?? 'Todos' }}</span>
               <span class="ev__m">{{ modality_label($g->modality) }}</span>
-              @if ($o['state'] === 'on')<span class="ev__c">{{ $o['booked'] }}/{{ $g->capacity }}{{ $g->monitor ? ' · '.\Illuminate\Support\Str::before($g->monitor->displayName(), ' ') : '' }}</span>
+              @if ($o['state'] === 'on')<span class="ev__c">{{ $o['booked'] }}/{{ $g->capacity }}{{ $o['monitor'] ? ' · '.\Illuminate\Support\Str::before($o['monitor']->displayName(), ' ').($o['substituted'] ? ' (sust.)' : '') : '' }}</span>
               @else<span class="ev__c ev__off">{{ $stateLabel[$o['state']] }}</span>@endif
             </button>
           @endforeach
@@ -156,7 +156,7 @@
                 <strong>{{ $g->time() }}</strong>
                 <small>{{ modality_label($g->modality) }} · {{ $g->level?->name ?? 'Todos los niveles' }}</small>
                 <small>{{ $g->monitor?->displayName() ?? 'Sin monitor' }}{{ $g->location ? ' · '.$g->location : '' }}</small>
-                <small>{{ $g->active_students_count }}/{{ $g->capacity }} alumnos{{ $g->active ? '' : ' · desactivada' }}</small>
+                <small>{{ $g->active_students_count }}/{{ $g->capacity }} alumnos{{ $g->waitlist_count ? ' · '.$g->waitlist_count.' en espera' : '' }}{{ $g->active ? '' : ' · desactivada' }}</small>
                 <span class="capbar"><i class="{{ $pct >= 100 ? 'is-full' : '' }}" style="width: {{ $pct }}%"></i></span>
               </a>
             @endforeach

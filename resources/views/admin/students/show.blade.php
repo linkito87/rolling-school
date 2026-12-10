@@ -355,7 +355,10 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
             <li><span>@if ($o->id === $student->id)<strong>{{ $o->fullName() }}</strong>@else<a href="/admin/alumnos/{{ $o->id }}?tab=acceso">{{ $o->fullName() }}</a>@endif</span><span class="tag tag--{{ $o->status }}">{{ $o->statusLabel() }}</span></li>
           @endforeach
         </ul>
-        <a class="btn btn--sm btn--ghost mt-s" href="/admin/alumnos/nuevo?titular={{ $acc->id }}">+ Añadir otro alumno a esta cuenta</a>
+        <div class="actions mt-s">
+          <a class="btn btn--sm btn--ghost" href="/admin/alumnos/nuevo?titular={{ $acc->id }}">+ Añadir otro alumno a esta cuenta</a>
+          <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-move">Pasar a {{ $student->first_name }} a otra cuenta…</button>
+        </div>
       </section>
 
       <div>
@@ -447,4 +450,25 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
   </form>
 </dialog>
 @endif
+<dialog class="sheet sheet--sm" id="dlg-move" aria-labelledby="move-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">{{ $student->fullName() }}</p><h2 class="h3" id="move-title">Pasar a otra cuenta</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/alumnos/{{ $student->id }}/cuenta">
+    @csrf
+    <p class="small muted">Ahora está en <strong>{{ $acc->email }}</strong>. Para que lo lleve otra persona (el otro progenitor, o el propio alumno al cumplir 18), escribe su email de acceso.</p>
+    <label class="field"><span>Email de acceso de la cuenta nueva</span><input type="email" name="email" maxlength="190" value="{{ old('email') }}" required autocomplete="off"></label>
+    <div class="sf__grid">
+      <label class="field"><span>Nombre <small>solo si la cuenta no existe</small></span><input type="text" name="name" maxlength="120" value="{{ old('name') }}"></label>
+      <label class="field"><span>Teléfono <small>opcional</small></span><input type="tel" name="phone" maxlength="30" value="{{ old('phone') }}"></label>
+    </div>
+    <label class="switch"><input type="checkbox" name="is_self" value="1"> La cuenta nueva es del propio alumno</label>
+    <p class="small muted mt-s">{{ $student->first_name }} deja de verse en la cuenta actual. Los pagos y recibos ya hechos se quedan en ella{{ $open->isNotEmpty() ? ', también los '.money($open->sum('amount_cents')).' pendientes' : '' }}. Las próximas cuotas se cobran a la cuenta nueva, con su tarjeta.</p>
+    <div class="sheet__actions mt-s">
+      <button class="btn btn--ghost" type="submit" name="notify" value="0">Pasar</button>
+      <button class="btn" type="submit" name="notify" value="1">Pasar y enviar enlace de acceso</button>
+    </div>
+  </form>
+</dialog>
 @endsection

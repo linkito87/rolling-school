@@ -42,6 +42,12 @@ class Alerts
         $full = ClassGroup::where('active', true)->withCount('activeStudents')->get()
             ->filter(fn ($g) => $g->capacity && $g->active_students_count > $g->capacity)->count();
         $add('info', 'over', 'Clases por encima del aforo', $full, '/admin/clases');
+        // Plazas libres en clases con gente esperando.
+        $free = ClassGroup::where('active', true)->has('waitlist')->withCount('activeStudents', 'waitlist')->get()
+            ->filter(fn ($g) => $g->active_students_count < $g->capacity);
+        $add('info', 'waitlist', 'Plazas libres con gente en lista de espera', (int) $free->sum('waitlist_count'),
+            $free->count() === 1 ? '/admin/clases/'.$free->first()->id.'?tab=espera' : '/admin/clases?vista=lista',
+            $free->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->take(4)->implode(' · ').($free->count() > 4 ? '…' : ''));
         if (! Billing::stripeConfigured()) {
             $add('ko', 'stripe', 'Stripe sin configurar', 1, '/admin/configuracion?tab=pagos', 'No se puede cobrar con tarjeta.');
         } elseif (! config('services.stripe.webhook_secret')) {

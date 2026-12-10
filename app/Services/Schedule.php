@@ -47,6 +47,7 @@ class Schedule
         return [
             'group' => $g, 'date' => $date->copy(), 'state' => $state, 'booked' => $booked,
             'reason' => $holiday?->name ?? $session?->cancel_reason, 'holiday' => $holiday,
+            'monitor' => $session?->substitute ?? $g->monitor, 'substituted' => (bool) $session?->substitute,
             'start' => $h1 * 60 + $m1, 'end' => $h2 * 60 + $m2,
         ];
     }
@@ -54,7 +55,7 @@ class Schedule
     /** Sesiones ya creadas del rango, indexadas por "grupo|fecha". */
     private function sessions(Carbon $from, Carbon $to): Collection
     {
-        return ClassSession::whereBetween('date', [$from->toDateString(), $to->toDateString()])->get()
+        return ClassSession::with('substitute')->whereBetween('date', [$from->toDateString(), $to->toDateString()])->get()
             ->keyBy(fn (ClassSession $s) => $s->class_group_id.'|'.$s->date->toDateString());
     }
 

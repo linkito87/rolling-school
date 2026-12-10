@@ -140,7 +140,8 @@ class Billing
             'currency' => 'eur',
             'customer' => $this->ensureCustomer($payment->user),
             'setup_future_usage' => 'off_session',
-            'payment_method_types' => ['card'],
+            // Solo tarjeta: es lo que se guarda para cobrar las cuotas. Stripe ya no admite `payment_method_types`.
+            'allowed_payment_method_types' => ['card'],
             'description' => 'Rolling School · '.$payment->summary(),
             'receipt_email' => $payment->user->email,
             'metadata' => ['payment_id' => $payment->id],

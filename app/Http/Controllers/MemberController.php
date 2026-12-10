@@ -325,7 +325,7 @@ class MemberController extends Controller
         try {
             $intent = $this->billing->stripe()->setupIntents->create([
                 'customer' => $this->billing->ensureCustomer(Auth::user()),
-                'payment_method_types' => ['card'], 'usage' => 'off_session',
+                'allowed_payment_method_types' => ['card'], 'usage' => 'off_session',
             ]);
         } catch (Throwable $e) {
             Log::error('SetupIntent: '.$e->getMessage());

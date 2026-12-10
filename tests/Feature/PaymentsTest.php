@@ -107,4 +107,14 @@ class PaymentsTest extends TestCase
         $this->assertSame(2, AuditLog::where('action', 'payment.refund')->count());
         Mail::assertSent(Notice::class, fn ($m) => str_contains($m->heading, 'Te hemos devuelto'));
     }
+
+    /** Stripe rechaza `payment_method_types` desde su versión 2026-09-30: los cobros se limitan a tarjeta con `allowed_payment_method_types`. */
+    public function test_stripe_intents_do_not_send_the_retired_parameter(): void
+    {
+        foreach (['app/Services/Billing.php', 'app/Http/Controllers/MemberController.php'] as $file) {
+            $src = file_get_contents(base_path($file));
+            $this->assertStringNotContainsString("'payment_method_types'", $src, $file);
+            $this->assertStringContainsString("'allowed_payment_method_types' => ['card']", $src, $file);
+        }
+    }
 }

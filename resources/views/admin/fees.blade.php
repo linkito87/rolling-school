@@ -63,29 +63,45 @@
   @endforelse
 </section>
 
-<section class="card" id="proximo">
-  <h2 class="h3">Próximo cobro · {{ fmt_date($next) }} <span class="tag">{{ money((int) $upcoming->sum('amount_cents')) }}</span></h2>
-  @php $nocard = $upcoming->filter(fn ($s) => ! $s->student->guardian->hasCard()); @endphp
-  @if ($nocard->count())
-    <div class="alert alert--warn"><span class="alert__ico">!</span><div><strong>{{ $nocard->count() }} sin tarjeta guardada.</strong> Su cobro fallará y les llegará un enlace de pago.</div></div>
-  @endif
+@php
+$nocard = $upcoming->filter(fn ($s) => $s->billing_mode !== 'manual' && ! $s->student->guardian->hasCard());
+$manual = $upcoming->filter(fn ($s) => $s->billing_mode === 'manual');
+$auto = $upcoming->count() - $nocard->count() - $manual->count();
+$nocardAccounts = $nocard->pluck('student.guardian_id')->unique()->count();
+@endphp
+<section class="card crud" id="proximo">
+  <div class="crud__head">
+    <div><h2 class="h3">Próximo cobro · {{ fmt_date($next) }} <span class="tag">{{ money((int) $upcoming->sum('amount_cents')) }}</span></h2>
+      <p class="small muted">Lo que pasará ese día con cada cuota. Arregla antes las que van a fallar.</p></div>
+    @if ($nocardAccounts)
+      <form method="post" action="/admin/cuotas/aviso-tarjeta">@csrf<button class="btn btn--sm" type="submit">Preparar aviso a {{ $nocardAccounts }} {{ $nocardAccounts === 1 ? 'cuenta' : 'cuentas' }} sin tarjeta</button></form>
+    @endif
+  </div>
+  <dl class="sf__facts sf__facts--in">
+    <div><dt>Se cobrarán solas</dt><dd>{{ $auto }} <small>Tienen tarjeta guardada</small></dd></div>
+    <div><dt>Fallarán</dt><dd><span class="{{ $nocard->count() ? 'sf__due' : '' }}">{{ $nocard->count() }}</span> <small>Sin tarjeta: les llegará un enlace de pago</small></dd></div>
+    <div><dt>Cobro manual</dt><dd>{{ $manual->count() }} <small>Quedan pendientes para pagar en la escuela</small></dd></div>
+    <div><dt>Total previsto</dt><dd>{{ money((int) $upcoming->sum('amount_cents')) }} <small>{{ $upcoming->count() }} {{ $upcoming->count() === 1 ? 'cuota' : 'cuotas' }}</small></dd></div>
+  </dl>
+  @if ($nocardAccounts)<p class="small muted crud__note">«Preparar aviso» no envía nada todavía: te enseña la lista de cuentas y el email, y lo envías tú desde ahí.</p>@endif
   @if ($upcoming->count())
   <div class="tablewrap"><table class="table">
-    <thead><tr><th>Alumno</th><th>Cuenta</th><th>Plan</th><th>Tarjeta</th><th class="num">Cuota</th></tr></thead>
+    <thead><tr><th>Alumno</th><th>Cuenta</th><th>Plan</th><th>Qué pasará</th><th class="num">Cuota</th></tr></thead>
     <tbody>
       @foreach ($upcoming as $s)
+        @php $g = $s->student->guardian; @endphp
         <tr>
-          <td><a href="/admin/alumnos/{{ $s->student_id }}">{{ $s->student->fullName() }}</a></td>
-          <td><a href="/admin/titulares/{{ $s->student->guardian_id }}">{{ $s->student->guardian->displayName() }}</a></td>
+          <td class="t-name"><a href="/admin/alumnos/{{ $s->student_id }}?tab=pagos"><strong>{{ $s->student->fullName() }}</strong></a></td>
+          <td class="t-mail"><a href="/admin/titulares/{{ $s->student->guardian_id }}">{{ $g->displayName() }}</a><small>{{ $g->email }}</small></td>
           <td>{{ $s->planLabel() }}</td>
-          <td>{!! $s->student->guardian->hasCard() ? e($s->student->guardian->cardLabel()) : '<span class="tag tag--ko">Sin tarjeta</span>' !!}</td>
+          <td>@if ($s->billing_mode === 'manual')<span class="tag">Pendiente, pago en la escuela</span>@elseif ($g->hasCard())<span class="tag tag--ok">Se cobra en {{ $g->cardLabel() }}</span>@else<span class="tag tag--ko">Fallará: sin tarjeta</span>@endif</td>
           <td class="num">{{ money($s->amount_cents) }}</td>
         </tr>
       @endforeach
     </tbody>
   </table></div>
   @else
-    <p class="muted">No hay cuotas para ese día.</p>
+    <p class="muted crud__note">No hay cuotas para ese día.</p>
   @endif
 </section>
 @include('admin.payments._cash')

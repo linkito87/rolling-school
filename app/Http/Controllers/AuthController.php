@@ -82,14 +82,14 @@ class AuthController extends Controller
         return redirect('/entrar/codigo')->with($ok ? 'ok' : 'error', $ok ? 'Te hemos enviado un código nuevo.' : $error);
     }
 
-    public function linkForm(string $token)
+    public function linkForm(Request $request, string $token)
     {
         $user = $this->login->userForLink($token);
 
-        return view('auth.link', ['title' => 'Entrar', 'token' => $token, 'user' => $user]);
+        return view('auth.link', ['title' => 'Entrar', 'token' => $token, 'user' => $user, 'next' => safe_next($request->query('next'), '')]);
     }
 
-    public function linkLogin(string $token)
+    public function linkLogin(Request $request, string $token)
     {
         $user = $this->login->userForLink($token);
         if (! $user) {
@@ -98,6 +98,9 @@ class AuthController extends Controller
         $this->login->consumeLink($user);
         $this->login->login($user);
         Audit::log('login.link', $user->email, null, $user->id);
+        if ($next = safe_next($request->input('next'), '')) {
+            session()->put('next', $next);
+        }
 
         return $this->login->redirectAfterLogin();
     }

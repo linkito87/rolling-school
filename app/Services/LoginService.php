@@ -67,15 +67,35 @@ class LoginService
         return [true, ''];
     }
 
-    /** Enlace de acceso por email: de un solo uso, caduca en 48 horas. Lo envía el equipo desde la ficha. */
-    public function sendLink(User $user): void
+    /** Crea un enlace de acceso de un solo uso (caduca en 48 horas) y anula el anterior. $next: adónde lleva tras entrar. */
+    public function issueLink(User $user, ?string $next = null): string
     {
         $token = bin2hex(random_bytes(24));
         $user->forceFill(['login_link_hash' => hash('sha256', $token), 'login_link_expires_at' => now()->addHours(48)])->save();
+
+        return url('/entrar/enlace/'.$token).($next ? '?next='.rawurlencode($next) : '');
+    }
+
+    /** Enlace de acceso por email. Lo envía el equipo desde la ficha. */
+    public function sendLink(User $user): void
+    {
         Mail::to($user->email)->send(new Notice('Tu enlace para entrar en Rolling School', [
             'Hola'.($user->name ? ' '.$user->name : '').', con este botón entras directamente en tu app de Rolling School.',
             'El enlace sirve una sola vez y caduca en 48 horas. Después podrás entrar siempre con tu email y el código que te enviamos, o con una passkey.',
-        ], url('/entrar/enlace/'.$token), 'Entrar en mi app'));
+        ], $this->issueLink($user), 'Entrar en mi app'));
+    }
+
+    /** Email para guardar la tarjeta: entra directamente en Mi cuenta. */
+    public function cardNotice(User $user, string $kind = 'notice'): Notice
+    {
+        // Al equipo no se le envían enlaces que entran solos: va a la app y entra con su código.
+        $staff = $user->isStaff();
+
+        return new Notice('Guarda tu tarjeta para las cuotas', [
+            'Hola'.($user->name ? ' '.$user->name : '').', todavía no tenemos una tarjeta guardada para cobrar las cuotas de Rolling School.',
+            'Las cuotas se cobran solas el día '.config('school.billing_day').' de cada mes. Con este botón entras en tu app y la guardas en un minuto: no se te cobra nada al guardarla.',
+            ($staff ? '' : 'El enlace sirve una sola vez y caduca en 48 horas. ').'Si prefieres pagar en la escuela, dínoslo y no hace falta que hagas nada.',
+        ], $staff ? url('/app/perfil') : $this->issueLink($user, '/app/perfil'), 'Guardar mi tarjeta', [], $kind);
     }
 
     public function userForLink(string $token): ?User

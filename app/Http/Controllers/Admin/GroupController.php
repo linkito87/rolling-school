@@ -7,8 +7,10 @@ use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Holiday;
 use App\Models\Level;
+use App\Models\Student;
 use App\Models\User;
 use App\Services\Calendar;
+use App\Services\Enrollment;
 use App\Services\Schedule;
 use App\Support\Audit;
 use App\Support\Xlsx;
@@ -60,9 +62,13 @@ class GroupController extends Controller
         }
 
         return view('admin.groups.form', [
-            'title' => $group->exists ? 'Editar clase' : 'Nueva clase', 'group' => $group, 'levels' => Level::ordered(),
+            'title' => $group->exists ? $group->label() : 'Nueva clase', 'group' => $group, 'levels' => Level::ordered(),
             'monitors' => User::whereIn('role', ['monitor', 'admin'])->orderBy('name')->get(),
-            'students' => $group->exists ? $group->students()->with('level')->orderBy('first_name')->get() : collect(),
+            'students' => $group->exists ? $group->students()->with('level', 'guardian', 'subscription')->orderBy('first_name')->get() : collect(),
+            // Quién se puede añadir: de la misma modalidad, no de baja y que aún no esté en esta clase.
+            'candidates' => $group->exists ? Student::where('modality', $group->modality)->where('status', '!=', 'cancelled')
+                ->whereDoesntHave('groups', fn ($q) => $q->whereKey($group->id))->with('level', 'groups', 'subscription')
+                ->orderBy('first_name')->orderBy('last_name')->get() : collect(),
             'upcoming' => $upcoming,
         ]);
     }
@@ -103,7 +109,7 @@ class GroupController extends Controller
     {
         $group->update($this->validated($request));
 
-        return back()->with('ok', 'Clase guardada.');
+        return redirect('/admin/clases/'.$group->id.'?tab=datos')->with('ok', 'Clase guardada.');
     }
 
     public function destroy(ClassGroup $group)
@@ -149,5 +155,36 @@ class GroupController extends Controller
         $calendar->enableGroup($group, $request->user());
 
         return back()->with('ok', 'Clase activada de nuevo.');
+    }
+
+    /** Añade alumnos a la clase desde la propia clase. */
+    public function addStudents(Request $request, ClassGroup $group, Enrollment $enrollment)
+    {
+        $data = $request->validate(['ids' => 'required|array|min:1', 'ids.*' => 'integer'], ['ids.required' => 'Marca al menos un alumno.']);
+        $done = [];
+        $skipped = [];
+        foreach (Student::with('subscription')->whereKey($data['ids'])->get() as $s) {
+            [$ok, $why] = $enrollment->add($s, $group);
+            $ok ? $done[] = $s : $skipped[] = $s->fullName().' ('.$why.')';
+        }
+        $sent = $request->boolean('notify') && $done;
+        if ($sent) {
+            foreach ($done as $s) {
+                $enrollment->notify($s);
+            }
+        }
+        $n = count($done);
+        $msg = $n.' '.($n === 1 ? 'alumno añadido' : 'alumnos añadidos').'.'
+            .($skipped ? ' Sin cambios: '.implode(', ', $skipped).'.' : '')
+            .($sent ? ' Les hemos avisado por email.' : ' No se ha enviado ningún email.');
+
+        return redirect('/admin/clases/'.$group->id.'?tab=alumnos')->with($n ? 'ok' : 'error', $msg);
+    }
+
+    public function removeStudent(ClassGroup $group, Student $student, Enrollment $enrollment)
+    {
+        $enrollment->remove($student, $group);
+
+        return redirect('/admin/clases/'.$group->id.'?tab=alumnos')->with('ok', $student->fullName().' ya no está en esta clase. No se ha enviado ningún email.');
     }
 }

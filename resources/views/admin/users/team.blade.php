@@ -14,7 +14,7 @@ $sections = [
 <div class="adm__head"><h1 class="h1">Equipo</h1></div>
 
 @foreach ($sections as $role => [$title, $one, $help, $people, $empty])
-<section class="card crud">
+<section class="card crud crud--team">
   <div class="crud__head">
     <div><h2 class="h3">{{ $title }} <span class="tag">{{ $people->count() }}</span></h2><p class="small muted">{{ $help }}</p></div>
     <button type="button" class="btn btn--sm" data-dialog="dlg-add-{{ $role }}">+ Añadir {{ $one }}</button>

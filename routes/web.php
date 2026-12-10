@@ -101,6 +101,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/alumnos/importar', [Admin\ImportController::class, 'preview'])->middleware('throttle:20,1');
     Route::post('/alumnos/importar/confirmar', [Admin\ImportController::class, 'store']);
     Route::post('/alumnos', [Admin\StudentController::class, 'store']);
+    Route::post('/alumnos/bloque', [Admin\StudentController::class, 'bulk']);
     Route::get('/alumnos/{student}', [Admin\StudentController::class, 'show'])->whereNumber('student');
     Route::post('/alumnos/{student}', [Admin\StudentController::class, 'update'])->whereNumber('student');
     Route::post('/alumnos/{student}/prueba', [Admin\StudentController::class, 'trial'])->whereNumber('student');
@@ -129,6 +130,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/clases/{group}/eliminar', [Admin\GroupController::class, 'destroy'])->whereNumber('group');
     Route::post('/sesiones/{group}/{date}/cancelar', [Admin\GroupController::class, 'cancelSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
     Route::post('/sesiones/{group}/{date}/reactivar', [Admin\GroupController::class, 'restoreSession'])->whereNumber('group')->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/clases/{group}/alumnos', [Admin\GroupController::class, 'addStudents'])->whereNumber('group');
+    Route::post('/clases/{group}/alumnos/{student}/quitar', [Admin\GroupController::class, 'removeStudent'])->whereNumber('group')->whereNumber('student');
     Route::post('/clases/{group}/disponibilidad', [Admin\GroupController::class, 'availability'])->whereNumber('group');
     Route::get('/calendario', [Admin\CalendarController::class, 'index']);
     Route::post('/calendario/festivos', [Admin\CalendarController::class, 'storeHoliday']);
@@ -155,6 +158,18 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/ajustes/niveles/{level}/eliminar', [Admin\SettingsController::class, 'destroyLevel'])->whereNumber('level');
 
     Route::get('/cuotas', [Admin\FeeController::class, 'index']);
+    Route::post('/cuotas/aviso-tarjeta', [Admin\FeeController::class, 'cardNotice']);
+
+    Route::get('/avisos', [Admin\BroadcastController::class, 'index']);
+    Route::get('/avisos/nuevo', [Admin\BroadcastController::class, 'create']);
+    Route::post('/avisos', [Admin\BroadcastController::class, 'store']);
+    Route::get('/avisos/{broadcast}', [Admin\BroadcastController::class, 'show'])->whereNumber('broadcast');
+    Route::post('/avisos/{broadcast}/prueba', [Admin\BroadcastController::class, 'test'])->whereNumber('broadcast')->middleware('throttle:10,1');
+    Route::post('/avisos/{broadcast}/enviar', [Admin\BroadcastController::class, 'send'])->whereNumber('broadcast');
+    Route::post('/avisos/{broadcast}/lote', [Admin\BroadcastController::class, 'batch'])->whereNumber('broadcast');
+    Route::post('/avisos/{broadcast}/reintentar', [Admin\BroadcastController::class, 'retry'])->whereNumber('broadcast');
+    Route::post('/avisos/{broadcast}/quitar/{recipient}', [Admin\BroadcastController::class, 'dropRecipient'])->whereNumber('broadcast')->whereNumber('recipient');
+    Route::post('/avisos/{broadcast}/descartar', [Admin\BroadcastController::class, 'destroy'])->whereNumber('broadcast');
     Route::get('/exportar/asistencia', [Admin\ExportController::class, 'attendance']);
     Route::get('/exportar/ausencias', [Admin\ExportController::class, 'absences']);
 

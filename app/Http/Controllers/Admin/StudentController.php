@@ -12,6 +12,8 @@ use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing;
+use App\Services\Broadcaster;
+use App\Services\Enrollment;
 use App\Services\Proration;
 use App\Support\Audit;
 use App\Support\Xlsx;
@@ -43,25 +45,136 @@ class StudentController extends Controller
 
     public function __construct(private Billing $billing) {}
 
+    /** Columnas por las que se puede ordenar el listado. */
+    public const SORTS = ['nombre', 'alta', 'cuota', 'estado'];
+
+    /** Filtros de un clic, con su recuento. */
+    public static function quick(): array
+    {
+        $live = fn () => Student::query()->where('status', '!=', 'cancelled');
+
+        return [
+            ['Todos', [], Student::count()],
+            ['Sin clase fija', ['estado' => 'active', 'grupo' => 'none'], Student::where('status', 'active')->whereDoesntHave('groups')->count()],
+            ['Prueba por asignar', ['estado' => 'trial'], Student::where('status', 'trial')->count()],
+            ['Pendientes de pago', ['estado' => 'pending_payment'], Student::where('status', 'pending_payment')->count()],
+            ['Impagados', ['cuota' => 'past_due'], $live()->whereHas('subscription', fn ($q) => $q->where('status', 'past_due'))->count()],
+            ['Sin tarjeta', ['estado' => 'active', 'tarjeta' => 'no'], Student::where('status', 'active')->whereHas('guardian', fn ($g) => $g->whereNull('stripe_pm_id'))->count()],
+            ['Sin fecha de nacimiento', ['nacimiento' => 'no'], $live()->whereNull('birthdate')->count()],
+            ['De baja', ['estado' => 'cancelled'], Student::where('status', 'cancelled')->count()],
+        ];
+    }
+
     public function index(Request $request)
     {
-        $query = $this->filtered($request);
+        $query = $this->filtered($request->query());
         if ($request->query('export') === 'xlsx') {
             return $this->export($query, $request->query('de') === 'titulares');
         }
-        $students = $query->orderBy('first_name')->orderBy('last_name')->paginate(50)->withQueryString();
+        $sort = in_array($request->query('orden'), self::SORTS, true) ? $request->query('orden') : 'nombre';
+        $dir = $request->query('dir') === 'desc' ? 'desc' : 'asc';
+        match ($sort) {
+            'alta' => $query->orderByRaw('coalesce(enrolled_on, created_at) '.$dir),
+            'estado' => $query->orderBy('status', $dir)->orderBy('first_name'),
+            'cuota' => $query->orderBy(Subscription::select('amount_cents')->whereColumn('student_id', 'students.id')->limit(1), $dir),
+            default => $query->orderBy('first_name', $dir)->orderBy('last_name', $dir),
+        };
+        $students = $query->paginate(50)->withQueryString();
 
         return view('admin.students.index', [
-            'title' => 'Alumnos', 'students' => $students, 'levels' => Level::ordered(),
+            'title' => 'Alumnos', 'students' => $students, 'levels' => Level::ordered(), 'sort' => $sort, 'dir' => $dir,
             'tags' => Student::whereNotNull('tags')->pluck('tags')->flatten()->unique()->sort()->values(),
-            'groups' => ClassGroup::where('active', true)->with('level')->orderBy('weekday')->orderBy('starts_at')->get(),
+            'groups' => ClassGroup::where('active', true)->with('level')->withCount('activeStudents')->orderBy('weekday')->orderBy('starts_at')->get(),
+            'quick' => self::quick(),
         ]);
     }
 
-    private function filtered(Request $request)
+    /** Acciones sobre varios alumnos a la vez: los marcados o todos los del filtro. */
+    public function bulk(Request $request, Enrollment $enrollment, Broadcaster $broadcaster)
     {
-        $q = trim((string) $request->query('q'));
+        $data = $request->validate([
+            'action' => 'required|in:clase,etiqueta,tarjeta,aviso', 'ids' => 'array', 'ids.*' => 'integer', 'todos' => 'nullable|boolean',
+            'filtro' => 'nullable|string|max:2000', 'group_id' => 'nullable|integer|exists:class_groups,id', 'level_id' => 'nullable|integer|exists:levels,id',
+            'tag' => 'nullable|string|max:40', 'tag_mode' => 'nullable|in:add,remove',
+        ]);
+        if ($request->boolean('todos')) {
+            parse_str((string) ($data['filtro'] ?? ''), $filter);
+            $students = $this->filtered($filter)->get();
+        } else {
+            $students = Student::with('guardian', 'subscription', 'groups')->whereKey($data['ids'] ?? [])->get();
+        }
+        if ($students->isEmpty()) {
+            return back()->with('error', 'Marca antes algún alumno.');
+        }
+        $n = $students->count();
+        $who = $n.' '.($n === 1 ? 'alumno' : 'alumnos');
+
+        switch ($data['action']) {
+            case 'clase':
+                $group = isset($data['group_id']) ? ClassGroup::find($data['group_id']) : null;
+                if (! $group && empty($data['level_id'])) {
+                    return back()->with('error', 'Elige una clase, un nivel o las dos cosas.');
+                }
+                $done = 0;
+                $skipped = [];
+                foreach ($students as $s) {
+                    if (! empty($data['level_id']) && (int) $s->level_id !== (int) $data['level_id']) {
+                        $s->update(['level_id' => $data['level_id']]);
+                    }
+                    if ($group) {
+                        [$ok, $why] = $enrollment->add($s, $group);
+                        $ok ? $done++ : $skipped[] = $s->fullName().' ('.$why.')';
+                    }
+                }
+                Audit::log('student.bulk', $who, ($group ? 'Clase: '.$group->label() : '').(! empty($data['level_id']) ? ' · Nivel: '.Level::find($data['level_id'])?->name : ''));
+                $msg = $group ? $done.' '.($done === 1 ? 'alumno añadido' : 'alumnos añadidos').' a '.$group->label().'.' : 'Nivel cambiado a '.$who.'.';
+                if ($skipped) {
+                    $msg .= ' Sin cambios: '.implode(', ', array_slice($skipped, 0, 8)).(count($skipped) > 8 ? ' y '.(count($skipped) - 8).' más' : '').'.';
+                }
+
+                return back()->with('ok', $msg.' No se ha enviado ningún email.');
+
+            case 'etiqueta':
+                $tag = trim((string) ($data['tag'] ?? ''));
+                if ($tag === '') {
+                    return back()->with('error', 'Escribe la etiqueta.');
+                }
+                $remove = ($data['tag_mode'] ?? 'add') === 'remove';
+                foreach ($students as $s) {
+                    $tags = array_values(array_filter($s->tags ?? [], fn ($t) => mb_strtolower($t) !== mb_strtolower($tag)));
+                    if (! $remove) {
+                        $tags[] = $tag;
+                    }
+                    $s->update(['tags' => $tags ?: null]);
+                }
+                Audit::log('student.bulk', $who, ($remove ? 'Quita la etiqueta ' : 'Etiqueta ').$tag);
+
+                return back()->with('ok', 'Etiqueta «'.$tag.'» '.($remove ? 'quitada a ' : 'puesta a ').$who.'.');
+
+            case 'tarjeta':
+                $users = User::whereKey($students->pluck('guardian_id')->unique())->orderBy('name')->get();
+                $b = $broadcaster->cardDraft($users, 'Cuentas sin tarjeta de '.$who, $request->user());
+                if ($b->total === 0) {
+                    $b->forceDelete();
+
+                    return back()->with('ok', 'Todas esas cuentas ya tienen tarjeta guardada: no hay a quién avisar.');
+                }
+
+                return redirect('/admin/avisos/'.$b->id)->with('ok', 'Aviso preparado para '.$b->total.' '.($b->total === 1 ? 'cuenta' : 'cuentas').' sin tarjeta. Revísalo: todavía no se ha enviado nada.');
+
+            default: // aviso
+                $request->session()->put('aviso_ids', $students->pluck('id')->all());
+
+                return redirect('/admin/avisos/nuevo');
+        }
+    }
+
+    private function filtered(array $f)
+    {
+        $f = array_filter($f, fn ($v) => is_string($v) && $v !== '');
+        $q = trim((string) ($f['q'] ?? ''));
         $adult = today()->subYears((int) config('school.adult_age'));
+        $has = fn (string $k) => $f[$k] ?? null;
 
         return Student::query()->with('guardian', 'level', 'subscription', 'groups')
             ->when($q !== '', function ($query) use ($q) {
@@ -71,22 +184,23 @@ class StudentController extends Controller
                     ->orWhere('contact_phone', 'like', $like)
                     ->orWhereHas('guardian', fn ($g) => $g->where('email', 'like', $like)->orWhere('name', 'like', $like)->orWhere('phone', 'like', $like)));
             })
-            ->when($request->query('estado'), fn ($x, $v) => $x->where('status', $v))
-            ->when($request->query('etiqueta'), fn ($x, $v) => $x->where('tags', 'like', '%"'.str_replace(['%', '_', '"'], '', $v).'"%'))
-            ->when($request->query('modalidad'), fn ($x, $v) => $x->where('modality', $v))
-            ->when($request->query('nivel'), fn ($x, $v) => $v === 'none' ? $x->whereNull('level_id') : $x->where('level_id', $v))
-            ->when($request->query('grupo'), fn ($x, $v) => $v === 'none' ? $x->whereDoesntHave('groups') : $x->whereHas('groups', fn ($g) => $g->whereKey((int) $v)))
-            ->when($request->query('cuota'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('status', $v)))
-            ->when($request->query('plan'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('period', $v)))
-            ->when($request->query('clases'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('weekly', (int) $v)))
-            ->when($request->query('edad') === 'menor', fn ($x) => $x->whereDate('birthdate', '>', $adult))
-            ->when($request->query('edad') === 'adulto', fn ($x) => $x->whereDate('birthdate', '<=', $adult))
-            ->when($request->query('tarjeta') === 'no', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNull('stripe_pm_id')))
-            ->when($request->query('tarjeta') === 'si', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNotNull('stripe_pm_id')))
-            ->when($request->query('tarjeta') === 'caduca', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereIn('card_exp',
+            ->when($has('estado'), fn ($x, $v) => $x->where('status', $v))
+            ->when($has('etiqueta'), fn ($x, $v) => $x->where('tags', 'like', '%"'.str_replace(['%', '_', '"'], '', $v).'"%'))
+            ->when($has('modalidad'), fn ($x, $v) => $x->where('modality', $v))
+            ->when($has('nivel'), fn ($x, $v) => $v === 'none' ? $x->whereNull('level_id') : $x->where('level_id', $v))
+            ->when($has('grupo'), fn ($x, $v) => $v === 'none' ? $x->whereDoesntHave('groups') : $x->whereHas('groups', fn ($g) => $g->whereKey((int) $v)))
+            ->when($has('cuota'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('status', $v)))
+            ->when($has('plan'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('period', $v)))
+            ->when($has('clases'), fn ($x, $v) => $x->whereHas('subscription', fn ($s) => $s->where('weekly', (int) $v)))
+            ->when($has('edad') === 'menor', fn ($x) => $x->whereDate('birthdate', '>', $adult))
+            ->when($has('edad') === 'adulto', fn ($x) => $x->whereDate('birthdate', '<=', $adult))
+            ->when($has('nacimiento') === 'no', fn ($x) => $x->whereNull('birthdate'))
+            ->when($has('tarjeta') === 'no', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNull('stripe_pm_id')))
+            ->when($has('tarjeta') === 'si', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNotNull('stripe_pm_id')))
+            ->when($has('tarjeta') === 'caduca', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereIn('card_exp',
                 [today()->format('m/Y'), today()->addMonthNoOverflow()->format('m/Y')])))
-            ->when($request->query('desde'), fn ($x, $v) => strtotime($v) ? $x->whereDate('created_at', '>=', $v) : $x)
-            ->when($request->query('hasta'), fn ($x, $v) => strtotime($v) ? $x->whereDate('created_at', '<=', $v) : $x);
+            ->when($has('desde'), fn ($x, $v) => strtotime($v) ? $x->whereDate('created_at', '>=', $v) : $x)
+            ->when($has('hasta'), fn ($x, $v) => strtotime($v) ? $x->whereDate('created_at', '<=', $v) : $x);
     }
 
     private function export($query, bool $guardians)
@@ -271,7 +385,7 @@ class StudentController extends Controller
     }
 
     /** Asigna nivel y grupos fijos: el alumno pasa a activo. */
-    public function groups(Request $request, Student $student)
+    public function groups(Request $request, Student $student, Enrollment $enrollment)
     {
         $data = $request->validate(['level_id' => 'nullable|exists:levels,id', 'groups' => 'array', 'groups.*' => 'integer|exists:class_groups,id']);
         $ids = array_values(array_unique($data['groups'] ?? []));
@@ -279,26 +393,15 @@ class StudentController extends Controller
         if (count($ids) > $weekly) {
             return back()->with('error', 'Su tarifa es de '.$weekly.' '.($weekly == 1 ? 'clase' : 'clases').' a la semana: elige como máximo '.$weekly.'.');
         }
-        $sync = [];
-        foreach ($ids as $id) {
-            $sync[$id] = ['since' => $student->groups->firstWhere('id', $id)?->pivot->since ?? today()->toDateString()];
+        if (($data['level_id'] ?? null) && (int) $data['level_id'] !== (int) $student->level_id) {
+            $student->update(['level_id' => $data['level_id']]);
+            Audit::student($student, 'student.level', Level::find($data['level_id'])?->name);
         }
-        $student->groups()->sync($sync);
-        $student->level_id = $data['level_id'] ?? $student->level_id;
-        if ($ids && in_array($student->status, ['trial', 'pending_payment'], true) && $student->subscription?->status === 'active') {
-            $student->status = 'active';
-        }
-        $student->save();
-        if ($ids && $request->boolean('notify')) {
-            $student->load('groups.level');
-            $this->billing->notify($student->guardian, 'Ya tienes clase asignada', array_merge(
-                [$student->first_name.' ya tiene nivel'.($student->level ? ' ('.$student->level->name.')' : '').' y estas son sus clases:'],
-                $student->groups->map(fn ($g) => '• '.$g->label().($g->location ? ' · '.$g->location : ''))->all(),
-                ['Si algún día no podéis venir, avisad desde la app y podréis recuperar la clase.'],
-            ), url('/app/clases'), 'Ver mis clases');
-        }
-
+        $enrollment->setGroups($student, $ids);
         $sent = $ids && $request->boolean('notify');
+        if ($sent) {
+            $enrollment->notify($student);
+        }
 
         return back()->with('ok', ($ids ? 'Nivel y clases guardados.' : 'Nivel guardado. Ya no tiene ninguna clase fija.')
             .($sent ? ' Le hemos avisado a '.$student->guardian->email.'.' : ' No se ha enviado ningún email.'));

@@ -12,6 +12,20 @@ Portal de la escuela de patinaje de Rolling Dance (Laravel 13, PHP 8.3, sin buil
 - **Explica las consecuencias** en el propio botón o junto a él: si se envía un email, si se cobra, si queda pendiente.
 - Antes de dar algo por terminado: tests (`php artisan test`), Pint (`vendor/bin/pint`) y **capturas con Playwright** de cada pantalla tocada (admin a 1280 px, apps a 390 px). Mira las capturas y corrige lo que se vea suelto, desalineado o incoherente.
 
+## Patrones del admin (una sola forma de hacer cada cosa)
+
+Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes variantes.
+
+- **Listado** (`admin/students/index`): cabecera `.adm__head` (título + acciones, la principal a la derecha y en negro), filtros rápidos `.quick`, barra `.filters`, tabla `.table` dentro de `.card`, paginación `partials.pager`. Columnas ordenables con `.th-sort` y `aria-sort`.
+- **Listado tipo CRUD** (`admin/users/team`): `.card.crud` con `.crud__head` (título + recuento en `.tag` + una línea de ayuda + botón «+ Añadir…»), tabla y acciones por fila en `.crud__act` (botones `.btn--sm`, el destructivo con `.btn--danger.btn--ghost`).
+- **Añadir y editar: en un diálogo**, no en otra página: `<dialog class="sheet sheet--sm">` con `.sheet__head` (antetítulo + título + ×) y `.sheet__actions`. Se abre con `data-dialog="id"`. Solo las altas largas (nueva alta, nuevo aviso) van en página propia, con secciones numeradas `.alta__sec` y resumen a la derecha.
+- **Página de detalle** (`admin/students/show`, `admin/groups/form`): `.back`, cabecera con `.eyebrow` + `.h1`, tira de datos `.sf__facts` y pestañas `.sf__tabs` (`tabs.js`, `?tab=`). Dentro, tarjetas con `.sf__kv`, `.sf__grid`, `.sf__list` y lo opcional en `<details class="sf__more">`.
+- **Varios a la vez** (`bulk.js`): casillas `data-bulk-item`, barra `.bulkbar` que aparece al marcar y diálogos dentro del mismo formulario. Para elegir de una lista larga, `.picklist` con buscador `data-filter`.
+- **Guardar con o sin aviso:** dos botones, «Guardar» y «Guardar y avisar por email» (`name="notify"` 0/1). El mensaje de confirmación dice siempre si se ha enviado un email o no.
+- **Emails a varias familias: nunca directos.** Se crea un borrador (`App\Services\Broadcaster`), se enseña la lista de cuentas y el texto en `/admin/avisos/{id}`, y lo envía una persona con su botón. Sale por lotes (`broadcast.js` y `school:send-broadcasts`). Todo email queda en `mail_logs` (`App\Support\MailRecorder`).
+- **Historial del alumno:** lo que le pasa a un alumno se apunta con `Audit::student($student, 'accion', 'detalle')` y la acción se añade a `AuditLog::ACTIONS`.
+- **Estados** siempre con `.tag tag--{estado}`; importes con `money()`; fechas con `fmt_date()`.
+
 ## Vocabulario
 
 | Usa | No uses |
@@ -21,6 +35,8 @@ Portal de la escuela de patinaje de Rolling Dance (Laravel 13, PHP 8.3, sin buil
 | Mi cuenta | Tu acceso y passkeys |
 | Clases y calendario | Calendario (suelto), Grupos |
 | Tarifas y condiciones | Ajustes |
+| Avisos (emails a familias) | Comunicaciones, newsletter |
+| Clase fija | Grupo |
 | Condiciones de la escuela (PDF) | Aviso legal (eso es otra cosa: el pie de la web) |
 
 ## Reglas técnicas

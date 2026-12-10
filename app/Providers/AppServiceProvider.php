@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Support\MailRecorder;
 use App\Support\Settings;
 use App\Support\TestMode;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
@@ -20,5 +22,6 @@ class AppServiceProvider extends ServiceProvider
         Settings::apply();
         Paginator::defaultView('partials.pager');
         Event::listen(MessageSending::class, [TestMode::class, 'handle']);
+        Event::listen(MessageSent::class, [MailRecorder::class, 'handle']);
     }
 }

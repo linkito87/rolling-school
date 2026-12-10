@@ -1,4 +1,11 @@
-@extends('layouts.admin')
+@extends('layouts.admin', ['scripts' => ['bulk.js']])
+
+@php
+$params = request()->except('page', 'orden', 'dir');
+$sortUrl = fn (string $k) => '/admin/alumnos?'.http_build_query(array_merge($params, ['orden' => $k, 'dir' => $sort === $k && $dir === 'asc' ? 'desc' : 'asc']));
+$th = fn (string $k, string $label, string $class = '') => '<th class="'.$class.'" aria-sort="'.($sort === $k ? ($dir === 'asc' ? 'ascending' : 'descending') : 'none').'"><a class="th-sort" href="'.e($sortUrl($k)).'">'.$label.'</a></th>';
+$active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => $v !== null && $v !== '')->all();
+@endphp
 
 @section('content')
 <div class="adm__head">
@@ -11,8 +18,16 @@
   </div>
 </div>
 
+<nav class="quick" aria-label="Filtros rápidos">
+  @foreach ($quick as [$label, $f, $n])
+    <a href="/admin/alumnos{{ $f ? '?'.http_build_query($f) : '' }}" {!! $active == $f ? 'aria-current="true"' : '' !!}>{{ $label }} <b>{{ $n }}</b></a>
+  @endforeach
+</nav>
+
 <form class="filters" method="get">
-  <input type="search" name="q" value="{{ request('q') }}" placeholder="Nombre, email de la cuenta…">
+  @if (request('orden'))<input type="hidden" name="orden" value="{{ $sort }}"><input type="hidden" name="dir" value="{{ $dir }}">@endif
+  @if (request('nacimiento'))<input type="hidden" name="nacimiento" value="{{ request('nacimiento') }}">@endif
+  <input type="search" name="q" value="{{ request('q') }}" placeholder="Nombre, email, teléfono o documento…">
   <select name="estado" data-autosubmit>
     <option value="">Todos los estados</option>
     @foreach (\App\Models\Student::STATUSES as $k => $v)<option value="{{ $k }}" @selected(request('estado') === $k)>{{ $v }}</option>@endforeach
@@ -74,29 +89,101 @@
 </details>
 @endif
 
-<div class="listmeta"><span>{{ $students->total() }} {{ $students->total() === 1 ? 'alumno' : 'alumnos' }}</span></div>
+<form method="post" action="/admin/alumnos/bloque" data-bulk data-bulk-total="{{ $students->total() }}">
+  @csrf
+  <input type="hidden" name="filtro" value="{{ http_build_query($active) }}">
+  <input type="hidden" name="todos" value="0" data-bulk-all>
 
-<div class="card">
-  <div class="tablewrap">
-    <table class="table">
-      <thead><tr><th>Alumno</th><th>Cuenta</th><th>Modalidad</th><th>Clases</th><th>Estado</th><th class="num">Cuota</th></tr></thead>
-      <tbody>
-        @forelse ($students as $s)
-          @php $sub = $s->subscription; @endphp
-          <tr>
-            <td class="t-name"><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ $s->age() !== null ? $s->age().' años' : 'Sin fecha de nacimiento' }}{{ $s->isMinor() ? ' · menor' : '' }}@foreach ($s->tags ?? [] as $t) <span class="tag tag--label tag--xs">{{ $t }}</span>@endforeach</small></td>
-            <td class="t-mail"><a href="/admin/alumnos/{{ $s->id }}?tab=acceso" title="{{ $s->guardian->email }}">{{ $s->guardian->email }}</a><small>{{ $s->guardian->phone }}</small></td>
-            <td class="t-nowrap">{{ ucfirst(str_replace('Patinaje ', '', modality_label($s->modality))) }}<small>{{ $s->level?->name ?? 'Sin nivel' }}</small></td>
-            <td class="t-nowrap">@if ($s->groups->isEmpty())<span class="muted">—</span>@else{{ $s->groups->sortBy('weekday')->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }}@endif</td>
-            <td><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span>@if ($sub && in_array($sub->status, ['past_due', 'paused'], true))<small><span class="tag tag--{{ $sub->status }} tag--xs">{{ $sub->statusLabel() }}</span></small>@elseif ($sub?->ends_on && $s->status !== 'cancelled')<small>Baja el {{ fmt_date($sub->ends_on) }}</small>@endif</td>
-            <td class="num">@if ($sub && $s->status !== 'cancelled'){{ money($sub->amount_cents) }}<small>{{ $sub->weekly }}/sem · {{ config('school.period_labels')[$sub->period] ?? $sub->period }}</small>@else<span class="muted">—</span>@endif</td>
-          </tr>
-        @empty
-          <tr><td colspan="6" class="muted">No hay alumnos con estos filtros.</td></tr>
-        @endforelse
-      </tbody>
-    </table>
+  <div class="listmeta">
+    <span>{{ $students->total() }} {{ $students->total() === 1 ? 'alumno' : 'alumnos' }}@if ($students->hasPages()) · página {{ $students->currentPage() }} de {{ $students->lastPage() }}@endif</span>
+    <span class="muted">Marca alumnos para asignarles clase, etiquetarlos o avisarles a la vez.</span>
   </div>
-  {{ $students->links('partials.pager') }}
-</div>
+
+  <div class="card">
+    <div class="tablewrap">
+      <table class="table table--pick">
+        <thead><tr>
+          <th class="t-pick"><input type="checkbox" data-bulk-page aria-label="Marcar todos los de esta página"></th>
+          {!! $th('nombre', 'Alumno') !!}<th>Cuenta</th><th>Modalidad</th><th>Clases</th>{!! $th('estado', 'Estado') !!}{!! $th('cuota', 'Cuota', 'num') !!}
+        </tr></thead>
+        <tbody>
+          @forelse ($students as $s)
+            @php $sub = $s->subscription; @endphp
+            <tr>
+              <td class="t-pick"><input type="checkbox" name="ids[]" value="{{ $s->id }}" data-bulk-item aria-label="Marcar a {{ $s->fullName() }}"></td>
+              <td class="t-name"><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ $s->age() !== null ? $s->age().' años' : 'Sin fecha de nacimiento' }}{{ $s->isMinor() ? ' · menor' : '' }}@foreach ($s->tags ?? [] as $t) <span class="tag tag--label tag--xs">{{ $t }}</span>@endforeach</small></td>
+              <td class="t-mail"><a href="/admin/alumnos/{{ $s->id }}?tab=acceso" title="{{ $s->guardian->email }}">{{ $s->guardian->email }}</a><small>{{ $s->guardian->phone }}@unless ($s->guardian->hasCard() || $s->status === 'cancelled'){{ $s->guardian->phone ? ' · ' : '' }}Sin tarjeta @endunless</small></td>
+              <td class="t-nowrap">{{ ucfirst(str_replace('Patinaje ', '', modality_label($s->modality))) }}<small>{{ $s->level?->name ?? 'Sin nivel' }}</small></td>
+              <td class="t-nowrap">@if ($s->groups->isEmpty())<span class="muted">—</span>@else{{ $s->groups->sortBy('weekday')->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }}@endif</td>
+              <td><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span>@if ($sub && in_array($sub->status, ['past_due', 'paused'], true))<small><span class="tag tag--{{ $sub->status }} tag--xs">{{ $sub->statusLabel() }}</span></small>@elseif ($sub?->ends_on && $s->status !== 'cancelled')<small>Baja el {{ fmt_date($sub->ends_on) }}</small>@endif</td>
+              <td class="num">@if ($sub && $s->status !== 'cancelled'){{ money($sub->amount_cents) }}<small>{{ $sub->weekly }}/sem · {{ config('school.period_labels')[$sub->period] ?? $sub->period }}</small>@else<span class="muted">—</span>@endif</td>
+            </tr>
+          @empty
+            <tr><td colspan="7" class="muted">No hay alumnos con estos filtros.</td></tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+    {{ $students->links('partials.pager') }}
+  </div>
+
+  {{-- Barra de acciones: aparece al marcar alumnos --}}
+  <div class="bulkbar" data-bulk-bar hidden>
+    <div class="bulkbar__n"><strong data-bulk-count>0</strong> <span data-bulk-noun>alumnos marcados</span>
+      @if ($students->hasPages())<button type="button" class="link" data-bulk-everything>Marcar los {{ $students->total() }} de este filtro</button>@endif
+      <button type="button" class="link" data-bulk-none>Desmarcar</button>
+    </div>
+    <div class="bulkbar__act">
+      <button type="button" class="btn btn--sm" data-dialog="dlg-bulk-clase">Asignar clase y nivel</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-etiqueta">Etiqueta</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-tarjeta">Pedir tarjeta</button>
+      <button type="submit" class="btn btn--sm btn--ghost" name="action" value="aviso" formnovalidate>Escribir aviso</button>
+    </div>
+  </div>
+
+  <dialog class="sheet sheet--sm" id="dlg-bulk-clase" aria-labelledby="bulk-clase-title">
+    <header class="sheet__head">
+      <div><p class="sheet__eyebrow"><span data-bulk-count>0</span> <span data-bulk-noun>alumnos marcados</span></p><h2 class="h3" id="bulk-clase-title">Asignar clase y nivel</h2></div>
+      <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+    </header>
+    <label class="field"><span>Clase fija</span>
+      <select name="group_id"><option value="">No cambiar</option>@foreach ($groups as $g)<option value="{{ $g->id }}">{{ $g->label() }} · {{ $g->active_students_count }}/{{ $g->capacity }}</option>@endforeach</select></label>
+    <label class="field"><span>Nivel</span>
+      <select name="level_id"><option value="">No cambiar</option>@foreach ($levels as $l)<option value="{{ $l->id }}">{{ $l->name }}</option>@endforeach</select></label>
+    <p class="small muted">Con tarifa de 1 clase a la semana se sustituye la clase que tengan. Con tarifa de 2, se añade si les queda hueco; si no, te decimos quién se queda igual. Solo se añaden los de la misma modalidad que la clase.</p>
+    <p class="small muted">No se envía ningún email. Si quieres avisarles, usa después «Escribir aviso».</p>
+    <div class="sheet__actions mt-s">
+      <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+      <button class="btn" type="submit" name="action" value="clase">Asignar</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet sheet--sm" id="dlg-bulk-etiqueta" aria-labelledby="bulk-tag-title">
+    <header class="sheet__head">
+      <div><p class="sheet__eyebrow"><span data-bulk-count>0</span> <span data-bulk-noun>alumnos marcados</span></p><h2 class="h3" id="bulk-tag-title">Etiqueta</h2></div>
+      <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+    </header>
+    <label class="field"><span>Etiqueta</span><input type="text" name="tag" maxlength="40" list="bulk-tags" placeholder="p. ej. Exhibición" autocomplete="off"></label>
+    <datalist id="bulk-tags">@foreach ($tags as $t)<option value="{{ $t }}">@endforeach</datalist>
+    <div class="radios"><label><input type="radio" name="tag_mode" value="add" checked><span>Poner</span></label><label><input type="radio" name="tag_mode" value="remove"><span>Quitar</span></label></div>
+    <p class="small muted">Las etiquetas son solo para el equipo: sirven para filtrar el listado y para enviar avisos a un grupo.</p>
+    <div class="sheet__actions mt-s">
+      <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+      <button class="btn" type="submit" name="action" value="etiqueta">Aplicar</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet sheet--sm" id="dlg-bulk-tarjeta" aria-labelledby="bulk-card-title">
+    <header class="sheet__head">
+      <div><p class="sheet__eyebrow"><span data-bulk-count>0</span> <span data-bulk-noun>alumnos marcados</span></p><h2 class="h3" id="bulk-card-title">Pedir que guarden la tarjeta</h2></div>
+      <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+    </header>
+    <p>Prepararemos un email para las cuentas de estos alumnos que <strong>no tienen tarjeta guardada</strong>, con un botón que les lleva a guardarla en su app.</p>
+    <p class="small muted">Todavía no se envía nada: primero verás la lista de cuentas y el texto, y lo envías tú desde ahí.</p>
+    <div class="sheet__actions mt-s">
+      <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+      <button class="btn" type="submit" name="action" value="tarjeta">Preparar aviso</button>
+    </div>
+  </dialog>
+</form>
 @endsection

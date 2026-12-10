@@ -9,7 +9,7 @@ class AuditLog extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['user_id', 'action', 'subject', 'details', 'ip'];
+    protected $fillable = ['user_id', 'action', 'subject', 'details', 'ip', 'student_id'];
 
     public const ACTIONS = [
         'login.otp' => 'Entra con código', 'login.passkey' => 'Entra con passkey', 'login.failed' => 'Código erróneo',
@@ -22,6 +22,8 @@ class AuditLog extends Model
         'holiday.add' => 'Añade festivo', 'holiday.remove' => 'Quita festivo',
         'level.remove' => 'Elimina un nivel', 'group.remove' => 'Elimina una clase', 'student.remove' => 'Elimina un alumno',
         'team.remove' => 'Quita del equipo', 'import' => 'Importa alumnos',
+        'student.groups' => 'Cambia de clase', 'student.level' => 'Cambia de nivel', 'student.bulk' => 'Acción en bloque',
+        'broadcast.send' => 'Envía un aviso', 'broadcast.remove' => 'Descarta un aviso',
     ];
 
     public function user(): BelongsTo

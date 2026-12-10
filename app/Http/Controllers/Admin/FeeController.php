@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Subscription;
+use App\Models\User;
 use App\Services\Alerts;
+use App\Services\Broadcaster;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
 
@@ -22,7 +24,8 @@ class FeeController extends Controller
         $upcoming = Subscription::where('status', 'active')->whereNotNull('next_charge_on')
             ->whereDate('next_charge_on', '>=', today())->whereDate('next_charge_on', '<=', $next)
             ->whereHas('student', fn ($q) => $q->where('status', '!=', 'cancelled'))
-            ->with('student.guardian')->get()->sortBy(fn ($s) => $s->student->guardian->displayName());
+            ->with('student.guardian')->get()
+            ->sortBy(fn ($s) => [$s->billing_mode === 'manual' ? 1 : ($s->student->guardian->hasCard() ? 2 : 0), mb_strtolower($s->student->fullName())])->values();
 
         if ($request->query('export') === 'xlsx') {
             $rows = [];
@@ -50,5 +53,22 @@ class FeeController extends Controller
             'title' => 'Cuotas', 'next' => $next, 'unprocessed' => $unprocessed, 'open' => $open, 'upcoming' => $upcoming,
             'alerts' => Alerts::all(),
         ]);
+    }
+
+    /** Prepara (sin enviar) el aviso para quienes tienen cuota en el próximo cobro y no han guardado la tarjeta. */
+    public function cardNotice(Request $request, Broadcaster $broadcaster)
+    {
+        $next = Alerts::nextBillingDay();
+        $ids = Subscription::where('status', 'active')->where('billing_mode', 'card')->whereNotNull('next_charge_on')
+            ->whereDate('next_charge_on', '<=', $next)->whereHas('student', fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->with('student')->get()->pluck('student.guardian_id')->unique();
+        $b = $broadcaster->cardDraft(User::whereKey($ids)->orderBy('name')->get(), 'Cobro del '.fmt_date($next).': cuentas sin tarjeta', $request->user());
+        if ($b->total === 0) {
+            $b->forceDelete();
+
+            return back()->with('ok', 'Todas las cuentas del próximo cobro tienen tarjeta guardada.');
+        }
+
+        return redirect('/admin/avisos/'.$b->id)->with('ok', 'Aviso preparado para '.$b->total.' '.($b->total === 1 ? 'cuenta' : 'cuentas').'. Revísalo: todavía no se ha enviado nada.');
     }
 }

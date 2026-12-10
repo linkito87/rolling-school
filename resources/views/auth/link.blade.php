@@ -8,7 +8,7 @@
     @if ($user)
       <h1 class="h2">Entra en tu app</h1>
       <p class="muted">Vas a entrar como <strong>{{ $user->email }}</strong>.</p>
-      <form method="post" action="/entrar/enlace/{{ $token }}">@csrf<button class="btn btn--lg btn--block" type="submit">Entrar</button></form>
+      <form method="post" action="/entrar/enlace/{{ $token }}">@csrf @if (! empty($next))<input type="hidden" name="next" value="{{ $next }}">@endif<button class="btn btn--lg btn--block" type="submit">Entrar</button></form>
       <p class="legal">El enlace sirve una sola vez. Después podrás entrar con tu email y un código, o con una passkey.</p>
     @else
       <h1 class="h2">Este enlace ya no vale</h1>

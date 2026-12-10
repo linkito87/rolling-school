@@ -6,6 +6,7 @@ use App\Models\Passkey;
 use App\Services\LoginService;
 use App\Services\Passkeys;
 use App\Support\Audit;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -136,17 +137,25 @@ class SecurityController extends Controller
         if (! $key) {
             return response()->json(['error' => 'No hemos podido comprobar la passkey.'], 422);
         }
-        $this->confirmed('passkey');
 
-        return response()->json(['redirect' => safe_next(session()->pull('confirm_next'), '/cuenta/seguridad')]);
+        return response()->json(['redirect' => $this->confirmed('passkey')->getTargetUrl()]);
     }
 
-    private function confirmed(string $how)
+    /** Confirmado: de vuelta a donde se estaba, con lo que se había escrito en el formulario. */
+    private function confirmed(string $how): RedirectResponse
     {
         session(['confirmed_at' => time()]);
         session()->forget('confirm_code_sent');
         Audit::log('confirm', Auth::user()->email, $how);
 
-        return redirect(safe_next(session()->pull('confirm_next'), '/cuenta/seguridad'))->with('ok', 'Identidad confirmada.');
+        $next = safe_next(session()->pull('confirm_next'), '/cuenta/seguridad');
+        $input = session()->pull('confirm_input');
+        $dropped = (bool) session()->pull('confirm_dropped');
+        if (! is_array($input)) {
+            return redirect($next)->with('ok', 'Identidad confirmada.');
+        }
+
+        return redirect($next)->withInput($input)->with('ok', 'Identidad confirmada. Aquí tienes lo que habías escrito: revísalo y pulsa de nuevo el botón para terminar.'
+            .($dropped ? ' Las contraseñas y claves no se guardan por el camino: vuelve a escribirlas.' : ''));
     }
 }

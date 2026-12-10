@@ -56,7 +56,7 @@ function period_label(?string $p): string
 /** Solo permite redirecciones internas. */
 function safe_next(?string $next, string $default = '/app'): string
 {
-    if (is_string($next) && preg_match('#^/[A-Za-z0-9/_\-?=&%.]*$#', $next) && ! str_starts_with($next, '//')) {
+    if (is_string($next) && preg_match('#^/[A-Za-z0-9/_\-?=&%.+,:@~]*$#', $next) && ! str_starts_with($next, '//')) {
         return $next;
     }
 

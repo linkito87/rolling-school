@@ -38,8 +38,12 @@ class ConfigTest extends TestCase
         config(['school.superadmin' => 'jefa@example.com']);
         $boss = User::create(['email' => 'jefa@example.com', 'name' => 'Jefa', 'role' => 'admin']);
         $this->actingAs($boss)->withSession(['confirmed_at' => time() - 3600])
-            ->post('/admin/configuracion/correo', ['mail__host' => 'x'])->assertRedirect('/cuenta/confirmar');
-        $this->actingAs($boss)->get('/cuenta/confirmar')->assertOk()->assertSee('Enviarme un código')->assertDontSee('envíalo de nuevo');
+            ->from('/admin/configuracion?tab=correo')
+            ->post('/admin/configuracion/correo', ['mail__host' => 'smtp.nuevo.example', 'mail__password' => 'secreto-smtp'])->assertRedirect('/cuenta/confirmar');
+        $this->assertSame('/admin/configuracion?tab=correo', session('confirm_next'));
+        $this->assertSame(['mail__host' => 'smtp.nuevo.example'], session('confirm_input'));
+        $this->actingAs($boss)->get('/cuenta/confirmar')->assertOk()->assertSee('Enviarme un código')->assertDontSee('envíalo de nuevo')
+            ->assertSee('Después volverás a donde estabas');
 
         // Pedido el código, se puede volver a pedir: llega uno nuevo y el anterior deja de valer.
         Mail::fake();
@@ -49,7 +53,28 @@ class ConfigTest extends TestCase
             ->assertSessionHas('ok', 'Te hemos enviado un código nuevo a jefa@example.com. El anterior ya no vale.');
         $codes = Mail::sent(OtpMail::class)->map->code->values();
         $this->assertCount(2, $codes);
-        $this->post('/cuenta/confirmar/codigo', ['code' => $codes[1]])->assertRedirect()->assertSessionHas('ok', 'Identidad confirmada.');
+        // Confirmado, vuelve a Configuración (no a «Mi cuenta») con lo escrito; la contraseña no se guarda por el camino.
+        $this->post('/cuenta/confirmar/codigo', ['code' => $codes[1]])->assertRedirect('/admin/configuracion?tab=correo')
+            ->assertSessionHas('ok', fn ($text) => str_starts_with($text, 'Identidad confirmada. Aquí tienes lo que habías escrito') && str_contains($text, 'contraseñas y claves'));
+        $this->get('/admin/configuracion?tab=correo')->assertOk()->assertSee('value="smtp.nuevo.example"', false)->assertDontSee('secreto-smtp');
+        $this->assertNull(session('confirm_input'));
+        // Y ahora el mismo botón guarda.
+        $this->from('/admin/configuracion?tab=correo')->post('/admin/configuracion/correo', ['mail__host' => 'smtp.nuevo.example'])->assertSessionHas('ok');
+        $this->assertSame('smtp.nuevo.example', Settings::formValue('mail.host'));
+    }
+
+    public function test_confirmation_remembers_where_it_was_asked_from(): void
+    {
+        config(['school.superadmin' => 'jefa@example.com']);
+        $boss = User::create(['email' => 'jefa@example.com', 'name' => 'Jefa', 'role' => 'admin']);
+        $this->actingAs($boss)->withSession(['confirmed_at' => time() - 3600]);
+        // Una llamada de la app (JSON) recuerda la pantalla desde la que se hizo.
+        $this->from('/cuenta/seguridad')->postJson('/cuenta/passkeys/opciones')->assertStatus(423);
+        $this->assertSame('/cuenta/seguridad', session('confirm_next'));
+        session()->forget('confirm_next');
+        // Un destino de fuera no se acepta: se queda sin destino y, al confirmar, va a «Mi cuenta».
+        $this->withHeader('Referer', 'https://evil.example/admin/configuracion')->post('/admin/configuracion/correo', ['mail__host' => 'x'])->assertRedirect('/cuenta/confirmar');
+        $this->assertNull(session('confirm_next'));
     }
 
     public function test_admin_saves_smtp_and_secret_is_encrypted(): void

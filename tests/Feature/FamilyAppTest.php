@@ -50,7 +50,7 @@ class FamilyAppTest extends TestCase
             ->assertSee('Próxima clase de Pablo')->assertSee('Mañana')->assertSee('17:00–18:00')
             ->assertSeeInOrder(['Lucía', '18:00–19:00', 'Pista principal', 'Pablo'])
             ->assertSee('No tienes clases por recuperar')->assertSee('Próximo cobro el 5 ene 2027')
-            ->assertSee('family.css', false);
+            ->assertSee('light.css', false);
     }
 
     public function test_an_absence_is_reported_and_then_recovered(): void
@@ -78,9 +78,9 @@ class FamilyAppTest extends TestCase
         $this->get('/cuenta/seguridad')->assertOk()->assertSee('Cómo entras en la app')->assertSee('/app/perfil', false);
     }
 
-    public function test_monitor_app_keeps_its_own_theme(): void
+    public function test_monitor_app_shares_the_light_theme(): void
     {
         $monitor = User::create(['email' => 'monitor@example.com', 'name' => 'Moni', 'role' => 'monitor']);
-        $this->actingAs($monitor)->get('/monitor')->assertOk()->assertDontSee('family.css', false);
+        $this->actingAs($monitor)->get('/monitor')->assertOk()->assertSee('light.css', false)->assertSee('pwa--light pwa--monitor', false);
     }
 }

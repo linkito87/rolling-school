@@ -40,9 +40,9 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 
 ## App de familias (`/app`)
 
-La usan madres y padres desde el móvil, a ratos y con prisa: tiene que ser clara y amable. La app de monitores no cambia: sigue oscura.
+La usan madres y padres desde el móvil, a ratos y con prisa: tiene que ser clara y amable. La app de monitores comparte su tema y sus piezas (ver más abajo).
 
-- **Tema claro propio** (`family.css`, solo se carga en `/app`): fondo claro, tarjetas blancas, tipografía Figtree, frases normales (nada de MAYÚSCULAS). Antonio queda solo para cifras: fecha, hora e importes.
+- **Tema claro de las dos apps** (`light.css`, bajo `body.pwa--light`; lo que es solo de una app va bajo `body.pwa--app` o `body.pwa--monitor`): fondo claro, tarjetas blancas, tipografía Figtree, frases normales (nada de MAYÚSCULAS). Antonio queda solo para cifras: fecha, hora e importes.
 - **El ámbar, en un sitio:** la entrada de la próxima clase (`.tix`) en Inicio, el botón principal y la pestaña activa. El resto, tranquilo.
 - **Hasta dónde se ven las clases** (`Student::classHorizon()`): lo que está pagado y un mes más, sin pasar del fin de temporada (30 de septiembre) ni del día de la baja, y nunca menos de tres semanas. En Clases se enseñan las 8 primeras y el resto plegado; solo se puede avisar de una ausencia dentro de ese margen. Recuperar se reserva por clase y fecha (`slot`), no por registro.
 - **Cada alumno, su color:** `wheel_class($loop->index)` en el contenedor y `.wheel` como avatar; el mismo orden en Inicio, Clases, Pagos y Mi cuenta.
@@ -51,6 +51,17 @@ La usan madres y padres desde el móvil, a ratos y con prisa: tiene que ser clar
 - **Bienvenida** (`/app/bienvenida`, `App\Support\Welcome`): quien tiene alumnos pasa por ella antes de usar la app, sin barra de pestañas. Pasos, solo los que hagan falta: la app (una vez), las condiciones (obligatorio si hay versión sin aceptar) y la tarjeta (se puede dejar para luego). Guardar la tarjeta nunca cobra nada, salvo cobros rechazados pendientes, y se dice en pantalla.
 - **Lo que la familia hace sola, en Pagos:** cambiar la forma de pago para la siguiente renovación (`subscriptions.next_period`; la primera cuota llega hasta el final del trimestre o del curso) y darse de baja al terminar lo ya pagado (`Billing::scheduleLeave`), con motivo, confirmación propia, email a la familia y aviso al equipo (`TeamNotifier::leave`, se apaga en Configuración → Avisos). La baja se puede anular hasta su fecha.
 - Iconos con `@icon`, igual que en el admin. Capturas a 390 px de Inicio, Clases, Pagos, Mi cuenta, Recuperar, Bienvenida, Forma de pago y Baja antes de dar nada por bueno.
+
+## App de monitores (`/monitor`)
+
+La usa el monitor en la pista, con el móvil en una mano. Mismo tema claro y mismas piezas que la app de familias; no inventes otras.
+
+- **Inicio responde a «¿qué clase doy ahora?»:** saludo, la semana (`.wk`: siete días, el elegido en negro, un punto si hay clases), «Mis clases / Todas» (`.kidtabs`) y, solo hoy, la siguiente clase en la entrada ámbar (`.tix`), que lleva a pasar lista. El resto del día, en filas `.slot` con su estado: alumnos esperados, «N de M» si la lista está empezada, «Sin pasar lista» si la clase ya pasó, o cancelada.
+- **Pasar lista es una sola tarea:** sin barra de pestañas (`bare`), con el recuento fijo arriba (`.tally`), cada alumno como un botón entero (`.pupil`, verde al marcarlo) y «Añadir un alumno de otra clase» fijo abajo (`.dock`). Las notas de salud se ven enteras en la fila.
+- **Se guarda solo y sin cobertura:** cada toque se envía (`/monitor/api/check`, por clase y fecha); sin conexión se guarda en el móvil y se envía al volver. Los fallos se dicen en la propia pantalla, nunca con `alert()`.
+- **Abrir la lista no crea el registro del día:** nace con la primera marca.
+- **Mi cuenta** está en la barra de pestañas (Clases y Mi cuenta), con «Instalar la app».
+- Capturas a 390 px de Inicio (hoy, otro día, «Todas», día sin clases), Pasar lista (con alguien marcado, sin conexión, buscador) y Mi cuenta antes de dar nada por bueno.
 
 ## Vocabulario
 
@@ -76,7 +87,7 @@ La usan madres y padres desde el móvil, a ratos y con prisa: tiene que ser clar
 ## Reglas técnicas
 
 - CSP estricta: **nada de `<script>` en línea**. El JS va en `public/assets/*.js` y se carga con `rd_asset()`; los datos pasan por atributos `data-*`.
-- Estilos del admin en `public/assets/admin.css` (prefijo `.adm`), de la web y las apps en `school.css` (`.pwa` es el tema oscuro, el de la app de monitores) y el tema claro de la app de familias en `family.css` (todo bajo `body.pwa--app`).
+- Estilos del admin en `public/assets/admin.css` (prefijo `.adm`), de la web y la base de las apps en `school.css` (`.pwa`) y el tema claro de las dos apps en `light.css` (todo bajo `body.pwa--light`; lo propio de la app de monitores, al final, bajo `body.pwa--monitor`).
 - Emails: `App\Mail\Notice`. Con `SCHOOL_TEST_MODE=true` se desvían al superadmin (`App\Support\TestMode`).
 - Condiciones: `App\Support\Terms`. La casilla no se puede marcar sin abrir antes `/condiciones` (`partials/terms`).
 - Importación: `App\Services\StudentImporter` (plantilla y admin) y `php artisan school:import-berrly`. Nunca envía emails.

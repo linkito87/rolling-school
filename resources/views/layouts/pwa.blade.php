@@ -2,10 +2,10 @@
 $u = auth()->user();
 $pwa = $pwa ?? 'app'; // app (alumno) · monitor
 $tabs = $pwa === 'monitor'
-  ? ['/monitor' => ['Clases', 'cal']]
+  ? ['/monitor' => ['Clases', 'cal'], '/cuenta/seguridad' => ['Mi cuenta', 'user']]
   : ['/app' => ['Inicio', 'home'], '/app/clases' => ['Clases', 'cal'], '/app/pagos' => ['Pagos', 'card'], '/app/perfil' => ['Mi cuenta', 'user']];
 $path = '/'.trim(request()->path(), '/');
-$active = fn ($href) => $href === $path || ($href !== '/app' && $href !== '/monitor' && str_starts_with($path, $href)) || ($href === '/app/clases' && str_starts_with($path, '/app/recuperar')) || ($href === '/app/pagos' && (str_starts_with($path, '/app/pago/') || str_starts_with($path, '/app/baja'))) || ($href === '/app/perfil' && str_starts_with($path, '/cuenta'));
+$active = fn ($href) => $href === $path || ($href !== '/app' && $href !== '/monitor' && str_starts_with($path, $href)) || ($href === '/app/clases' && str_starts_with($path, '/app/recuperar')) || ($href === '/app/pagos' && (str_starts_with($path, '/app/pago/') || str_starts_with($path, '/app/baja'))) || (in_array($href, ['/app/perfil', '/cuenta/seguridad'], true) && str_starts_with($path, '/cuenta'));
 $icons = [
   'home' => '<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
   'cal' => '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -20,7 +20,7 @@ $icons = [
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>{{ $title ?? 'App' }} · Rolling School</title>
-<meta name="theme-color" content="{{ $pwa === 'app' ? '#17140F' : '#0a0000' }}">
+<meta name="theme-color" content="#17140F">
 <meta name="csrf" content="{{ csrf_token() }}">
 <link rel="manifest" href="/{{ $pwa === 'monitor' ? 'monitor' : 'app' }}.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,13 +31,11 @@ $icons = [
 <link rel="preload" href="/assets/fonts/antonio-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ rd_asset('app.css') }}">
 <link rel="stylesheet" href="{{ rd_asset('school.css') }}">
-@if ($pwa === 'app')
 <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ rd_asset('family.css') }}">
-@endif
+<link rel="stylesheet" href="{{ rd_asset('light.css') }}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
-<body class="pwa pwa--{{ $pwa }} {{ ! empty($bare) ? 'is-bare' : '' }} {{ $bodyClass ?? '' }}">
+<body class="pwa pwa--light pwa--{{ $pwa }} {{ ! empty($bare) ? 'is-bare' : '' }} {{ $bodyClass ?? '' }}">
 @if (\App\Support\Impersonation::active())
 <div class="viewas" role="status">
   <span><strong>Vista de {{ $u->displayName() }}</strong> · Estás viendo su app tal como la ve. Es solo para mirar.</span>

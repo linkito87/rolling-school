@@ -32,4 +32,14 @@
     <p class="form-error" data-passkey-error role="alert" hidden></p>
   </div>
 </section>
+
+@if ($user->role === 'monitor' && ! $user->isAdmin())
+<div class="seclinks">
+  <a class="card seclink instlink" href="#instalar" data-inst-open hidden>
+    <span class="seclink__ico">@icon('download')</span>
+    <span><strong>Instalar la app</strong><small>Tenla en tu pantalla de inicio para pasar lista con un toque.</small></span>
+    <span aria-hidden="true">›</span>
+  </a>
+</div>
+@endif
 @endsection

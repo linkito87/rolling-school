@@ -138,8 +138,9 @@ class Agenda
     public function roster(ClassSession $session): array
     {
         $session->loadMissing('group');
-        $checks = $session->attendances()->get()->keyBy('student_id');
-        $absent = $session->absences()->pluck('student_id')->flip();
+        // Un día sin registro todavía (nadie ha pasado lista ni avisado): solo sus alumnos fijos.
+        $checks = $session->exists ? $session->attendances()->get()->keyBy('student_id') : collect();
+        $absent = $session->exists ? $session->absences()->pluck('student_id')->flip() : collect();
         $rows = [];
         foreach ($session->group->activeStudents()->with('level', 'subscription')->orderBy('first_name')->get() as $s) {
             if ($s->isPausedOn($session->date)) {
@@ -147,10 +148,10 @@ class Agenda
             }
             $rows[$s->id] = ['student' => $s, 'kind' => 'regular', 'notified' => isset($absent[$s->id])];
         }
-        foreach ($session->recoveries()->with('student.level')->get() as $a) {
+        foreach ($session->exists ? $session->recoveries()->with('student.level')->get() : [] as $a) {
             $rows[$a->student_id] = ['student' => $a->student, 'kind' => 'recovery', 'notified' => false];
         }
-        foreach (Student::where('trial_session_id', $session->id)->get() as $s) {
+        foreach ($session->exists ? Student::where('trial_session_id', $session->id)->get() : [] as $s) {
             $rows[$s->id] = ['student' => $s, 'kind' => 'trial', 'notified' => false];
         }
         foreach ($checks as $studentId => $att) {

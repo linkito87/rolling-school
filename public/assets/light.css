@@ -1,0 +1,417 @@
+/* =====================================================================
+   Tema claro de las dos apps: familias (/app) y monitores (/monitor)
+   Se carga después de school.css, con el cuerpo marcado como .pwa--light.
+   Idea: la marca (ámbar y negro) en una sola pieza protagonista, la entrada de la próxima clase; el resto, tranquilo.
+   En la app de familias cada alumno de la cuenta lleva el color de una rueda (.w-amber, .w-blue…).
+   Lo que es solo de la app de monitores va al final, bajo body.pwa--monitor.
+   ===================================================================== */
+@font-face { font-family: "Figtree"; src: url(fonts/figtree-latin-wght-normal.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+
+body.pwa--light {
+  --f-ink: #17140F; --f-text: #2D2A25; --f-mu: #6E695F; --f-line: #E4E2DB; --f-ground: #F4F4F0; --f-card: #FFFFFF; --f-sunk: #F0EFEA;
+  --f-amber: #F2A900; --f-amber-soft: #FFF1CC; --f-amber-ink: #5C4100;
+  --f-ok: #17835E; --f-ok-soft: #E2F4EC; --f-ko: #C2311F; --f-ko-soft: #FCE9E5; --f-info: #2A5FC4; --f-info-soft: #E6EEFC;
+  --f-ui: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-r: 18px;
+  /* Las variables del tema oscuro, en claro: lo que aún las usa cambia solo. */
+  --bg: var(--f-ground); --s1: var(--f-card); --s2: var(--f-sunk); --s3: #E7E5DE; --ln: var(--f-line); --tx: var(--f-ink); --mu: var(--f-mu);
+  background: var(--f-ground); background-image: none; color: var(--f-text);
+  font: 400 1rem/1.5 var(--f-ui); letter-spacing: 0;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+body.pwa--light .w-amber { --w: #F2A900; --w-ink: #17140F; }
+body.pwa--light .w-blue { --w: #2F6FDB; --w-ink: #fff; }
+body.pwa--light .w-coral { --w: #E4553B; --w-ink: #fff; }
+body.pwa--light .w-green { --w: #17966B; --w-ink: #fff; }
+body.pwa--light .w-violet { --w: #7B5BD6; --w-ink: #fff; }
+
+/* ---------- Texto ---------- */
+body.pwa--light .h1, body.pwa--light .h2, body.pwa--light .h3, body.pwa--light h1, body.pwa--light h2, body.pwa--light h3 { font-family: var(--f-ui); text-transform: none; letter-spacing: -.015em; color: var(--f-ink); font-weight: 800; line-height: 1.15; }
+body.pwa--light .h1 { font-size: 1.75rem; }
+body.pwa--light .h2 { font-size: 1.3rem; }
+body.pwa--light .h3 { font-size: 1.08rem; font-weight: 700; letter-spacing: -.005em; }
+body.pwa--light .pagehead { margin: .2rem 0 1.1rem; animation: none; }
+body.pwa--light .pagehead .h1 { font-size: 1.75rem; line-height: 1.15; }
+body.pwa--light .pagehead p { margin: .25rem 0 0; color: var(--f-mu); }
+body.pwa--light .muted, body.pwa--light .legal, body.pwa--light .field small { color: var(--f-mu); }
+body.pwa--light .small { font-size: .9rem; }
+body.pwa--light .legal { font-size: .9rem; line-height: 1.45; }
+body.pwa--light a { color: inherit; }
+body.pwa--light .link { color: var(--f-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--f-amber); text-decoration-thickness: 2px; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
+body.pwa--light .back { color: var(--f-mu); font-weight: 600; font-size: .95rem; }
+body.pwa--light .back:hover { color: var(--f-ink); }
+body.pwa--light .eyebrow { color: var(--f-mu); text-transform: none; letter-spacing: 0; font-weight: 600; font-size: .95rem; margin-bottom: .15rem; }
+body.pwa--light .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Barra de arriba y pestañas ---------- */
+body.pwa--light .pwa__top { background: var(--f-ink); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0; }
+body.pwa--light .pwa__link { text-transform: none; letter-spacing: 0; font: 600 .95rem var(--f-ui); color: #D9D5CC; }
+body.pwa--light .pwa__link:hover { color: #fff; }
+body.pwa--light .pwa__main { padding-top: 1.1rem; }
+body.pwa--light .tabbar { left: 0; right: 0; bottom: 0; transform: none; width: auto; border-radius: 0; padding: .45rem .5rem calc(.45rem + env(safe-area-inset-bottom)); background: rgba(255,255,255,.95); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 0; border-top: 1px solid var(--f-line); box-shadow: none; }
+body.pwa--light .tabbar a { gap: .2rem; padding: .15rem 0; border-radius: 12px; background: none; color: var(--f-mu); font: 600 .74rem/1.2 var(--f-ui); text-transform: none; letter-spacing: 0; }
+body.pwa--light .tabbar__ico { display: grid; place-items: center; width: 58px; height: 30px; border-radius: 999px; transition: background-color .18s; }
+body.pwa--light .tabbar svg { width: 23px; height: 23px; stroke-width: 1.8; }
+body.pwa--light .tabbar a[aria-current] { background: none; color: var(--f-ink); font-weight: 700; }
+body.pwa--light .tabbar a[aria-current] .tabbar__ico { background: var(--f-amber); }
+body.pwa--light .tabbar a[aria-current] svg { stroke-width: 2.1; }
+body.pwa--light .tabbar a:focus-visible { outline: 2px solid var(--f-ink); outline-offset: 2px; }
+@media (min-width: 900px) { body.pwa--light .tabbar { left: 50%; right: auto; transform: translateX(-50%); width: 520px; bottom: 1rem; border-radius: 20px; border: 1px solid var(--f-line); box-shadow: 0 10px 30px -18px rgba(23,20,15,.35); } }
+
+/* ---------- Piezas comunes ---------- */
+body.pwa--light .card, body.pwa--light .empty { background: var(--f-card); border: 1px solid var(--f-line); border-radius: var(--f-r); color: var(--f-text); box-shadow: none; padding: 1.1rem 1.15rem; margin-bottom: .9rem; }
+body.pwa--light .card > .h3:first-child { margin: 0 0 .6rem; }
+body.pwa--light .empty { border-style: dashed; text-align: center; padding: 1.6rem 1.2rem; }
+body.pwa--light .btn { min-height: 48px; padding: 0 1.25rem; border: 1.5px solid var(--f-amber); border-radius: 14px; background: var(--f-amber); color: var(--f-ink); font: 700 1rem/1 var(--f-ui); text-transform: none; letter-spacing: 0; box-shadow: none; transform: none; gap: .45rem; transition: background-color .15s, border-color .15s; }
+body.pwa--light .btn:hover { background: #FFB81A; border-color: #FFB81A; box-shadow: none; transform: none; }
+body.pwa--light .btn:active { transform: translateY(1px); box-shadow: none; }
+body.pwa--light .btn:focus-visible { outline: 2px solid var(--f-ink); outline-offset: 2px; }
+body.pwa--light .btn--sm { min-height: 40px; padding: 0 .95rem; font-size: .93rem; border-radius: 12px; }
+body.pwa--light .btn--lg { min-height: 54px; font-size: 1.05rem; }
+body.pwa--light .btn--ghost { background: var(--f-card); color: var(--f-ink); border-color: var(--f-line); }
+body.pwa--light .btn--ghost:hover { background: var(--f-sunk); border-color: #CFCCC2; color: var(--f-ink); }
+body.pwa--light .btn--dark { background: var(--f-ink); color: #fff; border-color: var(--f-ink); }
+body.pwa--light .btn--dark:hover { background: #2D2A25; border-color: #2D2A25; }
+body.pwa--light .btn--danger { background: var(--f-card); color: var(--f-ko); border-color: #EDBFB7; }
+body.pwa--light .btn .ico { width: 18px; height: 18px; }
+body.pwa--light .tag { text-transform: none; letter-spacing: 0; font: 600 .8rem/1 var(--f-ui); padding: .34rem .6rem; border-radius: 999px; background: var(--f-sunk); color: var(--f-text); }
+body.pwa--light .tag--active, body.pwa--light .tag--paid, body.pwa--light .tag--ok { background: var(--f-ok-soft); color: #0E5A40; }
+body.pwa--light .tag--recovery, body.pwa--light .tag--pending, body.pwa--light .tag--incomplete, body.pwa--light .tag--pending_payment { background: var(--f-amber-soft); color: var(--f-amber-ink); }
+body.pwa--light .tag--trial { background: var(--f-info-soft); color: #1D4594; }
+body.pwa--light .tag--past_due, body.pwa--light .tag--failed, body.pwa--light .tag--ko { background: var(--f-ko-soft); color: #8A2114; }
+body.pwa--light .tag--cancelled, body.pwa--light .tag--void, body.pwa--light .tag--refunded, body.pwa--light .tag--paused { background: var(--f-sunk); color: var(--f-mu); }
+body.pwa--light input[type=text], body.pwa--light input[type=email], body.pwa--light input[type=number], body.pwa--light input[type=date], body.pwa--light input[type=search], body.pwa--light input[type=tel], body.pwa--light select, body.pwa--light textarea { background: var(--f-card); border: 1.5px solid var(--f-line); border-radius: 12px; color: var(--f-ink); font: 500 1rem/1.3 var(--f-ui); min-height: 48px; }
+body.pwa--light input:focus, body.pwa--light select:focus, body.pwa--light textarea:focus { border-color: var(--f-ink); box-shadow: 0 0 0 3px rgba(242,169,0,.4); }
+body.pwa--light input[disabled] { background: var(--f-sunk); color: var(--f-mu); }
+body.pwa--light .field > span { font-weight: 600; font-size: .93rem; color: var(--f-ink); }
+body.pwa--light .flash { border-width: 1px; border-radius: 14px; font-weight: 600; padding: .8rem 1rem; margin: 0 0 .9rem; }
+body.pwa--light .flash--ok { background: var(--f-ok-soft); color: #0E5A40; border-color: #A9DCC6; }
+body.pwa--light .flash--error { background: var(--f-ko-soft); color: #8A2114; border-color: #EDBFB7; }
+body.pwa--light .flash--info { background: var(--f-info-soft); color: #1D4594; border-color: #B9CDF2; }
+body.pwa--light .alert { background: var(--f-amber-soft); border: 1px solid #F3D689; color: var(--f-ink); border-radius: var(--f-r); padding: 1rem 1.05rem; margin-bottom: .9rem; }
+body.pwa--light .alert--info { background: var(--f-info-soft); border-color: #B9CDF2; }
+body.pwa--light .alert--ko { background: var(--f-ko-soft); border-color: #EDBFB7; }
+body.pwa--light .alert__ico { background: var(--f-ink); color: var(--f-amber); font: 800 1rem/1 var(--f-ui); }
+body.pwa--light .alert--ko .alert__ico { background: var(--f-ko); color: #fff; }
+body.pwa--light .alert--info .alert__ico { background: var(--f-info); color: #fff; }
+body.pwa--light .alert .h3 { font-size: 1.02rem; }
+body.pwa--light .alert p { margin: 0; }
+body.pwa--light .testbar { text-transform: none; letter-spacing: 0; font: 600 .8rem var(--f-ui); background: var(--f-amber-soft); border: 1px dashed #D9A21A; color: var(--f-amber-ink); }
+body.pwa--light .keylist li { border-bottom-color: var(--f-line); padding: .7rem 0; }
+body.pwa--light .keylist li:last-child { border-bottom: 0; }
+body.pwa--light .keylist small { color: var(--f-mu); font-size: .9rem; }
+body.pwa--light .ask { background: #fff; color: var(--f-text); border: 0; border-radius: 20px; font-family: var(--f-ui); }
+body.pwa--light .ask__t { font-family: var(--f-ui); text-transform: none; letter-spacing: -.01em; }
+body.pwa--light .ask__p { color: var(--f-mu); }
+body.pwa--light .ask .btn--ghost { background: #fff; color: var(--f-ink); }
+body.pwa--light .ask__ico { background: var(--f-amber-soft); color: var(--f-amber-ink); }
+body.pwa--light .ask--danger .ask__ico { background: var(--f-ko-soft); color: var(--f-ko); }
+body.pwa--light .terms__doc { background: var(--f-sunk); border-color: var(--f-line); color: var(--f-ink); }
+body.pwa--light .terms.is-open .terms__go { background: var(--f-ok-soft); color: #0E5A40; }
+body.pwa--light .inst__bar { bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
+
+/* Avatar con forma de rueda: el color del alumno y un aro interior. */
+body.pwa--light .wheel { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--w, var(--f-amber)); color: var(--w-ink, var(--f-ink)); font: 800 .95rem/1 var(--f-ui); letter-spacing: .01em; box-shadow: inset 0 0 0 4px rgba(255,255,255,.28), inset 0 0 0 5px rgba(0,0,0,.08); }
+body.pwa--light .wheel--sm { width: 34px; height: 34px; font-size: .74rem; box-shadow: inset 0 0 0 3px rgba(255,255,255,.28); }
+
+/* Fecha en una ficha: día de la semana arriba, número grande. */
+body.pwa--light .datebadge { width: 52px; border: 0; border-radius: 12px; background: var(--f-sunk); overflow: hidden; }
+body.pwa--light .datebadge b { background: none; color: var(--f-mu); font: 700 .7rem/1 var(--f-ui); letter-spacing: .02em; text-transform: none; padding: .42rem 0 0; }
+body.pwa--light .datebadge span { color: var(--f-ink); font: 700 1.5rem/1.15 var(--display); padding-bottom: .25rem; }
+
+/* ---------- Inicio ---------- */
+body.pwa--light .hello { margin: .1rem 0 1rem; }
+body.pwa--light .hello .h1 { font-size: 1.9rem; }
+body.pwa--light .hello p { margin: .15rem 0 0; color: var(--f-mu); }
+
+/* La entrada de la próxima clase: la única pieza en ámbar de la pantalla. */
+body.pwa--light .tix { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0 1rem; align-items: center; padding: 1.05rem 1.1rem 1.05rem 1rem; margin-bottom: .9rem; border-radius: 22px; background: var(--f-amber); color: var(--f-ink); text-decoration: none; overflow: hidden; }
+body.pwa--light .tix::before, body.pwa--light .tix::after { content: ""; position: absolute; left: 80px; width: 18px; height: 18px; border-radius: 50%; background: var(--f-ground); }
+body.pwa--light .tix::before { top: -9px; }
+body.pwa--light .tix::after { bottom: -9px; }
+body.pwa--light .tix__date { width: 56px; text-align: center; padding-right: 1rem; margin-right: -.1rem; border-right: 2px dashed rgba(23,20,15,.28); align-self: stretch; display: grid; align-content: center; box-sizing: content-box; }
+body.pwa--light .tix__date b { display: block; font: 700 .85rem/1 var(--f-ui); }
+body.pwa--light .tix__date span { display: block; font: 700 2.5rem/1.05 var(--display); }
+body.pwa--light .tix__date i { display: block; font: 600 .85rem/1 var(--f-ui); font-style: normal; }
+body.pwa--light .tix__k { margin: 0; font: 700 .9rem/1.3 var(--f-ui); color: var(--f-amber-ink); }
+body.pwa--light .tix__time { margin: .1rem 0 .15rem; font: 700 2rem/1 var(--display); letter-spacing: .005em; }
+body.pwa--light .tix__where { margin: 0; font-weight: 600; font-size: .95rem; line-height: 1.3; color: #3D2C00; }
+body.pwa--light .tix__in { display: inline-block; margin-top: .5rem; padding: .28rem .6rem; border-radius: 999px; background: var(--f-ink); color: #fff; font: 700 .8rem/1 var(--f-ui); }
+body.pwa--light .tix--none { background: var(--f-card); border: 1px dashed #CFCCC2; display: block; padding: 1.1rem 1.15rem; }
+body.pwa--light .tix--none::before, body.pwa--light .tix--none::after { display: none; }
+body.pwa--light .tix--none .tix__k { color: var(--f-ink); font-size: 1rem; }
+
+/* Atajos a lo que más se hace. */
+body.pwa--light .quick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .6rem; margin-bottom: 1.3rem; }
+body.pwa--light .quick small { display: block; margin-top: .15rem; color: var(--f-mu); font-weight: 500; font-size: .84rem; line-height: 1.3; }
+body.pwa--light .quick a.is-hot small { color: var(--f-amber-ink); }
+body.pwa--light .quick a { position: relative; display: grid; gap: .45rem; justify-items: start; align-content: start; padding: .8rem .85rem; border: 1px solid var(--f-line); border-radius: 16px; background: var(--f-card); color: var(--f-ink); text-decoration: none; font: 700 .9rem/1.2 var(--f-ui); }
+body.pwa--light .quick a:hover { border-color: #CFCCC2; }
+body.pwa--light .quick a:focus-visible { outline: 2px solid var(--f-ink); outline-offset: 2px; }
+body.pwa--light .quick__ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--f-sunk); }
+body.pwa--light .quick a.is-hot { background: var(--f-amber-soft); border-color: #F3D689; }
+body.pwa--light .quick a.is-hot .quick__ico { background: var(--f-amber); }
+body.pwa--light .quick__n { position: absolute; top: .6rem; right: .6rem; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--f-ink); color: #fff; font: 700 .78rem/22px var(--f-ui); text-align: center; }
+
+body.pwa--light .sectitle { margin: 0 0 .6rem; font: 700 1rem/1.2 var(--f-ui); color: var(--f-ink); }
+
+/* Cada alumno de la cuenta. */
+body.pwa--light .child { background: var(--f-card); border: 1px solid var(--f-line); border-radius: 20px; margin-bottom: .9rem; overflow: hidden; }
+body.pwa--light .child__head { display: flex; align-items: center; gap: .8rem; padding: 1rem 1.1rem .2rem; }
+body.pwa--light .child__name { margin: 0; font: 800 1.2rem/1.15 var(--f-ui); letter-spacing: -.01em; color: var(--f-ink); }
+body.pwa--light .child__meta { margin: .05rem 0 0; color: var(--f-mu); font-size: .93rem; }
+body.pwa--light .child__head .tag { margin-left: auto; }
+body.pwa--light .child__body { padding: .7rem 1.1rem 1rem; display: grid; gap: .7rem; }
+body.pwa--light .child__body > p { margin: 0; }
+body.pwa--light .child__body .alert { margin: 0; }
+body.pwa--light .dates { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+body.pwa--light .dates li { display: flex; align-items: center; gap: .8rem; }
+body.pwa--light .dates__main { flex: 1; min-width: 0; }
+body.pwa--light .dates__main strong { display: block; font: 700 1rem/1.25 var(--f-ui); color: var(--f-ink); }
+body.pwa--light .dates__main small { display: block; color: var(--f-mu); font-size: .9rem; line-height: 1.3; }
+body.pwa--light .dates li.is-off .dates__main strong { text-decoration: line-through; color: var(--f-mu); }
+body.pwa--light .dates li.is-off .datebadge { opacity: .55; }
+body.pwa--light .child__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: .8rem; padding: .8rem 1.1rem; border-top: 1px solid var(--f-line); background: #FBFBF9; font-size: .92rem; }
+body.pwa--light .child__foot strong { display: block; color: var(--f-ink); }
+body.pwa--light .child__foot small { display: block; color: var(--f-mu); font-size: .88rem; }
+body.pwa--light .child__plan { font-weight: 500; color: var(--f-text); }
+body.pwa--light .child__foot a { flex: none; }
+body.pwa--light .child__note { margin: 0; padding: 0 1.1rem .9rem; background: #FBFBF9; color: var(--f-mu); font-size: .88rem; line-height: 1.4; }
+body.pwa--light .addkid { display: flex; align-items: center; justify-content: center; gap: .45rem; padding: .9rem; border: 1px dashed #CFCCC2; border-radius: 16px; color: var(--f-ink); font-weight: 700; text-decoration: none; }
+body.pwa--light .addkid:hover { background: var(--f-card); }
+
+/* ---------- Clases ---------- */
+body.pwa--light .kidtabs { gap: .45rem; padding-bottom: .2rem; margin-bottom: 1rem; }
+body.pwa--light .kidtabs button, body.pwa--light .kidtabs a { display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .95rem; border: 1.5px solid var(--f-line); border-radius: 999px; background: var(--f-card); color: var(--f-ink); font: 600 .95rem/1 var(--f-ui); text-decoration: none; box-shadow: none; }
+body.pwa--light .kidtabs button::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--w, var(--f-mu)); }
+body.pwa--light .kidtabs button[data-kid=all]::before { display: none; }
+body.pwa--light .kidtabs button[aria-selected=true], body.pwa--light .kidtabs a[aria-current] { background: var(--f-ink); border-color: var(--f-ink); color: #fff; }
+body.pwa--light .kidhead { display: flex; align-items: center; gap: .7rem; margin: 0 0 .8rem; }
+body.pwa--light .kidhead .h2 { margin: 0; }
+body.pwa--light .kidhead p { margin: .05rem 0 0; color: var(--f-mu); font-size: .93rem; }
+body.pwa--light .meter { display: flex; align-items: center; gap: .35rem; margin: 0 0 1rem; padding: .7rem .9rem; border-radius: 14px; background: var(--f-card); border: 1px solid var(--f-line); color: var(--f-text); font-weight: 500; font-size: .93rem; }
+body.pwa--light .meter i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #CFCCC2; background: none; }
+body.pwa--light .meter i.is-on { background: var(--f-ink); border-color: var(--f-ink); }
+body.pwa--light .meter span { margin-left: .35rem; }
+body.pwa--light .month { margin: 1.2rem 0 .5rem; font: 700 .95rem/1.2 var(--f-ui); text-transform: none; letter-spacing: 0; color: var(--f-mu); }
+body.pwa--light .month::first-letter { text-transform: uppercase; }
+body.pwa--light .credits { gap: .5rem; margin-bottom: .4rem; }
+body.pwa--light .credit { background: var(--f-amber-soft); border: 1px solid #F3D689; border-radius: 16px; padding: .85rem .95rem; color: var(--f-ink); }
+body.pwa--light .credit strong { display: block; font-weight: 700; }
+body.pwa--light .credit small { color: var(--f-amber-ink); font-size: .9rem; }
+body.pwa--light .credit .btn { background: var(--f-ink); border-color: var(--f-ink); color: #fff; flex: none; }
+body.pwa--light .sessions { gap: .5rem; }
+body.pwa--light .sess, body.pwa--light .opt, body.pwa--light .payrow { background: var(--f-card); border: 1px solid var(--f-line); border-radius: 16px; color: var(--f-text); padding: .75rem .85rem; gap: .8rem; }
+body.pwa--light .sess.is-off { background: transparent; border-style: dashed; border-color: #D6D3CA; }
+body.pwa--light .next__main strong { font: 700 1.05rem/1.25 var(--f-ui); text-transform: none; color: var(--f-ink); }
+body.pwa--light .next__main small { color: var(--f-mu); font-size: .9rem; line-height: 1.35; }
+body.pwa--light .sess.is-off .next__main strong { color: var(--f-mu); }
+body.pwa--light .sess__why { color: var(--f-text); font-weight: 500; }
+body.pwa--light .sess__actions { gap: .35rem; }
+body.pwa--light .sess__actions .link { font-size: .88rem; }
+body.pwa--light .opt { font-family: var(--f-ui); cursor: pointer; }
+body.pwa--light .opt:hover { background: var(--f-card); border-color: var(--f-ink); }
+body.pwa--light .howto { margin-top: 1.4rem; padding: .95rem 1rem; border-radius: 16px; background: var(--f-sunk); color: var(--f-text); font-size: .92rem; line-height: 1.45; }
+body.pwa--light .howto strong { display: block; margin-bottom: .15rem; color: var(--f-ink); }
+body.pwa--light .howto p { margin: 0; }
+
+/* ---------- Pagos ---------- */
+body.pwa--light .fees { list-style: none; margin: 0; padding: 0; }
+body.pwa--light .fees li { display: flex; align-items: flex-start; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--f-line); }
+body.pwa--light .fees li:last-child { border-bottom: 0; }
+body.pwa--light .fees__main { flex: 1; min-width: 0; }
+body.pwa--light .fees__main strong { display: block; color: var(--f-ink); }
+body.pwa--light .fees__main small { display: block; color: var(--f-mu); font-size: .9rem; line-height: 1.4; }
+body.pwa--light .fees__main .fees__when { color: var(--f-text); }
+body.pwa--light .fees__amt { flex: none; align-self: flex-start; font: 700 1.45rem/1.2 var(--display); color: var(--f-ink); }
+body.pwa--light .cardline { display: flex; align-items: center; gap: .6rem; margin: .7rem 0 0; padding-top: .8rem; border-top: 1px solid var(--f-line); color: var(--f-mu); font-size: .92rem; line-height: 1.4; }
+body.pwa--light .cardline .ico { color: var(--f-ink); }
+body.pwa--light .paylist { gap: .5rem; }
+body.pwa--light .payrow__main strong { font: 700 1.3rem/1.15 var(--display); color: var(--f-ink); }
+body.pwa--light .payrow__main small { color: var(--f-text); font-size: .9rem; line-height: 1.35; }
+body.pwa--light .payrow__main .payrow__when { color: var(--f-mu); margin-top: .15rem; }
+body.pwa--light .cardchip { background: var(--f-ink); border: 0; color: #fff; border-radius: 14px; font: 600 1rem/1 var(--f-ui); letter-spacing: .04em; padding: .8rem 1rem; }
+
+/* ---------- Mi cuenta ---------- */
+body.pwa--light .lockbox { background: var(--f-amber-soft); border: 1px solid #F3D689; border-radius: var(--f-r); color: var(--f-ink); }
+body.pwa--light .lockbox small { color: var(--f-amber-ink); }
+@media (max-width: 480px) { body.pwa--light .lockbox { flex-direction: column; align-items: stretch; } }
+body.pwa--light fieldset:disabled input { background: var(--f-sunk); color: var(--f-mu); }
+body.pwa--light .card fieldset.bare > .field:last-child, body.pwa--light .card fieldset.bare > .cols:last-child .field:last-child { margin-bottom: 0; }
+body.pwa--light .lockbox .btn { background: var(--f-ink); border-color: var(--f-ink); color: #fff; }
+body.pwa--light .seclink { display: flex; align-items: center; gap: .8rem; padding: .9rem 1rem; }
+body.pwa--light .seclink[hidden] { display: none; }
+body.pwa--light .seclink__ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--f-sunk); color: var(--f-ink); }
+body.pwa--light .seclink > span:nth-child(2) { flex: 1; min-width: 0; }
+body.pwa--light .seclink strong { display: block; color: var(--f-ink); }
+body.pwa--light .seclink small { color: var(--f-mu); font-size: .9rem; line-height: 1.35; }
+body.pwa--light .seclink > span:last-child { font-size: 1.3rem; color: #B5B1A6; }
+body.pwa--light .seclinks { display: grid; gap: .5rem; margin-bottom: .9rem; }
+body.pwa--light .seclinks .card { margin: 0; }
+body.pwa--light .people { list-style: none; margin: 0 0 .9rem; padding: 0; }
+body.pwa--light .people li { display: flex; align-items: center; gap: .75rem; padding: .6rem 0; border-bottom: 1px solid var(--f-line); }
+body.pwa--light .people li:last-child { border-bottom: 0; }
+body.pwa--light .people__main { flex: 1; min-width: 0; }
+body.pwa--light .people__main strong { display: block; color: var(--f-ink); }
+body.pwa--light .people__main small { display: block; color: var(--f-mu); font-size: .9rem; }
+
+/* ---------- Bienvenida: pasos, presentación de la app, condiciones y tarjeta ---------- */
+body.pwa--light.is-bare { padding-bottom: 2rem; }
+body.pwa--light .steps { list-style: none; display: flex; gap: .4rem; margin: 0 0 1.2rem; padding: 0; }
+body.pwa--light .steps li { flex: 1; display: flex; align-items: center; gap: .45rem; padding: .5rem .6rem; border-radius: 12px; background: var(--f-sunk); color: var(--f-mu); font: 600 .85rem/1.2 var(--f-ui); }
+body.pwa--light .steps__n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--f-mu); font: 700 .78rem/1 var(--f-ui); }
+body.pwa--light .steps__n .ico { width: 13px; height: 13px; stroke-width: 3; }
+body.pwa--light .steps li.is-now { background: var(--f-ink); color: #fff; }
+body.pwa--light .steps li.is-now .steps__n { background: var(--f-amber); color: var(--f-ink); }
+body.pwa--light .steps li.is-done { background: var(--f-ok-soft); color: #0E5A40; }
+body.pwa--light .steps li.is-done .steps__n { background: var(--f-ok); color: #fff; }
+body.pwa--light .tour { list-style: none; margin: 0 0 1.2rem; padding: 0; display: grid; gap: .5rem; }
+body.pwa--light .tour li { display: flex; gap: .85rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid var(--f-line); border-radius: 16px; background: var(--f-card); }
+body.pwa--light .tour__ico { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--f-amber-soft); color: var(--f-ink); }
+body.pwa--light .tour strong { display: block; color: var(--f-ink); font-size: 1.02rem; }
+body.pwa--light .tour p { margin: .1rem 0 0; color: var(--f-mu); font-size: .93rem; line-height: 1.4; }
+body.pwa--light .welcome__go .legal { margin-top: .7rem; }
+body.pwa--light .todo { list-style: decimal; margin: 0 0 1rem; padding-left: 1.4rem; display: grid; gap: .35rem; color: var(--f-text); }
+body.pwa--light .todo li { display: list-item; padding-left: .2rem; }
+body.pwa--light .todo li::marker { font-weight: 700; color: var(--f-ink); }
+body.pwa--light .todo strong { color: var(--f-ink); }
+body.pwa--light .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+body.pwa--light .facts li { display: flex; gap: .7rem; align-items: flex-start; line-height: 1.4; }
+body.pwa--light .facts .ico { margin-top: .12rem; color: var(--f-ink); }
+body.pwa--light .facts strong { color: var(--f-ink); }
+body.pwa--light .facts li.is-warn { padding: .7rem .8rem; border-radius: 12px; background: var(--f-amber-soft); }
+body.pwa--light .facts + .lockbox, body.pwa--light .facts + [data-stripe] { margin-top: 1.1rem; }
+body.pwa--light .pe { margin-bottom: .9rem; }
+body.pwa--light .center .legal { margin: .6rem auto 0; max-width: 34ch; }
+
+/* ---------- Lista larga de clases: las siguientes, plegadas ---------- */
+body.pwa--light .moreless { margin-top: .6rem; }
+body.pwa--light .moreless > summary { list-style: none; cursor: pointer; padding: .8rem 1rem; border: 1px dashed #CFCCC2; border-radius: 16px; text-align: center; font-weight: 600; color: var(--f-ink); }
+body.pwa--light .moreless > summary::-webkit-details-marker { display: none; }
+body.pwa--light .moreless[open] > summary { display: none; }
+body.pwa--light .sessions + .legal, body.pwa--light .moreless + .legal { margin-top: .7rem; }
+
+/* ---------- Forma de pago y baja ---------- */
+body.pwa--light .planopts { display: grid; gap: .55rem; margin-bottom: 1rem; }
+body.pwa--light .planopt { display: flex; gap: .8rem; align-items: flex-start; padding: .95rem 1rem; border: 1.5px solid var(--f-line); border-radius: 16px; background: var(--f-card); cursor: pointer; }
+body.pwa--light .planopt:has(input:checked) { border-color: var(--f-ink); background: #FFFBEF; box-shadow: inset 0 0 0 1px var(--f-ink); }
+body.pwa--light .planopt input { flex: none; width: 20px; height: 20px; margin: .15rem 0 0; accent-color: var(--f-ink); }
+body.pwa--light .planopt__main { flex: 1; min-width: 0; }
+body.pwa--light .planopt__main strong { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; color: var(--f-ink); font-size: 1.05rem; }
+body.pwa--light .planopt__main em { font-style: normal; }
+body.pwa--light .planopt__main small { display: block; margin-top: .2rem; color: var(--f-mu); font-size: .9rem; line-height: 1.4; }
+body.pwa--light .planopt__main .planopt__save { color: #0E5A40; font-weight: 600; }
+body.pwa--light .planopt__amt { flex: none; text-align: right; font: 700 1.4rem/1.1 var(--display); color: var(--f-ink); }
+body.pwa--light .planopt__amt small { display: block; margin-top: .15rem; font: 500 .8rem/1.2 var(--f-ui); color: var(--f-mu); }
+body.pwa--light .fees__acts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .45rem; font-size: .92rem; }
+body.pwa--light .fees__acts form { margin: 0; }
+body.pwa--light .link--quiet { font-weight: 500; color: var(--f-mu); text-decoration-color: #CFCCC2; }
+body.pwa--light textarea { min-height: 0; padding: .7rem .9rem; }
+body.pwa--light .alert__ico .ico { width: 18px; height: 18px; }
+
+/* =====================================================================
+   App de monitores (/monitor)
+   Mismo lenguaje que la de familias: la entrada ámbar (.tix) es la siguiente clase de hoy; el resto, tarjetas blancas.
+   Inicio responde a «¿qué clase doy ahora?»; el pase de lista es una sola tarea, sin barra de pestañas.
+   ===================================================================== */
+
+/* La semana: siete días, el elegido en negro, hoy con borde, un punto si ese día hay clases. */
+body.pwa--monitor .wk { margin-bottom: .9rem; }
+body.pwa--monitor .wk__head { display: flex; align-items: center; gap: .4rem; margin-bottom: .5rem; }
+body.pwa--monitor .wk__month { flex: 1; margin: 0; font: 700 1rem/1.2 var(--f-ui); color: var(--f-ink); }
+body.pwa--monitor .wk__month::first-letter { text-transform: uppercase; }
+body.pwa--monitor .wk__head a { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid var(--f-line); border-radius: 12px; background: var(--f-card); color: var(--f-ink); }
+body.pwa--monitor .wk__head a:hover { border-color: #CFCCC2; }
+body.pwa--monitor .wk__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+body.pwa--monitor .wk__days a { display: grid; justify-items: center; gap: .2rem; padding: .55rem 0 .45rem; border: 1.5px solid var(--f-line); border-radius: 14px; background: var(--f-card); color: var(--f-mu); text-decoration: none; }
+body.pwa--monitor .wk__days b { font: 600 .74rem/1 var(--f-ui); }
+body.pwa--monitor .wk__days span { font: 700 1.35rem/1.05 var(--display); color: var(--f-ink); }
+body.pwa--monitor .wk__days i { width: 6px; height: 6px; border-radius: 50%; }
+body.pwa--monitor .wk__days a.has-classes i { background: #A8A397; }
+body.pwa--monitor .wk__days a.is-today { border-color: var(--f-ink); }
+body.pwa--monitor .wk__days a.is-today b { color: var(--f-ink); font-weight: 800; }
+body.pwa--monitor .wk__days a[aria-current] { background: var(--f-ink); border-color: var(--f-ink); color: #D9D5CC; }
+body.pwa--monitor .wk__days a[aria-current] b, body.pwa--monitor .wk__days a[aria-current] span { color: #fff; }
+body.pwa--monitor .wk__days a[aria-current].has-classes i { background: var(--f-amber); }
+body.pwa--monitor .wk a:focus-visible, body.pwa--monitor .slot:focus-visible, body.pwa--monitor .kidtabs a:focus-visible { outline: 2px solid var(--f-ink); outline-offset: 2px; }
+body.pwa--monitor .kidtabs { margin-bottom: 1.1rem; }
+
+/* La siguiente clase de hoy: la entrada lleva a pasar lista. */
+body.pwa--monitor .tix__date b { font-size: .72rem; line-height: 1.15; }
+body.pwa--monitor .tix__in { display: inline-flex; align-items: center; gap: .4rem; margin-top: .6rem; padding: .5rem .85rem; font-size: .92rem; }
+body.pwa--monitor .tix__in .ico { width: 16px; height: 16px; }
+
+/* Las clases del día. */
+body.pwa--monitor .slots { display: grid; gap: .5rem; }
+body.pwa--monitor .slot { display: flex; align-items: center; gap: .85rem; padding: .8rem .7rem .8rem .9rem; border: 1px solid var(--f-line); border-radius: 16px; background: var(--f-card); color: var(--f-text); text-decoration: none; }
+body.pwa--monitor .slot:hover { border-color: #CFCCC2; }
+body.pwa--monitor .slot__time { flex: none; width: 56px; text-align: center; }
+body.pwa--monitor .slot__time strong { display: block; font: 700 1.5rem/1 var(--display); color: var(--f-ink); }
+body.pwa--monitor .slot__time small { display: block; margin-top: .2rem; font: 600 .8rem/1 var(--f-ui); color: var(--f-mu); }
+body.pwa--monitor .slot__main { flex: 1; min-width: 0; }
+body.pwa--monitor .slot__main strong { display: block; font: 700 1.05rem/1.25 var(--f-ui); color: var(--f-ink); }
+body.pwa--monitor .slot__main small { display: block; color: var(--f-mu); font-size: .9rem; line-height: 1.35; }
+body.pwa--monitor .slot__n { flex: none; min-width: 46px; text-align: center; }
+body.pwa--monitor .slot__n b { display: block; font: 700 1.4rem/1 var(--display); color: var(--f-ink); }
+body.pwa--monitor .slot__n small { display: block; margin-top: .15rem; font: 600 .75rem/1.2 var(--f-ui); color: var(--f-mu); }
+body.pwa--monitor .slot__go { flex: none; font-size: 1.3rem; line-height: 1; color: #B5B1A6; }
+body.pwa--monitor .slot .tag { flex: none; }
+body.pwa--monitor .slot.is-off { background: transparent; border-style: dashed; border-color: #D6D3CA; }
+body.pwa--monitor .slot.is-off .slot__time strong, body.pwa--monitor .slot.is-off .slot__main strong { color: var(--f-mu); text-decoration: line-through; }
+body.pwa--monitor .slots + .legal, body.pwa--monitor .tix + .legal, body.pwa--monitor .empty + .legal { margin-top: .9rem; }
+
+/* ---------- Pase de lista ---------- */
+body.pwa--monitor.has-dock { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+body.pwa--monitor .netnote { margin-bottom: .7rem; padding: .65rem .85rem; border-radius: 12px; background: var(--f-ink); color: #fff; font-weight: 600; font-size: .93rem; line-height: 1.35; }
+/* El recuento se queda arriba al deslizar la lista. */
+body.pwa--monitor .tally { position: sticky; top: calc(57px + env(safe-area-inset-top)); z-index: 5; margin: 0 -1rem; padding: .7rem 1rem .75rem; background: rgba(244,244,240,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--f-line); }
+body.pwa--monitor .tally__row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+body.pwa--monitor .tally__k { font-weight: 600; color: var(--f-text); }
+body.pwa--monitor .tally__n { font-weight: 600; color: var(--f-mu); }
+body.pwa--monitor .tally__n b { margin-right: .1rem; font: 700 1.9rem/1 var(--display); color: var(--f-ink); }
+body.pwa--monitor .tally__bar { height: 8px; margin-top: .5rem; border-radius: 8px; background: #E4E2DB; overflow: hidden; }
+body.pwa--monitor .tally__bar i { display: block; width: 0; height: 100%; border-radius: 8px; background: var(--f-amber); transition: width .3s cubic-bezier(.2,.7,.2,1), background-color .2s; }
+body.pwa--monitor .tally.is-full .tally__bar i { background: var(--f-ok); }
+body.pwa--monitor .tally__hint { margin: .7rem 0 .8rem; }
+body.pwa--monitor .roster { display: grid; gap: .45rem; }
+body.pwa--monitor .roster__sub { margin: 1.3rem 0 .5rem; font: 700 .95rem/1.2 var(--f-ui); letter-spacing: 0; color: var(--f-mu); }
+body.pwa--monitor .roster__sub[hidden] { display: none; }
+/* Cada alumno es un botón entero: se marca con un toque en cualquier sitio de la fila. */
+body.pwa--monitor .pupil { --w: var(--f-sunk); --w-ink: var(--f-ink); display: flex; align-items: center; gap: .8rem; width: 100%; padding: .65rem .75rem; border: 1.5px solid var(--f-line); border-radius: 16px; background: var(--f-card); color: var(--f-text); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+body.pwa--monitor .pupil:focus-visible { outline: 2px solid var(--f-ink); outline-offset: 2px; }
+body.pwa--monitor .pupil .wheel { width: 44px; height: 44px; box-shadow: none; transition: background-color .15s, color .15s; }
+body.pwa--monitor .pupil__main { flex: 1; min-width: 0; }
+body.pwa--monitor .pupil__main strong { display: block; font: 700 1.08rem/1.2 var(--f-ui); color: var(--f-ink); }
+body.pwa--monitor .pupil__main small { display: block; margin-top: .1rem; color: var(--f-mu); font-size: .9rem; line-height: 1.3; }
+body.pwa--monitor .pupil__note { display: inline-flex; align-items: flex-start; gap: .35rem; margin-top: .35rem; padding: .28rem .55rem; border-radius: 9px; background: var(--f-amber-soft); color: var(--f-amber-ink); font: 600 .86rem/1.3 var(--f-ui); }
+body.pwa--monitor .pupil__note .ico { width: 15px; height: 15px; margin-top: .08rem; }
+body.pwa--monitor .pupil .tag { flex: none; }
+body.pwa--monitor .pupil .tag[hidden] { display: none; }
+body.pwa--monitor .tag--extra { background: var(--f-sunk); color: var(--f-text); }
+body.pwa--monitor .pupil__check { position: relative; flex: none; width: 44px; height: 44px; border: 2px solid #CFCCC2; border-radius: 50%; background: var(--f-card); transition: background-color .15s, border-color .15s; }
+body.pwa--monitor .pupil.is-on { background: var(--f-ok-soft); border-color: #8FD0B4; --w: var(--f-ok); --w-ink: #fff; }
+body.pwa--monitor .pupil.is-on .pupil__check { background: var(--f-ok); border-color: var(--f-ok); }
+body.pwa--monitor .pupil.is-on .pupil__check::after { content: ""; position: absolute; left: 14px; top: 7px; width: 10px; height: 19px; border: solid #fff; border-width: 0 3.5px 3.5px 0; transform: rotate(45deg); }
+body.pwa--monitor .pupil.is-away:not(.is-on) { background: transparent; border-style: dashed; border-color: #D6D3CA; }
+body.pwa--monitor .pupil.is-away:not(.is-on) .pupil__main strong { color: var(--f-mu); }
+/* La acción secundaria, siempre a mano abajo. */
+body.pwa--monitor .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); background: rgba(255,255,255,.95); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--f-line); }
+body.pwa--monitor .dock .btn { display: flex; width: min(100%, 720px); margin-inline: auto; }
+body.pwa--monitor.has-dock .inst__bar { bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
+/* Buscar a un alumno de otra clase: arriba, para que el teclado no tape los resultados. */
+body.pwa--monitor dialog.finder { width: min(100% - 1.5rem, 520px); max-height: 85dvh; margin: .75rem auto auto; padding: 1.1rem 1.1rem 1.2rem; border: 0; border-radius: 20px; background: #fff; color: var(--f-text); font-family: var(--f-ui); }
+body.pwa--monitor dialog.finder::backdrop { background: rgba(23,20,15,.5); }
+body.pwa--monitor .finder__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: .9rem; }
+body.pwa--monitor .finder__head .h3 { margin: 0 0 .25rem; }
+body.pwa--monitor .finder__head p { margin: 0; }
+body.pwa--monitor .finder__x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--f-sunk); color: var(--f-ink); cursor: pointer; }
+body.pwa--monitor .finder .field { margin-bottom: 0; }
+body.pwa--monitor .finder__list { display: grid; gap: .4rem; margin-top: .8rem; }
+body.pwa--monitor .finder__list p { margin: 0; }
+body.pwa--monitor .found { display: flex; align-items: center; justify-content: space-between; gap: .8rem; width: 100%; padding: .7rem .8rem; border: 1.5px solid var(--f-line); border-radius: 14px; background: var(--f-card); color: var(--f-text); font: inherit; text-align: left; cursor: pointer; }
+body.pwa--monitor .found:hover, body.pwa--monitor .found:focus-visible { border-color: var(--f-ink); outline: 0; }
+body.pwa--monitor .found strong { display: block; color: var(--f-ink); }
+body.pwa--monitor .found small { display: block; color: var(--f-mu); font-size: .9rem; line-height: 1.35; }
+body.pwa--monitor .found__add { flex: none; padding: .45rem .75rem; border-radius: 999px; background: var(--f-ink); color: #fff; font: 700 .85rem/1 var(--f-ui); }
+
+@media (prefers-reduced-motion: reduce) { body.pwa--light .tabbar__ico, body.pwa--light .btn, body.pwa--monitor .pupil, body.pwa--monitor .pupil .wheel, body.pwa--monitor .pupil__check, body.pwa--monitor .tally__bar i { transition: none; } }

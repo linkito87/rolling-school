@@ -47,6 +47,9 @@ class Icons
         'logout' => '<path d="M10 4.5H5.5v15H10M15 8l4 4-4 4M19 12H9.5"/>',
         'external' => '<path d="M14 4.5h5.5V10M19.5 4.5L11 13M18 14v5.5H4.5V6H10"/>',
         'user' => '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+        'alert' => '<path d="M12 4.5l8.5 15h-17l8.5-15z"/><path d="M12 10.5v4M12 17.2v.1"/>',
+        'chevron-left' => '<path d="M14.5 6l-6 6 6 6"/>',
+        'chevron-right' => '<path d="M9.5 6l6 6-6 6"/>',
     ];
 
     public static function svg(string $name): HtmlString

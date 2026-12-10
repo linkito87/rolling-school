@@ -105,7 +105,7 @@ class BulkTest extends TestCase
         $url = app(LoginService::class)->issueLink($this->kids['Pablo']->guardian, '/app/perfil');
         $path = parse_url($url, PHP_URL_PATH);
         $this->get($path.'?next=/app/perfil')->assertOk()->assertSee('name="next"', false);
-        $this->post($path, ['next' => '/app/perfil'])->assertRedirect('/app/perfil');
+        $this->post($path, ['next' => '/app/perfil'])->assertOk()->assertSee('url=/app/perfil', false);
         $this->post($path, ['next' => 'https://evil.example'])->assertRedirect('/entrar');
     }
 

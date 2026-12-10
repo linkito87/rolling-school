@@ -54,7 +54,8 @@ class AuthController extends Controller
     {
         $email = session('otp_email');
         if (! $email) {
-            return redirect('/entrar');
+            // Un segundo envío del mismo código (doble toque): si ya está dentro, a su app.
+            return Auth::check() ? $this->login->enter() : redirect('/entrar');
         }
         [$ok, $error] = $this->login->verifyOtp($email, (string) $request->input('code'));
         if (! $ok) {
@@ -68,7 +69,7 @@ class AuthController extends Controller
         session(['confirmed_at' => time()]);
         Audit::log('login.otp', $email, null, $user->id);
 
-        return $this->login->redirectAfterLogin();
+        return $this->login->enter();
     }
 
     public function resendCode(Request $request)
@@ -102,7 +103,7 @@ class AuthController extends Controller
             session()->put('next', $next);
         }
 
-        return $this->login->redirectAfterLogin();
+        return $this->login->enter();
     }
 
     public function stopImpersonating()

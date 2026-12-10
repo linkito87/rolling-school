@@ -64,7 +64,8 @@ class AccessTest extends TestCase
         // El GET solo enseña un botón (los antivirus del correo abren los enlaces).
         $this->get($path)->assertOk()->assertSee('Entrar');
         $this->assertGuest();
-        $this->post($path)->assertRedirect('/app');
+        // Entra con una página de paso (no una redirección) que lleva sola a la app.
+        $this->post($path)->assertOk()->assertSee('Entrando…')->assertSee('url=/app', false)->assertSee('href="/app"', false);
         $this->assertAuthenticatedAs($this->family);
 
         auth()->logout();

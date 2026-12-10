@@ -29,11 +29,29 @@
   };
 
   /* ---------- Código OTP: solo cifras y envío automático ---------- */
+  // Se envía una sola vez: un segundo envío (el autorrelleno del móvil, o tocar «Entrar» mientras carga)
+  // cancela el primero y deja al navegador sin la sesión recién creada.
   var otp = $('[data-otp-form] .otp');
   if (otp) {
+    var otpSent = false;
+    var otpBusy = function () {
+      otpSent = true;
+      otp.readOnly = true;
+      var btn = otp.form.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Entrando…'; }
+    };
+    otp.form.addEventListener('submit', function (e) {
+      if (otpSent) { e.preventDefault(); return; }
+      otpBusy();
+    });
     otp.addEventListener('input', function () {
+      if (otpSent) { return; }
       otp.value = otp.value.replace(/\D/g, '').slice(0, 6);
-      if (otp.value.length === 6) { otp.form.submit(); }
+      if (otp.value.length === 6) { otpBusy(); otp.form.submit(); }
+    });
+    // Al volver atrás desde la app, el navegador puede enseñar esta página tal como quedó.
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted && otpSent) { location.reload(); }
     });
   }
 

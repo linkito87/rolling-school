@@ -8,6 +8,7 @@ use App\Http\Controllers\PublicController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\TermsController;
 use App\Http\Controllers\WelcomeController;
+use App\Http\Middleware\SiteLock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -18,7 +19,8 @@ Route::post('/acceso', function (Request $request) {
     }
     $request->session()->put('site_unlocked', true);
 
-    return redirect(safe_next($request->input('next'), '/'));
+    // Una página (no una redirección) para que el navegador guarde la cookie antes de seguir.
+    return go_to(safe_next($request->input('next'), '/'), 'Abriendo…')->withCookie(SiteLock::cookie());
 })->middleware('throttle:10,1');
 
 /* Web pública e inscripción */

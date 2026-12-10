@@ -7,6 +7,7 @@ use App\Mail\OtpMail;
 use App\Models\OtpCode;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -125,9 +126,20 @@ class LoginService
     /** Tras iniciar sesión: al destino pedido o a la app que corresponde a su rol. */
     public function redirectAfterLogin(): RedirectResponse
     {
+        return redirect($this->landing());
+    }
+
+    /** Recién iniciada la sesión: página de paso que guarda las cookies y lleva al destino (ver go_to()). */
+    public function enter(): Response
+    {
+        return go_to($this->landing());
+    }
+
+    private function landing(): string
+    {
         $user = Auth::user();
         $default = $user->isAdmin() ? '/admin' : ($user->role === 'monitor' ? '/monitor' : '/app');
 
-        return redirect(safe_next(session()->pull('next'), $default));
+        return safe_next(session()->pull('next'), $default);
     }
 }

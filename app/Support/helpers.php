@@ -1,6 +1,7 @@
 <?php
 
 use Carbon\CarbonInterface;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 const DAY_NAMES = [1 => 'Lunes', 2 => 'Martes', 3 => 'Miércoles', 4 => 'Jueves', 5 => 'Viernes', 6 => 'Sábado', 7 => 'Domingo'];
@@ -60,6 +61,17 @@ function safe_next(?string $next, string $default = '/app'): string
     }
 
     return $default;
+}
+
+/**
+ * Página de paso tras entrar (login o contraseña de acceso): responde 200 con las cookies nuevas y
+ * lleva sola al destino. Una redirección con cookies recién puestas se pierde en algunos móviles.
+ */
+function go_to(string $url, string $title = 'Entrando…'): Response
+{
+    return response()->view('go', ['url' => $url, 'title' => $title])
+        ->header('Cache-Control', 'no-store')
+        ->header('X-Robots-Tag', 'noindex, nofollow');
 }
 
 /** Asset estático con versión para invalidar caché. */

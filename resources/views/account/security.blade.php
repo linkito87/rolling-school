@@ -17,7 +17,7 @@
   @forelse ($keys as $k)
     <div class="keyrow">
       <div><strong>{{ $k->name }}</strong><small class="muted">Creada el {{ fmt_date($k->created_at) }}{{ $k->last_used_at ? ' · usada por última vez el '.fmt_date($k->last_used_at) : ' · sin usar todavía' }}</small></div>
-      <form method="post" action="/cuenta/passkeys/{{ $k->id }}/borrar" data-confirm="¿Quitar la passkey «{{ $k->name }}»? Ya no podrás entrar con ella.">@csrf<button class="btn btn--ghost btn--sm" type="submit">Quitar</button></form>
+      <form method="post" action="/cuenta/passkeys/{{ $k->id }}/borrar" data-confirm-title="¿Quitar la passkey «{{ $k->name }}»?" data-confirm="Ya no podrás entrar con ella." data-confirm-ok="Quitar passkey">@csrf<button class="btn btn--ghost btn--sm" type="submit">Quitar</button></form>
     </div>
   @empty
     <p class="muted">Todavía no tienes ninguna.</p>

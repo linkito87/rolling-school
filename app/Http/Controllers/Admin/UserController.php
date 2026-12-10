@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ClassGroup;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class UserController extends Controller
         $data['email'] = User::normalizeEmail($data['email']);
         $user->update($data);
 
-        return back()->with('ok', 'Titular guardado.');
+        return back()->with('ok', 'Cuenta guardada.');
     }
 
     public function team()
@@ -61,5 +62,21 @@ class UserController extends Controller
         Audit::log('team.role', $user->email, $old.' → '.$role);
 
         return back()->with('ok', 'Rol actualizado.');
+    }
+
+    /** Quitar del equipo: deja de ser monitor/admin (su cuenta y su historial se conservan). */
+    public function removeMember(Request $request, User $user)
+    {
+        if ($user->isSuperAdmin() || in_array($user->email, config('school.admins'), true)) {
+            return back()->with('error', 'Esta persona es administradora fija y no se puede quitar desde aquí.');
+        }
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'No puedes quitarte a ti mismo del equipo.');
+        }
+        $groups = ClassGroup::where('monitor_id', $user->id)->update(['monitor_id' => null]);
+        $user->update(['role' => 'member']);
+        Audit::log('team.remove', $user->email, $groups ? $groups.' clases sin monitor' : null);
+
+        return back()->with('ok', $user->displayName().' ya no está en el equipo.'.($groups ? ' Asigna monitor a sus '.$groups.' clases.' : ''));
     }
 }

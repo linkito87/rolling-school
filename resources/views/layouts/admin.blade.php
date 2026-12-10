@@ -2,7 +2,7 @@
 $path = '/'.trim(request()->path(), '/');
 $user = auth()->user();
 $alertCount = \App\Services\Alerts::count();
-$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases', '/admin/calendario' => 'Calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y niveles'];
+$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases y calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y niveles'];
 if ($user->isSuperAdmin()) { $nav += ['/admin/configuracion' => 'Configuración', '/admin/actividad' => 'Actividad']; }
 $nav += ['/monitor' => 'Pasar lista'];
 $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_starts_with($path, $href) || ($href === '/admin/alumnos' && str_starts_with($path, '/admin/titulares')));
@@ -38,6 +38,7 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
   </div>
 </aside>
 <main class="adm__main">
+  @if (\App\Support\TestMode::on())<div class="testbar" role="status"><strong>Modo test</strong> Los emails a alumnos y familias no se envían: llegan a {{ config('school.superadmin') }}.</div>@endif
   @include('partials.flash')
   @yield('content')
 </main>

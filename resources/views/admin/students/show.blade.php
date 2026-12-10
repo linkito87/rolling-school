@@ -12,9 +12,10 @@
       <span class="tag">{{ modality_label($student->modality) }}</span>
       <span class="tag">{{ $student->level?->name ?? 'Sin nivel' }}</span>
       @if ($student->isMinor())<span class="tag tag--dark">Menor · {{ $student->age() }} años</span>@elseif ($student->age() !== null)<span class="tag">{{ $student->age() }} años</span>@endif
+      @foreach ($student->tags ?? [] as $t)<span class="tag tag--label">{{ $t }}</span>@endforeach
     </div>
   </div>
-  <a class="btn btn--sm btn--ghost" href="/admin/titulares/{{ $student->guardian_id }}">Titular: {{ $student->guardian->displayName() }}</a>
+  <a class="btn btn--sm btn--ghost" href="/admin/titulares/{{ $student->guardian_id }}">Cuenta: {{ $student->guardian->email }}</a>
 </div>
 
 <div class="adm__grid">
@@ -41,7 +42,7 @@
               @endif
             @endforeach
           </div>
-          <label class="switch mt-s"><input type="checkbox" name="notify" value="1" checked> Avisar al titular por email</label>
+          <label class="switch mt-s"><input type="checkbox" name="notify" value="1" checked> Avisar por email</label>
           <div class="actions"><button class="btn btn--sm" type="submit">Guardar prueba</button></div>
         </form>
         @if ($student->trialSession)
@@ -69,7 +70,7 @@
             </label>
           @endforeach
         </div>
-        <label class="switch mt-s"><input type="checkbox" name="notify" value="1" @checked($student->status !== 'active')> Avisar al titular por email</label>
+        <label class="switch mt-s"><input type="checkbox" name="notify" value="1" @checked($student->status !== 'active')> Avisar por email</label>
         <div class="actions"><button class="btn btn--sm" type="submit">Guardar nivel y grupo</button></div>
         @if ($student->status === 'trial' && $sub?->status !== 'active')<p class="small muted mt-s">El alumno pasará a activo cuando su suscripción esté pagada.</p>@endif
       </form>
@@ -88,6 +89,7 @@
           <label class="field"><span>Email del alumno</span><input type="email" name="email" value="{{ $student->email }}"></label>
           <label class="field"><span>Teléfono del alumno</span><input type="text" name="phone" value="{{ $student->phone }}"></label>
         </div>
+        @include('admin.students._more', ['s' => $student])
         <input type="hidden" name="level_id" value="{{ $student->level_id }}">
         <label class="field"><span>Salud / alergias</span><textarea name="health_notes" rows="2">{{ $student->health_notes }}</textarea></label>
         <label class="field"><span>Notas internas</span><textarea name="notes" rows="2">{{ $student->notes }}</textarea></label>
@@ -169,13 +171,16 @@
     </section>
 
     <section class="card">
-      <h2 class="h3">Titular</h2>
-      <p><strong>{{ $student->guardian->displayName() }}</strong><br>{{ $student->guardian->email }}<br>{{ $student->guardian->phone }}</p>
+      <h2 class="h3">Cuenta de acceso</h2>
+      <p><strong>{{ $student->guardian->email }}</strong><br>{{ $student->guardian->phone }}</p>
+      @if ($student->contactName() || $student->contact_phone)
+        <p class="small"><span class="muted">Persona de contacto:</span> {{ $student->contactName() }}@if ($student->contact_phone) · <a href="tel:{{ $student->contact_phone }}">{{ $student->contact_phone }}</a>@endif</p>
+      @endif
       <p class="small">Tarjeta: {{ $student->guardian->cardLabel() }}</p>
       @if ($student->guardian->students->count() > 1)
         <p class="small">Otros alumnos: @foreach ($student->guardian->students->where('id', '!=', $student->id) as $o)<a href="/admin/alumnos/{{ $o->id }}">{{ $o->first_name }}</a>@if (! $loop->last), @endif @endforeach</p>
       @endif
-      <a class="btn btn--sm btn--ghost" href="/admin/alumnos/nuevo?titular={{ $student->guardian_id }}">+ Añadir otro alumno a este titular</a>
+      <a class="btn btn--sm btn--ghost" href="/admin/alumnos/nuevo?titular={{ $student->guardian_id }}">+ Añadir otro alumno a esta cuenta</a>
     </section>
 
     <section class="card adm__danger">
@@ -185,11 +190,12 @@
       @else
         <div class="actions">
           @if ($sub?->current_period_end)
-            <form method="post" action="/admin/alumnos/{{ $student->id }}/baja" data-confirm="¿Programar la baja al final del periodo pagado?">@csrf<input type="hidden" name="when" value="end"><button class="btn btn--sm btn--ghost" type="submit">Baja a fin de periodo</button></form>
+            <form method="post" action="/admin/alumnos/{{ $student->id }}/baja" data-confirm-title="¿Programar la baja?" data-confirm="Seguirá activo hasta el final del periodo pagado y después no se cobrarán más cuotas." data-confirm-ok="Programar baja">@csrf<input type="hidden" name="when" value="end"><button class="btn btn--sm btn--ghost" type="submit">Baja a fin de periodo</button></form>
           @endif
-          <form method="post" action="/admin/alumnos/{{ $student->id }}/baja" data-confirm="¿Dar de baja ahora? Se quitará de sus grupos y no se cobrarán más cuotas.">@csrf<input type="hidden" name="when" value="now"><button class="btn btn--sm btn--danger btn--ghost" type="submit">Baja inmediata</button></form>
+          <form method="post" action="/admin/alumnos/{{ $student->id }}/baja" data-confirm-title="¿Dar de baja ahora?" data-confirm="Se quitará de sus grupos y no se cobrarán más cuotas." data-confirm-ok="Dar de baja">@csrf<input type="hidden" name="when" value="now"><button class="btn btn--sm btn--danger btn--ghost" type="submit">Baja inmediata</button></form>
         </div>
       @endif
+      <form method="post" action="/admin/alumnos/{{ $student->id }}/eliminar" class="mt-s" data-confirm-title="¿Eliminar a {{ $student->fullName() }}?" data-confirm="Desaparecerá de los listados y no se le cobrará más. Sus pagos, recibos y asistencia se conservan." data-confirm-ok="Eliminar alumno">@csrf<button class="link link--danger" type="submit">Eliminar alumno</button></form>
     </section>
   </div>
 </div>

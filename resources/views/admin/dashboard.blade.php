@@ -114,7 +114,7 @@
     <section class="card">
       <h2 class="h3">Cobros automáticos</h2>
       <p class="small">Se ejecutan solos cada día a las 9:00 (tarea programada de Plesk). Cobran las cuotas cuyo día de cobro ya ha llegado y reintentan las fallidas cada {{ config('school.retry_after_days') }} días.</p>
-      <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Ejecutar ahora los cobros pendientes?">@csrf<button class="btn btn--sm btn--ghost" type="submit">Ejecutar ahora</button></form>
+      <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Ejecutar ahora los cobros pendientes?" data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">Ejecutar ahora</button></form>
     </section>
   </div>
 </div>

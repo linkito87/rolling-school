@@ -7,7 +7,7 @@
 </div>
 
 <form class="filters" method="get">
-  <input type="search" name="q" value="{{ request('q') }}" placeholder="Nº de recibo, titular…">
+  <input type="search" name="q" value="{{ request('q') }}" placeholder="Nº de recibo, cuenta…">
   <select name="estado" data-autosubmit><option value="">Todos los estados</option>@foreach (\App\Models\Payment::STATUSES as $k => $v)<option value="{{ $k }}" @selected(request('estado') === $k)>{{ $v }}</option>@endforeach</select>
   <select name="tipo" data-autosubmit><option value="">Todos los tipos</option>@foreach (\App\Models\Payment::KINDS as $k => $v)<option value="{{ $k }}" @selected(request('tipo') === $k)>{{ $v }}</option>@endforeach</select>
   <label class="filters__date">Mes <input type="month" name="mes" value="{{ request('mes') }}" data-autosubmit></label>
@@ -17,7 +17,7 @@
 <div class="card">
   <div class="tablewrap">
     <table class="table">
-      <thead><tr><th>Fecha</th><th>Titular</th><th>Concepto</th><th>Tipo</th><th>Estado</th><th class="num">Importe</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th>Tipo</th><th>Estado</th><th class="num">Importe</th></tr></thead>
       <tbody>
         @forelse ($payments as $p)
           <tr>

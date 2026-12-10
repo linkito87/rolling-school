@@ -74,6 +74,10 @@ class SecurityController extends Controller
 
     public function confirmForm(Request $request)
     {
+        if ($request->filled('next')) {
+            session(['confirm_next' => safe_next($request->query('next'), '/app')]);
+        }
+
         return view('account.confirm', [
             'title' => 'Confirma que eres tú', 'user' => $request->user(),
             'hasPasskey' => $request->user()->passkeys()->exists(), 'codeSent' => (bool) session('confirm_code_sent'),

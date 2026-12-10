@@ -64,7 +64,7 @@
             @elseif ($x['kind'] === 'recovery')
               <span class="tag tag--recovery">Recuperación</span>
               @if ($changeable)
-                <form method="post" action="/app/recuperar/{{ $x['absence']->id }}/anular" data-confirm="¿Anular esta recuperación? Podrás elegir otra clase.">@csrf<button class="link small" type="submit">Anular</button></form>
+                <form method="post" action="/app/recuperar/{{ $x['absence']->id }}/anular" data-confirm-title="¿Anular esta recuperación?" data-confirm="Podrás elegir otra clase para recuperar." data-confirm-ok="Anular recuperación">@csrf<button class="link small" type="submit">Anular</button></form>
               @endif
             @elseif ($x['absence'])
               <span class="tag">Avisado</span>
@@ -72,7 +72,7 @@
                 <form method="post" action="/app/ausencias/{{ $x['absence']->id }}/deshacer">@csrf<button class="link small" type="submit">Sí que iré</button></form>
               @endif
             @elseif ($changeable && $a['used'] < $limit)
-              <form method="post" action="/app/clases/{{ $s->id }}/cancelar" data-confirm="¿Avisar de que {{ $s->first_name }} no irá el {{ fmt_day($x['date']) }}? Podrás recuperarla en otra clase durante un mes.">
+              <form method="post" action="/app/clases/{{ $s->id }}/cancelar" data-confirm-title="¿{{ $s->first_name }} no irá el {{ fmt_day($x['date']) }}?" data-confirm="Podrás recuperarla en otra clase durante un mes." data-confirm-ok="Avisar de que no va" data-confirm-tone="neutral">
                 @csrf
                 <input type="hidden" name="group" value="{{ $x['group']->id }}">
                 <input type="hidden" name="date" value="{{ $x['date']->toDateString() }}">

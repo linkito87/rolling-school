@@ -20,6 +20,8 @@ class AuditLog extends Model
         'session.cancel' => 'Cancela una clase', 'session.restore' => 'Reactiva una clase',
         'group.disable' => 'Desactiva una clase', 'group.enable' => 'Activa una clase',
         'holiday.add' => 'Añade festivo', 'holiday.remove' => 'Quita festivo',
+        'level.remove' => 'Elimina un nivel', 'group.remove' => 'Elimina una clase', 'student.remove' => 'Elimina un alumno',
+        'team.remove' => 'Quita del equipo', 'import' => 'Importa alumnos',
     ];
 
     public function user(): BelongsTo

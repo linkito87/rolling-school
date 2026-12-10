@@ -43,7 +43,7 @@ class ClassSession extends Model
 
     public function group(): BelongsTo
     {
-        return $this->belongsTo(ClassGroup::class, 'class_group_id');
+        return $this->belongsTo(ClassGroup::class, 'class_group_id')->withTrashed();
     }
 
     public function attendances(): HasMany

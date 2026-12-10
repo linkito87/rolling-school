@@ -5,7 +5,7 @@
   <h1 class="h1">Cuotas</h1>
   <div class="actions">
     <a class="btn btn--ghost" href="/admin/cuotas?export=xlsx">Excel de cuotas</a>
-    <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Cobrar ahora todas las cuotas vencidas y reintentar las rechazadas?">@csrf<button class="btn" type="submit">Cobrar vencidas ahora</button></form>
+    <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Cobrar ahora todas las cuotas vencidas y reintentar las rechazadas?" data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn" type="submit">Cobrar vencidas ahora</button></form>
   </div>
 </div>
 
@@ -21,7 +21,7 @@
   <p class="small muted">Su día de cobro ya ha pasado y todavía no se ha generado el cobro. Normalmente lo hace sola la tarea diaria de las 9:00; si aparecen aquí, pulsa «Cobrar vencidas ahora».</p>
   @if ($unprocessed->count())
   <div class="tablewrap"><table class="table">
-    <thead><tr><th>Día de cobro</th><th>Alumno</th><th>Titular</th><th>Plan</th><th>Tarjeta</th><th class="num">Cuota</th></tr></thead>
+    <thead><tr><th>Día de cobro</th><th>Alumno</th><th>Cuenta</th><th>Plan</th><th>Tarjeta</th><th class="num">Cuota</th></tr></thead>
     <tbody>
       @foreach ($unprocessed as $s)
         <tr>
@@ -51,10 +51,10 @@
       </div>
       <div class="feerow__act">
         @if ($p->user->hasCard())
-          <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar" data-confirm="¿Cobrar {{ money($p->amount_cents) }} a la tarjeta {{ $p->user->cardLabel() }}?">@csrf<button class="btn btn--sm" type="submit">Cobrar</button></form>
+          <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar" data-confirm="¿Cobrar {{ money($p->amount_cents) }} a la tarjeta {{ $p->user->cardLabel() }}?" data-confirm-ok="Cobrar" data-confirm-tone="neutral">@csrf<button class="btn btn--sm" type="submit">Cobrar</button></form>
         @endif
         <form method="post" action="/admin/pagos/{{ $p->id }}/reenviar">@csrf<button class="btn btn--sm btn--ghost" type="submit">Reenviar enlace</button></form>
-        <form method="post" action="/admin/pagos/{{ $p->id }}/pagado" class="inline-form" data-confirm="¿Confirmas que has cobrado {{ money($p->amount_cents) }} en mano?">@csrf
+        <form method="post" action="/admin/pagos/{{ $p->id }}/pagado" class="inline-form" data-confirm="¿Confirmas que has cobrado {{ money($p->amount_cents) }} en mano?" data-confirm-ok="Sí, cobrado" data-confirm-tone="neutral">@csrf
           <select name="method" aria-label="Cómo ha pagado" style="width:auto">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}">{{ ucfirst($m) }}</option>@endforeach</select>
           <button class="btn btn--sm btn--ghost" type="submit">Cobrado</button></form>
         @if ($p->status === 'failed')<form method="post" action="/admin/pagos/{{ $p->id }}/pendiente">@csrf<button class="btn btn--sm btn--ghost" type="submit" title="Deja de reintentar con la tarjeta">Dejar pendiente</button></form>@endif
@@ -73,7 +73,7 @@
   @endif
   @if ($upcoming->count())
   <div class="tablewrap"><table class="table">
-    <thead><tr><th>Alumno</th><th>Titular</th><th>Plan</th><th>Tarjeta</th><th class="num">Cuota</th></tr></thead>
+    <thead><tr><th>Alumno</th><th>Cuenta</th><th>Plan</th><th>Tarjeta</th><th class="num">Cuota</th></tr></thead>
     <tbody>
       @foreach ($upcoming as $s)
         <tr>

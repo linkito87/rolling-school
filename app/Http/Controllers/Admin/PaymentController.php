@@ -25,7 +25,7 @@ class PaymentController extends Controller
                 ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%$v%")->orWhere('name', 'like', "%$v%"))))
             ->latest('id');
         if ($request->query('export') === 'xlsx') {
-            return Xlsx::download('pagos', ['number' => 'Recibo', 'created' => 'Creado', 'paid' => 'Pagado', 'name' => 'Titular', 'email' => 'Email',
+            return Xlsx::download('pagos', ['number' => 'Recibo', 'created' => 'Creado', 'paid' => 'Pagado', 'name' => 'Cuenta', 'email' => 'Email',
                 'tax_id' => 'NIF', 'concept' => 'Concepto', 'kind' => 'Tipo', 'status' => 'Estado', 'method' => 'Método', 'error' => 'Motivo',
                 'amount_eur' => 'Importe'], $payments->get()->map(fn (Payment $p) => [
                     'number' => $p->number, 'created' => $p->created_at, 'paid' => $p->paid_at, 'name' => $p->user->displayName(),

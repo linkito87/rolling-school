@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Level;
 use App\Models\Price;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 
 class SettingsController extends Controller
@@ -42,11 +43,6 @@ class SettingsController extends Controller
             if (! $level) {
                 continue;
             }
-            if (! empty($row['delete'])) {
-                $level->delete();
-
-                continue;
-            }
             $level->update(['name' => mb_substr(trim((string) ($row['name'] ?? $level->name)), 0, 60) ?: $level->name, 'position' => (int) ($row['position'] ?? 0)]);
         }
         if ($name = trim((string) $request->input('new'))) {
@@ -54,5 +50,13 @@ class SettingsController extends Controller
         }
 
         return back()->with('ok', 'Niveles guardados.');
+    }
+
+    public function destroyLevel(Level $level)
+    {
+        $level->delete();
+        Audit::log('level.remove', $level->name);
+
+        return back()->with('ok', 'Nivel «'.$level->name.'» eliminado.');
     }
 }

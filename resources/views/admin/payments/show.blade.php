@@ -16,7 +16,7 @@
       <div class="receipt__total"><span>Total</span><span>{{ money($payment->amount_cents) }}</span></div>
     </div>
     <dl class="dl">
-      <dt>Titular</dt><dd><a href="/admin/titulares/{{ $payment->user_id }}">{{ $payment->user->displayName() }}</a> · {{ $payment->user->email }}</dd>
+      <dt>Cuenta</dt><dd><a href="/admin/titulares/{{ $payment->user_id }}">{{ $payment->user->displayName() }}</a> · {{ $payment->user->email }}</dd>
       <dt>Creado</dt><dd>{{ fmt_date($payment->created_at, true) }}</dd>
       <dt>Pagado</dt><dd>{{ fmt_date($payment->paid_at, true) }}{{ $payment->method ? ' · '.$payment->method : '' }}</dd>
       <dt>Intentos</dt><dd>{{ $payment->attempts }}{{ $payment->last_attempt_at ? ' · último '.fmt_date($payment->last_attempt_at, true) : '' }}</dd>
@@ -31,9 +31,9 @@
     @if ($payment->isOpen())
       <div class="stack">
         @if ($payment->user->hasCard())
-          <form method="post" action="/admin/pagos/{{ $payment->id }}/cobrar" data-confirm="¿Cobrar {{ money($payment->amount_cents) }} con la tarjeta {{ $payment->user->cardLabel() }}?">@csrf<button class="btn btn--block" type="submit">Cobrar con tarjeta ({{ $payment->user->cardLabel() }})</button></form>
+          <form method="post" action="/admin/pagos/{{ $payment->id }}/cobrar" data-confirm="¿Cobrar {{ money($payment->amount_cents) }} con la tarjeta {{ $payment->user->cardLabel() }}?" data-confirm-ok="Cobrar" data-confirm-tone="neutral">@csrf<button class="btn btn--block" type="submit">Cobrar con tarjeta ({{ $payment->user->cardLabel() }})</button></form>
         @endif
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/pagado" class="paycash" data-confirm="¿Confirmas que has cobrado {{ money($payment->amount_cents) }} en mano?">
+        <form method="post" action="/admin/pagos/{{ $payment->id }}/pagado" class="paycash" data-confirm="¿Confirmas que has cobrado {{ money($payment->amount_cents) }} en mano?" data-confirm-ok="Sí, cobrado" data-confirm-tone="neutral">
           @csrf
           <label class="field"><span>Cobrar en mano</span>
             <select name="method">@foreach (\App\Services\Billing::MANUAL_METHODS as $m)<option value="{{ $m }}">{{ ucfirst($m) }}</option>@endforeach</select></label>
@@ -41,9 +41,9 @@
         </form>
         <form method="post" action="/admin/pagos/{{ $payment->id }}/reenviar">@csrf<button class="btn btn--ghost btn--block" type="submit">Enviar enlace de pago por email</button></form>
         @if ($payment->status === 'failed')
-          <form method="post" action="/admin/pagos/{{ $payment->id }}/pendiente" data-confirm="Dejará de reintentarse con la tarjeta y quedará pendiente de pago. ¿Seguir?">@csrf<button class="btn btn--ghost btn--block" type="submit">Dejar pendiente de pago</button></form>
+          <form method="post" action="/admin/pagos/{{ $payment->id }}/pendiente" data-confirm-title="¿Dejar pendiente de pago?" data-confirm="Dejará de reintentarse con la tarjeta." data-confirm-ok="Dejar pendiente" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--block" type="submit">Dejar pendiente de pago</button></form>
         @endif
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/anular" data-confirm="¿Anular este cobro? No se cobrará.">@csrf<button class="link link--danger" type="submit">Anular cobro</button></form>
+        <form method="post" action="/admin/pagos/{{ $payment->id }}/anular" data-confirm-title="¿Anular este cobro?" data-confirm="No se cobrará." data-confirm-ok="Anular cobro">@csrf<button class="link link--danger" type="submit">Anular cobro</button></form>
       </div>
       <p class="small muted mt-s">Enlace de pago: <code style="overflow-wrap:anywhere">{{ $payment->payUrl() }}</code></p>
     @elseif ($payment->refundable() > 0)

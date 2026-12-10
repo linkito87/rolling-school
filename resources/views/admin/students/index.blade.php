@@ -5,13 +5,14 @@
   <h1 class="h1">Alumnos</h1>
   <div class="actions">
     <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Excel de alumnos</a>
-    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Excel de titulares</a>
+    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Excel de cuentas</a>
+    <a class="btn btn--ghost" href="/admin/alumnos/importar">Importar</a>
     <a class="btn" href="/admin/alumnos/nuevo">Nueva alta</a>
   </div>
 </div>
 
 <form class="filters" method="get">
-  <input type="search" name="q" value="{{ request('q') }}" placeholder="Nombre, email del titular…">
+  <input type="search" name="q" value="{{ request('q') }}" placeholder="Nombre, email de la cuenta…">
   <select name="estado" data-autosubmit>
     <option value="">Todos los estados</option>
     @foreach (\App\Models\Student::STATUSES as $k => $v)<option value="{{ $k }}" @selected(request('estado') === $k)>{{ $v }}</option>@endforeach
@@ -34,6 +35,12 @@
     <option value="none" @selected(request('grupo') === 'none')>Sin clase asignada</option>
     @foreach ($groups as $g)<option value="{{ $g->id }}" @selected(request('grupo') == $g->id)>{{ DAY_SHORT[$g->weekday] }} {{ substr($g->starts_at, 0, 5) }} · {{ modality_label($g->modality) }} {{ $g->level?->name }}</option>@endforeach
   </select>
+  @if ($tags->isNotEmpty())
+  <select name="etiqueta" data-autosubmit aria-label="Etiqueta">
+    <option value="">Etiqueta</option>
+    @foreach ($tags as $t)<option value="{{ $t }}" @selected(request('etiqueta') === $t)>{{ $t }}</option>@endforeach
+  </select>
+  @endif
   <select name="plan" data-autosubmit>
     <option value="">Pago</option>
     @foreach (config('school.period_labels') as $k => $v)<option value="{{ $k }}" @selected(request('plan') === $k)>{{ $v }}</option>@endforeach
@@ -60,17 +67,24 @@
     <button class="btn" type="submit">Buscar</button>
   </div>
 </form>
+@if (session('import_skipped'))
+<details class="card imp__skipped">
+  <summary>{{ count(session('import_skipped')) }} {{ count(session('import_skipped')) === 1 ? 'fila no se importó' : 'filas no se importaron' }}</summary>
+  <ul class="small">@foreach (session('import_skipped') as $m)<li>{{ $m }}</li>@endforeach</ul>
+</details>
+@endif
+
 <div class="listmeta"><span>{{ $students->total() }} {{ $students->total() === 1 ? 'alumno' : 'alumnos' }}</span></div>
 
 <div class="card">
   <div class="tablewrap">
     <table class="table">
-      <thead><tr><th>Alumno</th><th>Titular</th><th>Modalidad · nivel</th><th>Clases</th><th>Estado</th><th>Suscripción</th><th class="num">Cuota</th></tr></thead>
+      <thead><tr><th>Alumno</th><th>Cuenta</th><th>Modalidad · nivel</th><th>Clases</th><th>Estado</th><th>Suscripción</th><th class="num">Cuota</th></tr></thead>
       <tbody>
         @forelse ($students as $s)
           <tr>
-            <td><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ $s->age() !== null ? $s->age().' años' : '' }}{{ $s->isMinor() ? ' · menor' : '' }}</small></td>
-            <td><a href="/admin/titulares/{{ $s->guardian_id }}">{{ $s->guardian->displayName() }}</a><small>{{ $s->guardian->email }}</small></td>
+            <td><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ $s->age() !== null ? $s->age().' años' : '' }}{{ $s->isMinor() ? ' · menor' : '' }}@foreach ($s->tags ?? [] as $t) <span class="tag tag--label tag--xs">{{ $t }}</span>@endforeach</small></td>
+            <td><a href="/admin/titulares/{{ $s->guardian_id }}">{{ $s->guardian->email }}</a><small>{{ $s->guardian->phone }}</small></td>
             <td>{{ modality_label($s->modality) }}<small>{{ $s->level?->name ?? 'Sin nivel' }}</small></td>
             <td>@forelse ($s->groups as $g)<small>{{ DAY_SHORT[$g->weekday] }} {{ substr($g->starts_at, 0, 5) }}</small>@empty<small>—</small>@endforelse</td>
             <td><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span></td>

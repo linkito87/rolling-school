@@ -6,7 +6,7 @@
   <section class="card">
     <h2 class="h3">Monitores y administradores</h2>
     <div class="tablewrap"><table class="table">
-      <thead><tr><th>Persona</th><th>Clases</th><th>Rol</th></tr></thead>
+      <thead><tr><th>Persona</th><th>Clases</th><th>Rol</th><th></th></tr></thead>
       <tbody>
         @forelse ($team as $m)
           <tr>
@@ -17,13 +17,18 @@
                 <span class="tag tag--dark">{{ $m->roleLabel() }}</span>
               @else
               <form method="post" action="/admin/equipo/{{ $m->id }}/rol" class="inline-form">@csrf
-                <select name="role" data-autosubmit>@foreach (\App\Models\User::ROLES as $k => $v)<option value="{{ $k }}" @selected($m->role === $k)>{{ $k === 'member' ? 'Quitar del equipo' : $v }}</option>@endforeach</select>
+                <select name="role" data-autosubmit aria-label="Rol">@foreach (['monitor' => 'Monitor', 'admin' => 'Administrador'] as $k => $v)<option value="{{ $k }}" @selected($m->role === $k)>{{ $v }}</option>@endforeach</select>
               </form>
               @endif
             </td>
+            <td class="t-right">
+              @unless ($m->isSuperAdmin() || in_array($m->email, config('school.admins'), true) || $m->id === auth()->id())
+                <form method="post" action="/admin/equipo/{{ $m->id }}/quitar" data-confirm-title="¿Quitar a {{ $m->displayName() }} del equipo?" data-confirm="{{ $m->class_groups_count ? 'Sus '.$m->class_groups_count.' clases se quedarán sin monitor. ' : '' }}Ya no podrá entrar al panel ni pasar lista. Puedes volver a añadirle cuando quieras." data-confirm-ok="Quitar del equipo">@csrf<button class="link link--danger" type="submit">Quitar</button></form>
+              @endunless
+            </td>
           </tr>
         @empty
-          <tr><td colspan="3" class="muted">Todavía no hay nadie en el equipo.</td></tr>
+          <tr><td colspan="4" class="muted">Todavía no hay nadie en el equipo.</td></tr>
         @endforelse
       </tbody>
     </table></div>

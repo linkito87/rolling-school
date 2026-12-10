@@ -42,7 +42,7 @@ class FeeController extends Controller
                     'estado' => 'Programado', 'tarjeta' => $s->student->guardian->hasCard(), 'importe_eur' => $s->amount_cents / 100];
             }
 
-            return Xlsx::download('cuotas', ['tipo' => 'Situación', 'fecha' => 'Fecha', 'titular' => 'Titular', 'email' => 'Email',
+            return Xlsx::download('cuotas', ['tipo' => 'Situación', 'fecha' => 'Fecha', 'titular' => 'Cuenta', 'email' => 'Email',
                 'concepto' => 'Concepto', 'estado' => 'Estado', 'tarjeta' => 'Tarjeta guardada', 'importe_eur' => 'Importe'], $rows);
         }
 

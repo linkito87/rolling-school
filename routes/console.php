@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Billing;
+use App\Services\TeamNotifier;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -10,7 +11,7 @@ Artisan::command('billing:run', function (Billing $billing) {
 })->purpose('Cobra las cuotas vencidas (día de cobro) y reintenta las fallidas');
 
 Artisan::command('school:digest', function () {
-    $this->info(\App\Services\TeamNotifier::digest() ? 'Resumen enviado.' : 'Nada que enviar.');
+    $this->info(TeamNotifier::digest() ? 'Resumen enviado.' : 'Nada que enviar.');
 })->purpose('Envía al equipo el resumen diario de avisos');
 
 // Plesk: tarea programada cada minuto con «php artisan schedule:run», o una vez al día con «php artisan billing:run».

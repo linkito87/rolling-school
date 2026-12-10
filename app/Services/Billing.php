@@ -310,7 +310,7 @@ class Billing
         Subscription::whereNotNull('ends_on')->whereDate('ends_on', '<', $today)->where('status', '!=', 'cancelled')
             ->with('student')->get()->each(fn (Subscription $s) => $this->cancel($s->student));
 
-        $due = Subscription::whereIn('status', ['active'])->whereNotNull('next_charge_on')
+        $due = Subscription::whereIn('status', ['active'])->whereNotNull('next_charge_on')->whereHas('student')
             ->whereDate('next_charge_on', '<=', $today)->with('student')->get()
             ->filter(fn (Subscription $s) => $s->student && $s->student->status !== 'cancelled');
 

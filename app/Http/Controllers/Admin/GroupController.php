@@ -5,11 +5,15 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
+use App\Models\Holiday;
 use App\Models\Level;
 use App\Models\User;
 use App\Services\Calendar;
+use App\Services\Schedule;
+use App\Support\Audit;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class GroupController extends Controller
@@ -29,7 +33,21 @@ class GroupController extends Controller
                 ]));
         }
 
-        return view('admin.groups.index', ['title' => 'Clases', 'groups' => $groups, 'byDay' => $groups->groupBy('weekday')]);
+        $view = in_array($request->query('vista'), ['semana', 'mes', 'lista'], true) ? $request->query('vista') : 'semana';
+        $date = rescue(fn () => Carbon::parse((string) $request->query('fecha', today()->toDateString())), today(), false)->startOfDay();
+        $schedule = app(Schedule::class);
+        $modality = $request->query('modalidad') ?: null;
+
+        return view('admin.groups.index', [
+            'title' => 'Clases', 'view' => $view, 'date' => $date, 'groups' => $groups, 'byDay' => $groups->groupBy('weekday'),
+            'week' => $view === 'semana' ? $schedule->week($date, $modality) : null,
+            'month' => $view === 'mes' ? $schedule->month($date, $modality) : null,
+            'upcomingHolidays' => Holiday::where('ends_on', '>=', today()->toDateString())->orderBy('starts_on')->get(),
+            'cancelled' => ClassSession::where('cancelled', true)->whereNull('holiday_id')->where('date', '>=', today()->toDateString())
+                ->with('group.level')->orderBy('date')->limit(20)->get(),
+            'inactive' => ClassGroup::where('active', false)->with('level')->withCount('activeStudents')->orderBy('weekday')->get(),
+            'levels' => Level::ordered(), 'monitors' => User::whereIn('role', ['monitor', 'admin'])->orderBy('name')->get(),
+        ]);
     }
 
     private function form(ClassGroup $group)
@@ -74,6 +92,9 @@ class GroupController extends Controller
     public function store(Request $request)
     {
         $group = ClassGroup::create($this->validated($request) + ['active' => true]);
+        if ($request->filled('back')) {
+            return redirect(safe_next($request->input('back'), '/admin/clases'))->with('ok', 'Clase creada: '.$group->label().'.');
+        }
 
         return redirect('/admin/clases/'.$group->id)->with('ok', 'Clase creada.');
     }
@@ -91,6 +112,7 @@ class GroupController extends Controller
             return back()->with('error', 'Esta clase tiene alumnos: cámbialos de grupo o desactívala.');
         }
         $group->delete();
+        Audit::log('group.remove', $group->label());
 
         return redirect('/admin/clases')->with('ok', 'Clase eliminada.');
     }

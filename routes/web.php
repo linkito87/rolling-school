@@ -64,9 +64,10 @@ Route::middleware('auth')->prefix('app')->group(function () {
     Route::get('/pagos', [MemberController::class, 'payments']);
     Route::get('/recibo/{payment}', [MemberController::class, 'receipt'])->whereNumber('payment');
     Route::get('/perfil', [MemberController::class, 'profile']);
-    Route::post('/perfil', [MemberController::class, 'saveProfile']);
-    Route::post('/api/tarjeta', [MemberController::class, 'cardIntent'])->middleware('throttle:10,1');
-    Route::post('/api/tarjeta/confirmar', [MemberController::class, 'cardConfirm'])->middleware('throttle:10,1');
+    // Cambios en la cuenta: piden código (o passkey) si no se ha confirmado en los últimos minutos.
+    Route::post('/perfil', [MemberController::class, 'saveProfile'])->middleware('confirmed');
+    Route::post('/api/tarjeta', [MemberController::class, 'cardIntent'])->middleware(['throttle:10,1', 'confirmed']);
+    Route::post('/api/tarjeta/confirmar', [MemberController::class, 'cardConfirm'])->middleware(['throttle:10,1', 'confirmed']);
 });
 
 /* App del monitor (PWA) */
@@ -84,6 +85,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
 
     Route::get('/alumnos', [Admin\StudentController::class, 'index']);
     Route::get('/alumnos/nuevo', [Admin\StudentController::class, 'create']);
+    Route::get('/alumnos/importar', [Admin\ImportController::class, 'form']);
+    Route::get('/alumnos/importar/plantilla.xlsx', [Admin\ImportController::class, 'template']);
+    Route::post('/alumnos/importar', [Admin\ImportController::class, 'preview'])->middleware('throttle:20,1');
+    Route::post('/alumnos/importar/confirmar', [Admin\ImportController::class, 'store']);
     Route::post('/alumnos', [Admin\StudentController::class, 'store']);
     Route::get('/alumnos/{student}', [Admin\StudentController::class, 'show'])->whereNumber('student');
     Route::post('/alumnos/{student}', [Admin\StudentController::class, 'update'])->whereNumber('student');
@@ -91,12 +96,14 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/alumnos/{student}/grupos', [Admin\StudentController::class, 'groups'])->whereNumber('student');
     Route::post('/alumnos/{student}/suscripcion', [Admin\StudentController::class, 'subscription'])->whereNumber('student');
     Route::post('/alumnos/{student}/baja', [Admin\StudentController::class, 'cancel'])->whereNumber('student');
+    Route::post('/alumnos/{student}/eliminar', [Admin\StudentController::class, 'destroy'])->whereNumber('student');
     Route::post('/alumnos/{student}/reactivar', [Admin\StudentController::class, 'reactivate'])->whereNumber('student');
 
     Route::get('/titulares/{user}', [Admin\UserController::class, 'show'])->whereNumber('user');
     Route::post('/titulares/{user}', [Admin\UserController::class, 'update'])->whereNumber('user');
     Route::get('/equipo', [Admin\UserController::class, 'team']);
     Route::post('/equipo', [Admin\UserController::class, 'addMember']);
+    Route::post('/equipo/{user}/quitar', [Admin\UserController::class, 'removeMember'])->whereNumber('user');
     Route::post('/equipo/{user}/rol', [Admin\UserController::class, 'role'])->whereNumber('user');
 
     Route::get('/clases', [Admin\GroupController::class, 'index']);
@@ -129,6 +136,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
     Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
     Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);
+    Route::post('/ajustes/niveles/{level}/eliminar', [Admin\SettingsController::class, 'destroyLevel'])->whereNumber('level');
 
     Route::get('/cuotas', [Admin\FeeController::class, 'index']);
     Route::get('/exportar/asistencia', [Admin\ExportController::class, 'attendance']);

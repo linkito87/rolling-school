@@ -7,12 +7,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 class Student extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = ['guardian_id', 'is_self', 'first_name', 'last_name', 'birthdate', 'email', 'phone', 'modality',
-        'level_id', 'status', 'trial_session_id', 'notes', 'health_notes', 'image_consent'];
+        'level_id', 'status', 'trial_session_id', 'notes', 'health_notes', 'image_consent',
+        'document_type', 'document_number', 'gender', 'enrolled_on', 'contact_first_name', 'contact_last_name', 'contact_phone', 'tags', 'external_ref'];
+
+    public const DOCUMENTS = ['dni' => 'DNI', 'nie' => 'NIE', 'pasaporte' => 'Pasaporte', 'otro' => 'Otro'];
+
+    public const GENDERS = ['femenino' => 'Femenino', 'masculino' => 'Masculino', 'otro' => 'Otro'];
 
     public const STATUSES = [
         'pending_payment' => 'Pendiente de pago', 'trial' => 'Clase de prueba', 'active' => 'Activo', 'cancelled' => 'De baja',
@@ -20,7 +28,23 @@ class Student extends Model
 
     protected function casts(): array
     {
-        return ['birthdate' => 'date', 'is_self' => 'boolean', 'image_consent' => 'boolean'];
+        return ['birthdate' => 'date', 'enrolled_on' => 'date', 'is_self' => 'boolean', 'image_consent' => 'boolean', 'tags' => 'array'];
+    }
+
+    /** Persona de contacto (nombre y apellidos), si la hay. */
+    public function contactName(): ?string
+    {
+        return trim($this->contact_first_name.' '.$this->contact_last_name) ?: null;
+    }
+
+    public function hasTag(string $tag): bool
+    {
+        return in_array($tag, $this->tags ?? [], true);
+    }
+
+    public function documentLabel(): ?string
+    {
+        return $this->document_number ? (self::DOCUMENTS[$this->document_type] ?? 'Doc.').' '.$this->document_number : null;
     }
 
     public function guardian(): BelongsTo
@@ -30,7 +54,7 @@ class Student extends Model
 
     public function level(): BelongsTo
     {
-        return $this->belongsTo(Level::class);
+        return $this->belongsTo(Level::class)->withTrashed();
     }
 
     public function subscription(): HasOne

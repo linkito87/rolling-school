@@ -144,7 +144,10 @@ class CalendarTest extends TestCase
         $this->actingAs($this->admin)->post('/admin/clases/'.$this->monday->id.'/disponibilidad')->assertSessionHas('ok');
         $this->assertTrue($this->monday->refresh()->active);
         $this->assertNull($this->monday->inactive_reason);
-        $this->actingAs($this->admin)->get('/admin/calendario')->assertOk()->assertSee('Festivos y vacaciones');
+        $this->actingAs($this->admin)->get('/admin/calendario')->assertRedirect('/admin/clases?vista=mes');
+        foreach (['semana', 'mes', 'lista'] as $v) {
+            $this->actingAs($this->admin)->get('/admin/clases?vista='.$v)->assertOk()->assertSee('Festivos y vacaciones');
+        }
     }
 
     public function test_money_numbers_for_month_and_season(): void

@@ -6,11 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /** Clase semanal: un día, una hora, una modalidad y un nivel. */
 class ClassGroup extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = ['modality', 'level_id', 'weekday', 'starts_at', 'ends_at', 'capacity', 'monitor_id', 'location', 'active', 'inactive_reason'];
 
     protected function casts(): array
@@ -20,7 +23,7 @@ class ClassGroup extends Model
 
     public function level(): BelongsTo
     {
-        return $this->belongsTo(Level::class);
+        return $this->belongsTo(Level::class)->withTrashed();
     }
 
     public function monitor(): BelongsTo

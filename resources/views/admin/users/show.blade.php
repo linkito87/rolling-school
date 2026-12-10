@@ -3,7 +3,7 @@
 @section('content')
 <a class="back" href="/admin/alumnos">← Alumnos</a>
 <div class="adm__head">
-  <div><p class="eyebrow">Titular</p><h1 class="h1">{{ $person->displayName() }}</h1></div>
+  <div><p class="eyebrow">Cuenta</p><h1 class="h1">{{ $person->displayName() }}</h1></div>
   <a class="btn btn--sm" href="/admin/alumnos/nuevo?titular={{ $person->id }}">+ Añadir alumno</a>
 </div>
 <div class="adm__grid">

@@ -33,7 +33,7 @@ class ExportController extends Controller
             ]);
 
         return Xlsx::download('asistencia-'.$m, ['date' => 'Fecha', 'time' => 'Hora', 'class' => 'Clase', 'student' => 'Alumno',
-            'guardian' => 'Titular', 'kind' => 'Tipo', 'checked' => 'Marcado'], $rows);
+            'guardian' => 'Cuenta', 'kind' => 'Tipo', 'checked' => 'Marcado'], $rows);
     }
 
     public function absences(Request $request)
@@ -46,7 +46,7 @@ class ExportController extends Controller
                 'until' => $a->recover_until, 'recovery' => $a->recoverySession?->label(),
             ]);
 
-        return Xlsx::download('ausencias-'.$m, ['date' => 'Clase', 'student' => 'Alumno', 'guardian' => 'Titular',
+        return Xlsx::download('ausencias-'.$m, ['date' => 'Clase', 'student' => 'Alumno', 'guardian' => 'Cuenta',
             'until' => 'Recuperar hasta', 'recovery' => 'Recupera en'], $rows);
     }
 }

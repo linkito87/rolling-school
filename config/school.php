@@ -9,6 +9,9 @@ return [
 
     // Superadministrador: puede cambiar la configuración y no se le pueden quitar permisos.
     // Si falta, lo es el primer email de ADMIN_EMAILS.
+    // Modo test: los emails a alumnos y familias se desvían al superadmin (el equipo los recibe normal).
+    'test_mode' => (bool) env('SCHOOL_TEST_MODE', false),
+
     'superadmin' => mb_strtolower(trim((string) env('SUPERADMIN_EMAIL', ''))) ?: (array_values(array_filter(array_map(
         fn ($e) => mb_strtolower(trim($e)), explode(',', (string) env('ADMIN_EMAILS', ''))
     )))[0] ?? ''),

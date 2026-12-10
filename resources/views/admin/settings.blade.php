@@ -34,12 +34,16 @@
         <div class="row" style="margin-bottom:.4rem">
           <input type="number" name="levels[{{ $l->id }}][position]" value="{{ $l->position }}" style="width:64px;flex:none" aria-label="Orden">
           <input type="text" name="levels[{{ $l->id }}][name]" value="{{ $l->name }}" style="flex:1" aria-label="Nombre">
-          <label class="check" style="margin:0;white-space:nowrap"><input type="checkbox" name="levels[{{ $l->id }}][delete]" value="1"> Borrar</label>
+          <button class="link link--danger" type="submit" form="del-level-{{ $l->id }}">Eliminar</button>
         </div>
       @endforeach
       <label class="field mt-s"><span>Nuevo nivel</span><input type="text" name="new" maxlength="60" placeholder="p. ej. Competición"></label>
       <button class="btn btn--sm" type="submit">Guardar niveles</button>
     </form>
+    @foreach ($levels as $l)
+      <form method="post" action="/admin/ajustes/niveles/{{ $l->id }}/eliminar" id="del-level-{{ $l->id }}" hidden
+        data-confirm-title="¿Eliminar el nivel «{{ $l->name }}»?" data-confirm="Los alumnos y clases con este nivel lo conservan en su historial, pero no se podrá elegir para nuevas altas." data-confirm-ok="Eliminar nivel">@csrf</form>
+    @endforeach
   </section>
 </div>
 @endsection

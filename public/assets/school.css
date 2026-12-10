@@ -589,3 +589,34 @@ dialog.search::backdrop { background: rgba(10,0,0,.55); }
 .inst__foot { display: flex; justify-content: flex-end; }
 .inst__foot .btn { width: 100%; justify-content: center; }
 .instlink[hidden] { display: none; }
+
+/* =====================================================================
+   Diálogo de confirmación (sustituye al confirm() del navegador)
+   ===================================================================== */
+.ask { width: min(100% - 2rem, 400px); margin: auto; padding: 1.5rem 1.4rem 1.2rem; border: 0; border-radius: 22px; background: #fff; color: #1a1414; text-align: center; box-shadow: 0 30px 80px -20px rgba(0,0,0,.55); }
+.ask[open] { animation: askin .22s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes askin { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+.ask::backdrop { background: rgba(10,0,0,.55); backdrop-filter: blur(3px); }
+.ask__ico { width: 52px; height: 52px; margin: 0 auto .8rem; display: grid; place-items: center; border-radius: 50%; background: #FFF4DC; color: #B57A00; font: 800 1.6rem/1 var(--font-head, sans-serif); }
+.ask--danger .ask__ico { background: #FDE8E6; color: #C0362C; }
+.ask__t { margin: 0; font-size: 1.2rem; line-height: 1.25; font-weight: 700; font-family: inherit; text-transform: none; letter-spacing: 0; color: inherit; }
+.ask__p { margin: .5rem 0 0; color: #6b6060; line-height: 1.45; font-size: .97rem; }
+.ask__btns { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1.3rem; }
+.ask__btns .btn { width: 100%; justify-content: center; }
+.ask .btn--ghost { background: #F3F0EC; color: #1a1414; border-color: transparent; box-shadow: none; }
+.ask .btn--danger { background: #C0362C; border-color: #C0362C; color: #fff; }
+.pwa .ask { background: #1d1515; color: #F5EEE4; border: 1px solid #3b2f2f; }
+.pwa .ask__p { color: #ADA296; }
+.pwa .ask .btn--ghost { background: #2f2424; color: #F5EEE4; }
+.pwa .ask__ico { background: rgba(242,169,0,.15); color: var(--amber); }
+.pwa .ask--danger .ask__ico { background: rgba(224,80,64,.16); color: #ff8a7a; }
+
+/* Cambios protegidos con código */
+.lockbox { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; margin-bottom: 1rem; border-radius: 18px; background: rgba(242,169,0,.1); border: 1px solid rgba(242,169,0,.4); }
+.lockbox strong { display: block; }
+.lockbox small { display: block; color: var(--mu, #6b6060); margin-top: .15rem; }
+.lockbox .btn { flex: none; }
+fieldset.bare { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.bare:disabled input, fieldset.bare:disabled textarea { opacity: .7; }
+.pwa .testbar { margin-bottom: 1rem; padding: .55rem .85rem; border-radius: 12px; background: rgba(242,169,0,.14); border: 1px dashed rgba(242,169,0,.6); font-size: .9rem; }
+.pwa .testbar strong { color: var(--amber); margin-right: .35rem; text-transform: uppercase; letter-spacing: .06em; }

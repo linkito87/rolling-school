@@ -38,11 +38,64 @@
   }
 
   /* ---------- Confirmaciones y autosubmit ---------- */
-  $$('form[data-confirm]').forEach(function (f) {
-    f.addEventListener('submit', function (ev) {
-      if (!window.confirm(f.getAttribute('data-confirm'))) { ev.preventDefault(); }
+  // Diálogo propio (no el confirm() del navegador). En el formulario:
+  //   data-confirm="Texto"  data-confirm-title="¿Eliminar…?"  data-confirm-ok="Eliminar"  data-confirm-tone="danger|neutral"
+  var askBox = null;
+  function ask(opts, done) {
+    if (!askBox) {
+      askBox = document.createElement('dialog');
+      askBox.className = 'ask';
+      askBox.setAttribute('aria-labelledby', 'ask-t');
+      var ico = document.createElement('div'); ico.className = 'ask__ico'; ico.setAttribute('aria-hidden', 'true');
+      var t = document.createElement('h2'); t.className = 'ask__t'; t.id = 'ask-t';
+      var p = document.createElement('p'); p.className = 'ask__p';
+      var btns = document.createElement('div'); btns.className = 'ask__btns';
+      var no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn--ghost'; no.textContent = 'Cancelar'; no.setAttribute('data-no', '');
+      var yes = document.createElement('button'); yes.type = 'button'; yes.setAttribute('data-yes', '');
+      btns.appendChild(no); btns.appendChild(yes);
+      [ico, t, p, btns].forEach(function (el) { askBox.appendChild(el); });
+      document.body.appendChild(askBox);
+      askBox.addEventListener('click', function (ev) { if (ev.target === askBox) askBox.close('no'); });
+      no.addEventListener('click', function () { askBox.close('no'); });
+      yes.addEventListener('click', function () { askBox.close('yes'); });
+    }
+    var danger = opts.tone !== 'neutral';
+    askBox.classList.toggle('ask--danger', danger);
+    $('.ask__ico', askBox).textContent = danger ? '!' : '?';
+    $('.ask__t', askBox).textContent = opts.title;
+    $('.ask__p', askBox).textContent = opts.text || '';
+    $('.ask__p', askBox).hidden = !opts.text;
+    var ok = $('[data-yes]', askBox);
+    ok.textContent = opts.ok;
+    ok.className = 'btn' + (danger ? ' btn--danger' : '');
+    askBox.returnValue = '';
+    askBox.onclose = function () { if (askBox.returnValue === 'yes') done(); };
+    if (askBox.showModal) {
+      askBox.showModal();
+      setTimeout(function () { $('[data-no]', askBox).focus(); }, 30);
+    } else if (window.confirm(opts.title)) {
+      done();
+    }
+  }
+  window.rsAsk = ask;
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (!f.matches || !f.matches('form[data-confirm]') || f.dataset.confirmed === '1') return;
+    ev.preventDefault();
+    var submitter = ev.submitter || null;
+    var msg = f.getAttribute('data-confirm');
+    var title = f.getAttribute('data-confirm-title');
+    ask({
+      title: title || msg,
+      text: title ? msg : '',
+      ok: f.getAttribute('data-confirm-ok') || 'Sí, continuar',
+      tone: f.getAttribute('data-confirm-tone') || 'danger'
+    }, function () {
+      f.dataset.confirmed = '1';
+      if (f.requestSubmit) { f.requestSubmit(submitter && submitter.form === f ? submitter : undefined); } else { f.submit(); }
+      setTimeout(function () { f.dataset.confirmed = ''; }, 500);
     });
-  });
+  }, true);
   $$('[data-autosubmit]').forEach(function (s) {
     s.addEventListener('change', function () { s.form.submit(); });
   });

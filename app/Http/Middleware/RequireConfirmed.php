@@ -21,6 +21,9 @@ class RequireConfirmed
         if (self::isFresh()) {
             return $next($request);
         }
+        if ($request->expectsJson()) {
+            return response()->json(['error' => 'Por seguridad, confirma primero que eres tú (te enviaremos un código).', 'confirm' => url('/cuenta/confirmar')], 423);
+        }
         $back = $request->isMethod('GET') ? $request->getRequestUri() : (url()->previous() ?: '/');
         session(['confirm_next' => $back]);
 

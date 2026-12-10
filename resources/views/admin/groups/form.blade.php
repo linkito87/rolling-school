@@ -68,7 +68,7 @@
         <h2 class="h3">Estado de la clase</h2>
         @if ($group->active)
           <p class="small muted">Desactívala si deja de darse durante un tiempo (obras, falta de monitor…). Avisamos a sus alumnos con el motivo y se anulan las reservas futuras.</p>
-          <form method="post" action="/admin/clases/{{ $group->id }}/disponibilidad" class="stack" data-confirm="¿Desactivar esta clase y avisar a sus alumnos?">
+          <form method="post" action="/admin/clases/{{ $group->id }}/disponibilidad" class="stack" data-confirm-title="¿Desactivar esta clase?" data-confirm="Avisaremos a sus alumnos con el motivo y se anularán las reservas futuras." data-confirm-ok="Desactivar y avisar">
             @csrf
             <label class="field"><span>Motivo</span><input type="text" name="reason" maxlength="250" minlength="4" required placeholder="Obras en la pista hasta enero"></label>
             <div class="actions"><button class="btn btn--danger" type="submit">Desactivar y avisar</button></div>
@@ -78,7 +78,7 @@
           <form method="post" action="/admin/clases/{{ $group->id }}/disponibilidad">@csrf<button class="btn" type="submit">Activar de nuevo</button></form>
         @endif
       </section>
-      <form method="post" action="/admin/clases/{{ $group->id }}/eliminar" class="adm__danger" data-confirm="¿Eliminar esta clase?">@csrf<button class="link link--danger" type="submit">Eliminar clase</button></form>
+      <form method="post" action="/admin/clases/{{ $group->id }}/eliminar" class="adm__danger" data-confirm-title="¿Eliminar esta clase?" data-confirm="Desaparecerá de los horarios. El historial de asistencia se conserva." data-confirm-ok="Eliminar clase">@csrf<button class="link link--danger" type="submit">Eliminar clase</button></form>
     </div>
   @endif
 </div>

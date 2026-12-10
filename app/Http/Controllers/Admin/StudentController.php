@@ -23,6 +23,24 @@ use Illuminate\Validation\Rule;
 
 class StudentController extends Controller
 {
+    /** Datos personales y persona de contacto (alta y ficha). */
+    public const MORE_RULES = [
+        'gender' => 'nullable|in:femenino,masculino,otro', 'enrolled_on' => 'nullable|date',
+        'document_type' => 'nullable|in:dni,nie,pasaporte,otro', 'document_number' => 'nullable|string|max:30',
+        'contact_first_name' => 'nullable|string|max:80', 'contact_last_name' => 'nullable|string|max:120', 'contact_phone' => 'nullable|string|max:30',
+    ];
+
+    public static function more(array $data): array
+    {
+        $out = [];
+        foreach (array_keys(self::MORE_RULES) as $k) {
+            $out[$k] = isset($data[$k]) && $data[$k] !== '' ? $data[$k] : null;
+        }
+        $out['document_number'] = $out['document_number'] ? mb_strtoupper(str_replace([' ', '-'], '', $out['document_number'])) : null;
+
+        return $out;
+    }
+
     public function __construct(private Billing $billing) {}
 
     public function index(Request $request)
@@ -35,6 +53,7 @@ class StudentController extends Controller
 
         return view('admin.students.index', [
             'title' => 'Alumnos', 'students' => $students, 'levels' => Level::ordered(),
+            'tags' => Student::whereNotNull('tags')->pluck('tags')->flatten()->unique()->sort()->values(),
             'groups' => ClassGroup::where('active', true)->with('level')->orderBy('weekday')->orderBy('starts_at')->get(),
         ]);
     }
@@ -48,10 +67,12 @@ class StudentController extends Controller
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like)
-                    ->orWhereRaw(full_name_sql().' like ?', [$like])->orWhere('email', 'like', $like)
+                    ->orWhereRaw(full_name_sql().' like ?', [$like])->orWhere('email', 'like', $like)->orWhere('document_number', 'like', $like)
+                    ->orWhere('contact_phone', 'like', $like)
                     ->orWhereHas('guardian', fn ($g) => $g->where('email', 'like', $like)->orWhere('name', 'like', $like)->orWhere('phone', 'like', $like)));
             })
             ->when($request->query('estado'), fn ($x, $v) => $x->where('status', $v))
+            ->when($request->query('etiqueta'), fn ($x, $v) => $x->where('tags', 'like', '%"'.str_replace(['%', '_', '"'], '', $v).'"%'))
             ->when($request->query('modalidad'), fn ($x, $v) => $x->where('modality', $v))
             ->when($request->query('nivel'), fn ($x, $v) => $v === 'none' ? $x->whereNull('level_id') : $x->where('level_id', $v))
             ->when($request->query('grupo'), fn ($x, $v) => $v === 'none' ? $x->whereDoesntHave('groups') : $x->whereHas('groups', fn ($g) => $g->whereKey((int) $v)))
@@ -83,7 +104,7 @@ class StudentController extends Controller
                 ];
             })->values();
 
-            return Xlsx::download('titulares', ['name' => 'Titular', 'email' => 'Email', 'phone' => 'Teléfono', 'tax_id' => 'NIF',
+            return Xlsx::download('titulares', ['name' => 'Cuenta', 'email' => 'Email', 'phone' => 'Teléfono', 'tax_id' => 'NIF',
                 'address' => 'Dirección', 'students' => 'Alumnos', 'card' => 'Tarjeta', 'fee_eur' => 'Cuotas', 'since' => 'Alta',
                 'login' => 'Último acceso'], $rows);
         }
@@ -95,13 +116,17 @@ class StudentController extends Controller
             'plan' => $s->subscription?->planLabel(), 'sub' => $s->subscription?->statusLabel(),
             'fee_eur' => $s->subscription ? $s->subscription->amount_cents / 100 : null, 'next' => $s->subscription?->next_charge_on,
             'guardian' => $s->guardian->displayName(), 'email' => $s->guardian->email, 'phone' => $s->guardian->phone,
-            'card' => $s->guardian->hasCard() ? $s->guardian->cardLabel() : '', 'since' => $s->created_at, 'notes' => $s->notes,
+            'card' => $s->guardian->hasCard() ? $s->guardian->cardLabel() : '', 'since' => $s->enrolled_on ?? $s->created_at,
+            'gender' => Student::GENDERS[$s->gender] ?? null, 'doc_type' => Student::DOCUMENTS[$s->document_type] ?? null,
+            'doc' => $s->document_number, 'contact' => $s->contactName(), 'contact_phone' => $s->contact_phone,
+            'tags' => implode(', ', $s->tags ?? []), 'notes' => $s->notes,
         ]);
 
         return Xlsx::download('alumnos', ['id' => 'ID', 'first' => 'Nombre', 'last' => 'Apellidos', 'birth' => 'Nacimiento', 'age' => 'Edad',
             'status' => 'Estado', 'modality' => 'Modalidad', 'level' => 'Nivel', 'groups' => 'Clases', 'plan' => 'Plan', 'sub' => 'Suscripción',
-            'fee_eur' => 'Cuota', 'next' => 'Próximo cobro', 'guardian' => 'Titular', 'email' => 'Email', 'phone' => 'Teléfono',
-            'card' => 'Tarjeta', 'since' => 'Alta', 'notes' => 'Notas'], $rows);
+            'fee_eur' => 'Cuota', 'next' => 'Próximo cobro', 'guardian' => 'Cuenta', 'email' => 'Email', 'phone' => 'Teléfono',
+            'card' => 'Tarjeta', 'since' => 'Fecha de alta', 'gender' => 'Género', 'doc_type' => 'Tipo de documento', 'doc' => 'Documento',
+            'contact' => 'Persona de contacto', 'contact_phone' => 'Teléfono de contacto', 'tags' => 'Etiquetas', 'notes' => 'Notas'], $rows);
     }
 
     public function create(Request $request)
@@ -118,7 +143,7 @@ class StudentController extends Controller
     {
         $data = $request->validate([
             'email' => 'required|email:filter|max:190',
-            'name' => 'required|string|max:120',
+            'name' => 'nullable|string|max:120',
             'phone' => 'nullable|string|max:30',
             'tax_id' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:190',
@@ -131,6 +156,7 @@ class StudentController extends Controller
             'period' => ['required', Rule::in(array_keys(config('school.periods')))],
             'level_id' => 'nullable|exists:levels,id',
             'notes' => 'nullable|string|max:2000',
+        ] + self::MORE_RULES + [
             'enrollment' => 'nullable|boolean',
             'send' => 'nullable|boolean',
             'cobro' => 'nullable|in:tarjeta,enmano,pendiente',
@@ -138,13 +164,13 @@ class StudentController extends Controller
             'manual' => 'nullable|boolean',
         ]);
         if ($request->boolean('self') && ! empty($data['birthdate']) && Carbon::parse($data['birthdate'])->age < config('school.adult_age')) {
-            return back()->withInput()->with('error', 'Un menor no puede ser su propio titular: indica los datos del tutor legal.');
+            return back()->withInput()->with('error', 'Es menor de edad: usa como email de acceso el de su madre, padre o tutor.');
         }
 
         [$student, $payment] = DB::transaction(function () use ($data, $request) {
             $guardian = User::firstOrNew(['email' => User::normalizeEmail($data['email'])]);
             $guardian->fill(array_filter([
-                'name' => $guardian->name ?: $data['name'], 'phone' => $data['phone'] ?? null,
+                'name' => $guardian->name ?: ($data['name'] ?? null) ?: $data['first_name'].' '.$data['last_name'], 'phone' => $data['phone'] ?? null,
                 'tax_id' => $data['tax_id'] ?? null, 'address' => $data['address'] ?? null,
             ]))->save();
             $student = Student::create([
@@ -152,7 +178,7 @@ class StudentController extends Controller
                 'first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'birthdate' => $data['birthdate'] ?? null,
                 'email' => $request->boolean('self') ? $guardian->email : null, 'modality' => $data['modality'],
                 'level_id' => $data['level_id'] ?? null, 'notes' => $data['notes'] ?? null, 'status' => 'pending_payment',
-            ]);
+            ] + self::more($data));
             $sub = $this->billing->subscribe($student, (int) $data['weekly'], $data['period']);
             if (($data['cobro'] ?? 'tarjeta') !== 'tarjeta' && $request->boolean('manual')) {
                 $sub->update(['billing_mode' => 'manual']);
@@ -210,8 +236,8 @@ class StudentController extends Controller
             'birthdate' => 'nullable|date|before:today', 'email' => 'nullable|email:filter|max:190', 'phone' => 'nullable|string|max:30',
             'modality' => ['required', Rule::in(array_keys(config('school.modalities')))],
             'level_id' => 'nullable|exists:levels,id', 'notes' => 'nullable|string|max:2000', 'health_notes' => 'nullable|string|max:500',
-        ]);
-        $student->update($data + ['image_consent' => $request->boolean('image_consent')]);
+        ] + self::MORE_RULES);
+        $student->update(self::more($data) + $data + ['image_consent' => $request->boolean('image_consent')]);
 
         return back()->with('ok', 'Datos del alumno guardados.');
     }
@@ -303,6 +329,18 @@ class StudentController extends Controller
         $this->billing->cancel($student);
 
         return back()->with('ok', 'Alumno dado de baja.');
+    }
+
+    /** Eliminar (borrado suave): deja de cobrarse y desaparece de listados; pagos y asistencia se conservan. */
+    public function destroy(Student $student)
+    {
+        if ($student->status !== 'cancelled') {
+            $this->billing->cancel($student);
+        }
+        $student->delete();
+        Audit::log('student.remove', $student->fullName());
+
+        return redirect('/admin/alumnos')->with('ok', $student->fullName().' eliminado. Sus pagos y su asistencia se conservan.');
     }
 
     public function reactivate(Student $student)

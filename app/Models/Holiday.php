@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /** Días sin clase (festivos, vacaciones). Pueden ser un día o un rango. */
 class Holiday extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = ['starts_on', 'ends_on', 'name'];
 
     protected function casts(): array

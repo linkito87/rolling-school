@@ -96,6 +96,28 @@
       setTimeout(function () { f.dataset.confirmed = ''; }, 500);
     });
   }, true);
+  /* ---------- Condiciones: la casilla se activa al abrir el PDF ---------- */
+  $$('[data-terms]').forEach(function (box) {
+    var open = box.querySelector('[data-terms-open]');
+    if (!open) { return; }
+    open.addEventListener('click', function () {
+      var check = box.querySelector('[data-terms-check]');
+      check.disabled = false;
+      box.classList.add('is-open');
+      box.querySelector('[data-terms-hint]').hidden = true;
+      box.querySelector('[data-terms-state]').textContent = 'Abiertas ✓';
+    });
+  });
+
+  /* ---------- Copiar al portapapeles ---------- */
+  $$('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var label = b.textContent;
+      var done = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = label; }, 1600); };
+      if (navigator.clipboard) { navigator.clipboard.writeText(b.getAttribute('data-copy')).then(done); } else { window.prompt('Copia el enlace:', b.getAttribute('data-copy')); }
+    });
+  });
+
   $$('[data-autosubmit]').forEach(function (s) {
     s.addEventListener('change', function () { s.form.submit(); });
   });

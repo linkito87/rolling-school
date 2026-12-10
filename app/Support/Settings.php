@@ -31,7 +31,7 @@ class Settings
         'business.whatsapp' => ['negocio', 'WhatsApp', 'school.business.whatsapp', 'text', ''],
         'business.email' => ['negocio', 'Email de la escuela', 'school.business.email', 'email', 'Se muestra en la web y es la dirección de respuesta de los emails.'],
         'business.website' => ['negocio', 'Web principal', 'school.business.website', 'url', ''],
-        'business.terms_url' => ['negocio', 'Condiciones / aviso legal (URL)', 'school.business.terms_url', 'url', ''],
+        'business.terms_url' => ['negocio', 'Aviso legal (URL)', 'school.business.terms_url', 'url', 'Pie de la web. Si aún no has subido el PDF de condiciones (Tarifas y condiciones), también se usa como condiciones.'],
         'business.privacy_url' => ['negocio', 'Política de privacidad (URL)', 'school.business.privacy_url', 'url', ''],
         'business.cookies_url' => ['negocio', 'Política de cookies (URL)', 'school.business.cookies_url', 'url', ''],
 

@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Billing;
 use App\Services\Proration;
+use App\Support\Terms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -66,6 +67,9 @@ class PublicController extends Controller
             'students.*.birthdate.required' => 'Indica la fecha de nacimiento de cada alumno.',
         ], ['students.*.first_name' => 'nombre del alumno', 'students.*.last_name' => 'apellidos del alumno']);
 
+        if (Terms::available() && ! Terms::wasOpened()) {
+            return back()->withInput()->withErrors(['terms' => 'Abre y lee las condiciones de la escuela antes de aceptarlas.']);
+        }
         $selfCount = collect($data['students'])->where('self', true)->count();
         if ($selfCount > 1) {
             return back()->withInput()->with('error', 'Solo un alumno puede ser «yo».');
@@ -104,6 +108,8 @@ class PublicController extends Controller
                 $students[] = $student;
             }
 
+            Terms::accept($payer);
+
             return $this->billing->createSignupPayment($payer, $students, true);
         });
 
@@ -125,7 +131,8 @@ class PublicController extends Controller
 
         return view('public.pay', [
             'title' => $payment->status === 'paid' ? 'Pago completado' : 'Pago',
-            'payment' => $payment, 'stripeJs' => $payment->isOpen() && Billing::stripeConfigured(),
+            'payment' => $payment, 'needsTerms' => $payment->isOpen() && Terms::pending($payment->user),
+            'stripeJs' => $payment->isOpen() && Billing::stripeConfigured() && ! Terms::pending($payment->user),
         ]);
     }
 
@@ -134,6 +141,9 @@ class PublicController extends Controller
         $payment = $this->paymentByToken($token);
         if (! $payment->isOpen()) {
             return response()->json(['error' => 'Este pago ya no está pendiente.'], 409);
+        }
+        if (Terms::pending($payment->user)) {
+            return response()->json(['error' => 'Antes tienes que aceptar las condiciones de la escuela.'], 409);
         }
         if (! Billing::stripeConfigured()) {
             return response()->json(['error' => 'Los pagos con tarjeta aún no están configurados.'], 503);

@@ -135,7 +135,7 @@ class StudentController extends Controller
 
         return view('admin.students.create', [
             'title' => 'Nueva alta', 'guardian' => $guardian, 'prices' => Price::matrix(), 'levels' => Level::ordered(),
-            'prorata' => Proration::label(today()),
+            'prorata' => Proration::summary(today()),
         ]);
     }
 
@@ -147,7 +147,6 @@ class StudentController extends Controller
             'phone' => 'nullable|string|max:30',
             'tax_id' => 'nullable|string|max:20',
             'address' => 'nullable|string|max:190',
-            'self' => 'nullable|boolean',
             'first_name' => 'required|string|max:80',
             'last_name' => 'required|string|max:120',
             'birthdate' => 'nullable|date|before:today',
@@ -163,20 +162,19 @@ class StudentController extends Controller
             'method' => ['nullable', Rule::in(Billing::MANUAL_METHODS)],
             'manual' => 'nullable|boolean',
         ]);
-        if ($request->boolean('self') && ! empty($data['birthdate']) && Carbon::parse($data['birthdate'])->age < config('school.adult_age')) {
-            return back()->withInput()->with('error', 'Es menor de edad: usa como email de acceso el de su madre, padre o tutor.');
-        }
+        // El email es del propio alumno si es adulto (o no consta la edad) y no hay persona de contacto.
+        $self = (empty($data['birthdate']) || Carbon::parse($data['birthdate'])->age >= config('school.adult_age')) && empty($data['contact_first_name']);
 
-        [$student, $payment] = DB::transaction(function () use ($data, $request) {
+        [$student, $payment] = DB::transaction(function () use ($data, $request, $self) {
             $guardian = User::firstOrNew(['email' => User::normalizeEmail($data['email'])]);
             $guardian->fill(array_filter([
                 'name' => $guardian->name ?: ($data['name'] ?? null) ?: $data['first_name'].' '.$data['last_name'], 'phone' => $data['phone'] ?? null,
                 'tax_id' => $data['tax_id'] ?? null, 'address' => $data['address'] ?? null,
             ]))->save();
             $student = Student::create([
-                'guardian_id' => $guardian->id, 'is_self' => $request->boolean('self'),
+                'guardian_id' => $guardian->id, 'is_self' => $self,
                 'first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'birthdate' => $data['birthdate'] ?? null,
-                'email' => $request->boolean('self') ? $guardian->email : null, 'modality' => $data['modality'],
+                'email' => $self ? $guardian->email : null, 'modality' => $data['modality'],
                 'level_id' => $data['level_id'] ?? null, 'notes' => $data['notes'] ?? null, 'status' => 'pending_payment',
             ] + self::more($data));
             $sub = $this->billing->subscribe($student, (int) $data['weekly'], $data['period']);

@@ -16,7 +16,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['last_login_at' => 'datetime'];
+        return ['last_login_at' => 'datetime', 'terms_accepted_at' => 'datetime'];
     }
 
     public function students(): HasMany

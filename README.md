@@ -7,13 +7,13 @@ Portal de la escuela de patinaje de Rolling Dance (patinaje **clásico** y **en 
 | Parte | Ruta | Para quién |
 |---|---|---|
 | Web pública, tarifas e inscripción | `/`, `/inscripcion` | Público |
-| Pago (alta y cuotas pendientes) | `/pago/{token}` | Titular |
-| **App del alumno** (PWA instalable) | `/app` | Titulares y alumnos |
+| Pago (alta y cuotas pendientes) | `/pago/{token}` | Cuenta |
+| **App del alumno** (PWA instalable) | `/app` | Familias y alumnos |
 | **App del monitor** (PWA instalable) | `/monitor` | Monitores y administradores |
 | Administración | `/admin` | Administradores |
 
 **Flujo de un alumno**
-1. Se inscribe (o lo da de alta un admin): titular + uno o varios alumnos. Cada alumno elige modalidad, 1 o 2 clases a la semana y pago mensual, trimestral o anual.
+1. Se inscribe (o lo da de alta un admin): cuenta + uno o varios alumnos. Antes de pagar, la cuenta abre y acepta las condiciones de la escuela (PDF). Cada alumno elige modalidad, 1 o 2 clases a la semana y pago mensual, trimestral o anual.
 2. Paga **matrícula (20 €) + la parte proporcional del mes en curso**, y su tarjeta queda guardada en Stripe.
 3. Estado *Clase de prueba*: el admin le asigna una clase de prueba (aparece en la lista del monitor como «Prueba»).
 4. Tras la prueba, el admin le asigna **nivel y grupo(s)** fijos → estado *Activo*.
@@ -21,7 +21,7 @@ Portal de la escuela de patinaje de Rolling Dance (patinaje **clásico** y **en 
 
 **Prorrateo por semanas**: un mes tiene tantas semanas como semanas naturales (de lunes a domingo) toca. Quien entra paga las semanas que quedan, contando la suya. Ej.: diciembre de 2026 toca 5 semanas; quien se apunta el día 9 (2.ª semana) paga 4/5 de la cuota mensual. En trimestral/anual se usa la cuota mensual equivalente (importe ÷ 3 o ÷ 12). Ver `app/Services/Proration.php`.
 
-**Titulares y menores**: todo se identifica por email. El titular es quien accede y paga: el propio alumno si es adulto o su tutor legal si es menor. Un titular puede tener varios alumnos a su cargo, y ve a todos en su app.
+**Cuentas y menores**: todo se identifica por el email de acceso. La cuenta es quien entra en la app y paga: el propio alumno si es adulto o su madre o padre si es menor. Una cuenta puede tener varios alumnos (hermanos) y los ve a todos en su app. Cada alumno puede tener una persona de contacto (nombre, apellidos y teléfono).
 
 **Avisos y recuperaciones**: el alumno puede avisar desde la app de que no irá a una clase (máximo 2 al mes y hasta 2 h antes). Cada aviso le da derecho a recuperarla en **cualquier otra clase con plazas** (de su nivel o de otro) durante el mes siguiente al aviso. El monitor también puede añadir en la lista a un alumno de otra clase: si tiene una recuperación pendiente, se descuenta y la fila sale como «Recupera»; si no, como «Extra».
 

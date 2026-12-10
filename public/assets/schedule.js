@@ -30,7 +30,6 @@
       st.hidden = d.state === 'on';
       st.className = 'sheet__state is-' + d.state;
       st.textContent = d.state === 'on' ? '' : STATES[d.state] + (d.reason ? ': ' + d.reason : '');
-      $('[data-f-href="roll"]', evBox).href = d.roll;
       $('[data-f-href="edit"]', evBox).href = d.edit;
       $('[data-f-action="cancel"]', evBox).action = d.cancel;
       $('[data-f-action="restore"]', evBox).action = d.restore;

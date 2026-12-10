@@ -76,7 +76,7 @@ class SchoolTest extends TestCase
 
     public function test_public_signup_creates_family_and_signup_payment(): void
     {
-        $res = $this->post('/inscripcion', [
+        $res = $this->withSession(['terms_opened' => 'web'])->post('/inscripcion', [
             'name' => 'Marta García', 'email' => 'Marta@Example.com', 'phone' => '600000000', 'terms' => '1',
             'students' => [
                 ['self' => '1', 'first_name' => 'Marta', 'last_name' => 'García', 'birthdate' => '1985-05-05', 'modality' => 'linea', 'weekly' => '1', 'period' => 'mensual'],
@@ -95,7 +95,7 @@ class SchoolTest extends TestCase
 
     public function test_minor_cannot_sign_up_as_self(): void
     {
-        $this->post('/inscripcion', [
+        $this->withSession(['terms_opened' => 'web'])->post('/inscripcion', [
             'name' => 'Niño', 'email' => 'nino@example.com', 'phone' => '600', 'terms' => '1',
             'students' => [['self' => '1', 'first_name' => 'Niño', 'last_name' => 'X', 'birthdate' => '2014-01-01', 'modality' => 'clasico', 'weekly' => '1', 'period' => 'mensual']],
         ])->assertSessionHas('error');
@@ -105,7 +105,7 @@ class SchoolTest extends TestCase
     public function test_existing_email_must_log_in_to_add_students(): void
     {
         User::create(['email' => 'ya@example.com']);
-        $this->post('/inscripcion', [
+        $this->withSession(['terms_opened' => 'web'])->post('/inscripcion', [
             'name' => 'Intruso', 'email' => 'ya@example.com', 'phone' => '600', 'terms' => '1',
             'students' => [['self' => '0', 'first_name' => 'A', 'last_name' => 'B', 'birthdate' => '2014-01-01', 'modality' => 'clasico', 'weekly' => '1', 'period' => 'mensual']],
         ])->assertRedirect('/entrar?email=ya%40example.com');

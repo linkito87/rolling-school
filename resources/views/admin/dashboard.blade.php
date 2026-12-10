@@ -101,14 +101,14 @@
     <section class="card">
       <h2 class="h3">Hoy · {{ DAY_NAMES[today()->dayOfWeekIso] }}</h2>
       @forelse ($today as $g)
-        <a class="gcard gcard--{{ $g->modality }}" href="/monitor/clase/{{ $g->id }}/{{ today()->toDateString() }}">
+        <a class="gcard gcard--{{ $g->modality }}" href="/admin/clases?vista=semana&amp;fecha={{ today()->toDateString() }}">
           <strong>{{ $g->time() }} · {{ $g->level?->name ?? 'Todos' }}</strong>
           <small>{{ modality_label($g->modality) }}{{ $g->monitor ? ' · '.$g->monitor->displayName() : '' }}</small>
         </a>
       @empty
         <p class="muted">Hoy no hay clases.</p>
       @endforelse
-      <a class="btn btn--sm btn--ghost mt-s" href="/monitor">Pasar lista</a>
+      <a class="btn btn--sm btn--ghost mt-s" href="/admin/clases">Ver calendario</a>
     </section>
 
     <section class="card">

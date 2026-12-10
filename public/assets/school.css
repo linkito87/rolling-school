@@ -620,3 +620,20 @@ fieldset.bare { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.bare:disabled input, fieldset.bare:disabled textarea { opacity: .7; }
 .pwa .testbar { margin-bottom: 1rem; padding: .55rem .85rem; border-radius: 12px; background: rgba(242,169,0,.14); border: 1px dashed rgba(242,169,0,.6); font-size: .9rem; }
 .pwa .testbar strong { color: var(--amber); margin-right: .35rem; text-transform: uppercase; letter-spacing: .06em; }
+
+/* ---------- Condiciones (casilla que se activa al abrir el PDF) ---------- */
+.terms { display: grid; gap: .7rem; margin: .4rem 0 1rem; }
+.terms__doc { display: flex; align-items: center; gap: .8rem; padding: .8rem 1rem; border: 1.5px solid var(--line, #ddd); border-radius: 12px; background: #fff; color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
+.terms__doc:hover, .terms__doc:focus-visible { border-color: var(--black, #111); }
+.terms__ico { flex: none; display: grid; place-items: center; width: 40px; height: 46px; border-radius: 6px; background: #C8312B; color: #fff; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .04em; }
+.terms__txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.terms__txt small { color: var(--muted, #666); font-weight: 400; }
+.terms__go { flex: none; font-weight: 700; font-size: .9rem; padding: .45rem .8rem; border-radius: 999px; background: var(--amber, #F2A900); color: #111; }
+.terms.is-open .terms__go { background: #E7F4EC; color: #1F7A45; }
+.terms__check { margin-bottom: 0; }
+.terms__check:has(input:disabled) { opacity: .55; cursor: not-allowed; }
+.terms__hint { margin: -.2rem 0 0 2.1rem; font-size: .85rem; color: var(--muted, #666); }
+.pwa .terms__doc { background: var(--s2); border-color: var(--ln); color: var(--tx); }
+.pwa .terms__doc:hover, .pwa .terms__doc:focus-visible { border-color: var(--amber); }
+.pwa .terms__txt small, .pwa .terms__hint { color: var(--mu); }
+.pwa .terms.is-open .terms__go { background: rgba(46, 160, 90, .18); color: #7FD9A0; }

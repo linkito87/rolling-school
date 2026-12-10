@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\Notice;
 use App\Models\ClassGroup;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -37,15 +39,23 @@ class UserController extends Controller
 
     public function addMember(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email:filter|max:190', 'name' => 'nullable|string|max:120', 'role' => 'required|in:monitor,admin']);
+        $data = $request->validate(['email' => 'required|email:filter|max:190', 'name' => 'nullable|string|max:120', 'role' => 'required|in:monitor,admin', 'notify' => 'nullable|boolean']);
         $user = User::forVerifiedEmail($data['email'], $data['name'] ?? null);
         if ($user->isSuperAdmin()) {
             return back()->with('error', 'Esa persona es el superadmin.');
         }
         $user->update(['role' => $data['role']]);
         Audit::log('team.add', $user->email, $data['role']);
+        $link = url($data['role'] === 'monitor' ? '/monitor' : '/admin');
+        if ($request->boolean('notify')) {
+            Mail::to($user->email)->send(new Notice('Ya tienes acceso a Rolling School', [
+                'Hola'.($user->name ? ' '.$user->name : '').', te hemos dado acceso como '.mb_strtolower(User::ROLES[$data['role']]).'.',
+                $data['role'] === 'monitor' ? 'Desde la app de monitores verás tus clases y podrás pasar lista.' : 'Desde el panel podrás gestionar alumnos, clases y cobros.',
+                'Entra con este email: te enviaremos un código cada vez. En el móvil puedes instalarla como app.',
+            ], $link, 'Entrar'));
+        }
 
-        return back()->with('ok', $user->email.' ya es '.mb_strtolower(User::ROLES[$data['role']]).'. Puede entrar con su email en '.url('/entrar').'.');
+        return back()->with('ok', $user->email.' ya es '.mb_strtolower(User::ROLES[$data['role']]).'. '.($request->boolean('notify') ? 'Le hemos enviado su enlace: ' : 'Entra en ').$link.'.');
     }
 
     public function role(Request $request, User $user)

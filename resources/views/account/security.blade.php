@@ -1,7 +1,7 @@
 @extends($layout, ['scripts' => ['passkey.js'], 'pwa' => $user->role === 'monitor' ? 'monitor' : 'app'])
 
 @section('content')
-<div class="{{ $user->isAdmin() ? 'adm__head' : 'pagehead' }}"><h1 class="h1">Tu acceso</h1></div>
+<div class="{{ $user->isAdmin() ? 'adm__head' : 'pagehead' }}"><h1 class="h1">Mi cuenta</h1></div>
 
 <section class="card">
   <h2 class="h3">Cómo entras</h2>

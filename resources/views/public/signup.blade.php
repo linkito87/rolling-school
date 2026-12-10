@@ -53,7 +53,7 @@ $old = old('students', $preset ? [$preset] : []);
 
       <section class="stepcard">
         <div class="stepcard__head"><span class="stepcard__n">3</span><h2 class="h3 mb-0">Condiciones</h2></div>
-        <label class="check"><input type="checkbox" name="terms" value="1" required @checked(old('terms'))><span>Acepto las <a href="{{ config('school.business.terms_url') }}" target="_blank" rel="noopener">condiciones de inscripción</a> y la <a href="{{ config('school.business.privacy_url') }}" target="_blank" rel="noopener">política de privacidad</a>, y autorizo el cobro automático de las cuotas el día {{ config('school.billing_day') }} en la tarjeta que añada.</span></label>
+        @include('partials.terms', ['label' => 'He leído y acepto las condiciones de la escuela y la <a href="'.e(config('school.business.privacy_url')).'" target="_blank" rel="noopener">política de privacidad</a>, y autorizo el cobro de las cuotas el día '.(int) config('school.billing_day').' en la tarjeta que añada.'])
         <label class="check"><input type="checkbox" name="image_consent" value="1" @checked(old('image_consent'))><span>Autorizo el uso de imágenes de las clases en las redes de Rolling Dance <small class="muted">(opcional)</small>.</span></label>
       </section>
     </div>

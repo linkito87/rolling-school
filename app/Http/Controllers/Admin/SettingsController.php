@@ -5,14 +5,35 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Level;
 use App\Models\Price;
+use App\Models\User;
 use App\Support\Audit;
+use App\Support\Terms;
 use Illuminate\Http\Request;
 
 class SettingsController extends Controller
 {
     public function index()
     {
-        return view('admin.settings', ['title' => 'Tarifas y niveles', 'prices' => Price::matrix(), 'levels' => Level::ordered()]);
+        $terms = Terms::current();
+
+        return view('admin.settings', [
+            'title' => 'Tarifas y condiciones', 'prices' => Price::matrix(), 'levels' => Level::ordered(), 'terms' => $terms,
+            'termsPending' => $terms ? User::whereHas('students', fn ($q) => $q->where('status', '!=', 'cancelled'))
+                ->where(fn ($q) => $q->whereNull('terms_version')->orWhere('terms_version', '!=', $terms['version']))->count() : null,
+        ]);
+    }
+
+    public function terms(Request $request)
+    {
+        $request->validate(['file' => 'required|file|mimes:pdf|max:10240', 'reaccept' => 'nullable|boolean'], [
+            'file.required' => 'Elige el PDF de las condiciones.', 'file.mimes' => 'Tiene que ser un PDF.', 'file.max' => 'El PDF no puede pasar de 10 MB.',
+        ]);
+        $first = Terms::current() === null;
+        Terms::upload($request->file('file'), $request->boolean('reaccept'), $request->user());
+
+        return back()->with('ok', $first || $request->boolean('reaccept')
+            ? 'Condiciones subidas. Las familias tendrán que aceptarlas al pagar o al entrar en la app.'
+            : 'PDF de condiciones cambiado. No se pide volver a aceptarlas.');
     }
 
     /** Las tarifas nuevas se aplican a las altas nuevas; las suscripciones existentes mantienen su importe. */

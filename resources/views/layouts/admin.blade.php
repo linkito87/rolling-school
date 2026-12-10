@@ -2,9 +2,8 @@
 $path = '/'.trim(request()->path(), '/');
 $user = auth()->user();
 $alertCount = \App\Services\Alerts::count();
-$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases y calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y niveles'];
+$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases y calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y condiciones'];
 if ($user->isSuperAdmin()) { $nav += ['/admin/configuracion' => 'Configuración', '/admin/actividad' => 'Actividad']; }
-$nav += ['/monitor' => 'Pasar lista'];
 $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_starts_with($path, $href) || ($href === '/admin/alumnos' && str_starts_with($path, '/admin/titulares')));
 @endphp
 <!doctype html>
@@ -32,7 +31,7 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
   </nav>
   <div class="adm__me">
     <span>{{ $user->email }}</span>
-    <a href="/cuenta/seguridad">Tu acceso y passkeys</a>
+    <a href="/cuenta/seguridad" {!! $path === '/cuenta/seguridad' ? 'aria-current="page"' : '' !!}>Mi cuenta</a>
     <a href="/">Ver web</a>
     <form method="post" action="/salir">@csrf<button class="link" style="color:#fff" type="submit">Salir</button></form>
   </div>

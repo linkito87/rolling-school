@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\RequireConfirmed;
+use App\Http\Middleware\RequireTerms;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SiteLock;
 use Illuminate\Foundation\Application;
@@ -18,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: fn () => Route::group([], base_path('routes/external.php')),
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['role' => EnsureRole::class, 'confirmed' => RequireConfirmed::class]);
+        $middleware->alias(['role' => EnsureRole::class, 'confirmed' => RequireConfirmed::class, 'terms' => RequireTerms::class]);
         $middleware->web(append: [SecurityHeaders::class, SiteLock::class]);
         // Preferencias de la barra de instalación: las escribe el navegador (JS), no van cifradas.
         $middleware->encryptCookies(except: ['rs_install_app', 'rs_install_monitor']);

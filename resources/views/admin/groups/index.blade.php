@@ -217,7 +217,6 @@
     <div><dt>Plazas ocupadas</dt><dd data-f="booked"></dd></div>
   </dl>
   <div class="sheet__actions">
-    <a class="btn btn--ghost" data-f-href="roll">Pasar lista</a>
     <a class="btn btn--ghost" data-f-href="edit">Editar clase y alumnos</a>
   </div>
   <form method="post" class="sheet__cancel" data-f-action="cancel" data-show-when="on">

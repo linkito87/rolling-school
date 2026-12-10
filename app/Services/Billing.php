@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\Terms;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -462,6 +463,7 @@ class Billing
             'Hemos preparado tu inscripción. Para terminar, solo falta que añadas tu tarjeta y pagues el importe inicial de '.money($payment->amount_cents).'.',
             'Incluye: '.$payment->summary().'.',
             'Las siguientes cuotas se cobrarán automáticamente el día '.config('school.billing_day').' de cada mes en esa tarjeta.',
+            ...(Terms::pending($payment->user) ? ['Antes de pagar tendrás que leer y aceptar las condiciones de la escuela.'] : []),
         ], $payment->payUrl(), 'Pagar y completar');
     }
 

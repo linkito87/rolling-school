@@ -6,6 +6,7 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\SecurityController;
+use App\Http\Controllers\TermsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,8 @@ Route::get('/', [PublicController::class, 'home']);
 Route::get('/inscripcion', [PublicController::class, 'signupForm']);
 Route::post('/inscripcion', [PublicController::class, 'signup'])->middleware('throttle:10,1');
 Route::get('/pago/{token}', [PublicController::class, 'pay'])->where('token', '[a-f0-9]{32}');
+Route::post('/pago/{token}/condiciones', [TermsController::class, 'acceptForPayment'])->where('token', '[a-f0-9]{32}')->middleware('throttle:20,1');
+Route::get('/condiciones', [TermsController::class, 'show']);
 Route::post('/api/pago/{token}/intent', [PublicController::class, 'intent'])->where('token', '[a-f0-9]{32}')->middleware('throttle:20,1');
 Route::get('/api/pago/{token}', [PublicController::class, 'payStatus'])->where('token', '[a-f0-9]{32}');
 
@@ -54,6 +57,10 @@ Route::middleware('auth')->prefix('cuenta')->group(function () {
 
 /* App del alumno / titular (PWA) */
 Route::middleware('auth')->prefix('app')->group(function () {
+    Route::get('/condiciones', [TermsController::class, 'appForm']);
+    Route::post('/condiciones', [TermsController::class, 'appAccept']);
+});
+Route::middleware(['auth', 'terms'])->prefix('app')->group(function () {
     Route::get('/', [MemberController::class, 'home']);
     Route::get('/clases', [MemberController::class, 'classes']);
     Route::post('/clases/{student}/cancelar', [MemberController::class, 'cancel'])->whereNumber('student');
@@ -136,6 +143,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
     Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
     Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);
+    Route::post('/ajustes/condiciones', [Admin\SettingsController::class, 'terms']);
     Route::post('/ajustes/niveles/{level}/eliminar', [Admin\SettingsController::class, 'destroyLevel'])->whereNumber('level');
 
     Route::get('/cuotas', [Admin\FeeController::class, 'index']);

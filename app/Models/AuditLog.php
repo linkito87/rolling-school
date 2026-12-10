@@ -14,7 +14,7 @@ class AuditLog extends Model
     public const ACTIONS = [
         'login.otp' => 'Entra con código', 'login.passkey' => 'Entra con passkey', 'login.failed' => 'Código erróneo',
         'passkey.add' => 'Añade passkey', 'passkey.remove' => 'Quita passkey', 'confirm' => 'Confirma identidad',
-        'settings.save' => 'Cambia configuración', 'team.add' => 'Añade al equipo', 'team.role' => 'Cambia rol',
+        'settings.save' => 'Cambia configuración', 'terms.upload' => 'Sube condiciones', 'team.add' => 'Añade al equipo', 'team.role' => 'Cambia rol',
         'payment.refund' => 'Devuelve un pago', 'payment.cash' => 'Cobra a mano', 'payment.void' => 'Anula un pago',
         'payment.charge' => 'Cobra con tarjeta', 'payment.hold' => 'Deja pendiente',
         'session.cancel' => 'Cancela una clase', 'session.restore' => 'Reactiva una clase',

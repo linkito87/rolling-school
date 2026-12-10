@@ -19,7 +19,7 @@ class SecurityController extends Controller
         $user = $request->user();
 
         return view('account.security', [
-            'title' => 'Tu acceso', 'user' => $user, 'keys' => $user->passkeys()->get(),
+            'title' => 'Mi cuenta', 'user' => $user, 'keys' => $user->passkeys()->get(),
             'layout' => $user->isAdmin() ? 'layouts.admin' : 'layouts.pwa',
         ]);
     }

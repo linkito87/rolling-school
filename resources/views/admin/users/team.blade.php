@@ -2,6 +2,23 @@
 
 @section('content')
 <div class="adm__head"><h1 class="h1">Equipo</h1></div>
+
+<section class="card access">
+  <div class="access__head">
+    <h2 class="h3">Enlaces de acceso</h2>
+    <p class="small muted">Todos entran con su email y un código (o una passkey). En el móvil se pueden instalar como app.</p>
+  </div>
+  <ul class="access__list">
+    @foreach ([['Monitores', 'Pasar lista y ver sus clases', '/monitor'], ['Familias y alumnos', 'Clases, ausencias, recuperaciones y recibos', '/app'], ['Administración', 'Este panel', '/admin'], ['Inscripción online', 'Para nuevas altas desde la web', '/inscripcion']] as [$who, $what, $p])
+      <li>
+        <div><strong>{{ $who }}</strong><small>{{ $what }}</small></div>
+        <code>{{ url($p) }}</code>
+        <button type="button" class="btn btn--ghost btn--sm" data-copy="{{ url($p) }}">Copiar</button>
+      </li>
+    @endforeach
+  </ul>
+</section>
+
 <div class="adm__grid">
   <section class="card">
     <h2 class="h3">Monitores y administradores</h2>
@@ -41,9 +58,9 @@
       <label class="field"><span>Email</span><input type="email" name="email" required></label>
       <label class="field"><span>Nombre</span><input type="text" name="name" maxlength="120"></label>
       <div class="radios"><label><input type="radio" name="role" value="monitor" checked><span>Monitor</span></label><label><input type="radio" name="role" value="admin"><span>Administrador</span></label></div>
+      <label class="switch"><input type="checkbox" name="notify" value="1" checked> Enviarle un email con su enlace de acceso</label>
       <button class="btn btn--sm" type="submit">Añadir</button>
     </form>
-    <p class="small muted mt-s">Los monitores entran en <strong>{{ url('/monitor') }}</strong> con su email y pueden instalarla como app en el móvil.</p>
   </section>
 </div>
 @endsection

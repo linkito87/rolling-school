@@ -177,6 +177,9 @@
         <p class="small"><span class="muted">Persona de contacto:</span> {{ $student->contactName() }}@if ($student->contact_phone) · <a href="tel:{{ $student->contact_phone }}">{{ $student->contact_phone }}</a>@endif</p>
       @endif
       <p class="small">Tarjeta: {{ $student->guardian->cardLabel() }}</p>
+      @if (\App\Support\Terms::version())
+        <p class="small">Condiciones: @if (\App\Support\Terms::pending($student->guardian))<span class="tag tag--pending_payment">Pendientes de aceptar</span>@else aceptadas el {{ $student->guardian->terms_accepted_at?->format('d/m/Y') }} @endif</p>
+      @endif
       @if ($student->guardian->students->count() > 1)
         <p class="small">Otros alumnos: @foreach ($student->guardian->students->where('id', '!=', $student->id) as $o)<a href="/admin/alumnos/{{ $o->id }}">{{ $o->first_name }}</a>@if (! $loop->last), @endif @endforeach</p>
       @endif

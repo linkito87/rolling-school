@@ -30,14 +30,22 @@
         <div class="alert alert--ko mt-s"><span class="alert__ico">!</span><div><strong>El último intento falló.</strong><br>{{ $payment->failure_message }}</div></div>
       @endif
       <div class="receipt mt-s">
-        <div><span class="muted">Titular</span><span>{{ $payment->user->name }} · {{ $payment->user->email }}</span></div>
+        <div><span class="muted">Cuenta</span><span>{{ $payment->user->name }} · {{ $payment->user->email }}</span></div>
         @foreach ($payment->items as $item)
           <div><span>{{ $item->description }}</span><span>{{ money($item->amount_cents) }}</span></div>
         @endforeach
         <div class="receipt__total"><span>Total</span><span>{{ money($payment->amount_cents) }}</span></div>
       </div>
 
-      @if (request('vuelta'))
+      @if ($needsTerms)
+        <form class="card" method="post" action="/pago/{{ $payment->token }}/condiciones">
+          @csrf
+          <h2 class="h3">Antes de pagar</h2>
+          <p class="muted">Lee las condiciones de la escuela y acéptalas para continuar.</p>
+          @include('partials.terms', ['label' => 'He leído y acepto las condiciones de la escuela y la <a href="'.e(config('school.business.privacy_url')).'" target="_blank" rel="noopener">política de privacidad</a>.'])
+          <button class="btn btn--lg btn--block" type="submit">Continuar al pago</button>
+        </form>
+      @elseif (request('vuelta'))
         <div class="card center" data-pay-poll="/api/pago/{{ $payment->token }}">
           <div class="spinner spinner--big"></div>
           <p><strong>Confirmando el pago…</strong></p>

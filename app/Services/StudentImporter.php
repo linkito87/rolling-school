@@ -36,7 +36,7 @@ class StudentImporter
         'phone' => ['Teléfono', false, ''],
         'address' => ['Dirección', false, ''],
         'modality' => ['Modalidad', true, 'Clásico o En línea (también vale Tradicional).'],
-        'level' => ['Nivel', false, 'Tiene que existir en Tarifas y niveles. Vacío: sin nivel.'],
+        'level' => ['Nivel', false, 'Tiene que existir en Tarifas y condiciones. Vacío: sin nivel.'],
         'enrolled_on' => ['Fecha de alta', false, 'dd/mm/aaaa. Vacío: hoy.'],
         'status' => ['Estado', true, 'Activo o Baja.'],
         'weekly' => ['Clases por semana', false, '1 o 2. Vacío: 1.'],
@@ -148,7 +148,7 @@ class StudentImporter
         $levelId = null;
         if ($levelName = $str('level', 60)) {
             $level = ($this->levels ??= Level::all())->first(fn (Level $l) => self::norm($l->name) === self::norm($levelName));
-            $level ? $levelId = $level->id : $errors[] = 'El nivel «'.$levelName.'» no existe (créalo en Tarifas y niveles).';
+            $level ? $levelId = $level->id : $errors[] = 'El nivel «'.$levelName.'» no existe (créalo en Tarifas y condiciones).';
         }
 
         $weekly = (int) ($str('weekly') ?? 1);

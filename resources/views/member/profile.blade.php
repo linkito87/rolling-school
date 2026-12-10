@@ -27,8 +27,15 @@
   @endif
 </section>
 
+@if (\App\Support\Terms::available())
+<a class="card seclink" href="/condiciones" target="_blank" rel="noopener">
+  <span><strong>Condiciones de la escuela</strong><small>@if ($user->terms_accepted_at)Aceptadas el {{ $user->terms_accepted_at->format('d/m/Y') }}.@else Normas, cuotas, bajas y devoluciones.@endif</small></span>
+  <span aria-hidden="true">↗</span>
+</a>
+@endif
+
 <a class="card seclink" href="/cuenta/seguridad">
-  <span><strong>Tu acceso y passkeys</strong><small>Entra con la huella o la cara en lugar de esperar el código.</small></span>
+  <span><strong>Acceso y passkeys</strong><small>Entra con la huella o la cara en lugar de esperar el código.</small></span>
   <span aria-hidden="true">›</span>
 </a>
 

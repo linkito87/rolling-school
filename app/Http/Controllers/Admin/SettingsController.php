@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\Terms;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SettingsController extends Controller
 {
@@ -87,27 +88,46 @@ class SettingsController extends Controller
         return back()->with('ok', 'Nivel «'.$level->name.'» eliminado.');
     }
 
-    /** Crea o edita un tipo de descuento. Cambiarlo no toca las cuotas de quienes ya lo tienen. */
+    /** Crea un tipo de descuento o lo edita mientras nadie lo haya usado: después ya no se toca (se crea otro). */
     public function saveDiscount(Request $request, ?Discount $discount = null)
     {
+        if ($discount?->isUsed()) {
+            return back()->with('error', 'El descuento «'.$discount->name.'» ya se ha usado y no se puede editar. Crea uno nuevo y, si quieres, elimina este.');
+        }
         $data = $request->validate([
             'name' => 'required|string|max:60', 'type' => 'required|in:percent,amount', 'value' => 'required|numeric|min:0.01|max:1000',
-        ], ['name.required' => 'Ponle un nombre al descuento.', 'value.required' => 'Indica cuánto se descuenta.']);
+            'duration' => ['required', Rule::in(array_keys(Discount::DURATIONS))],
+        ], ['name.required' => 'Ponle un nombre al descuento.', 'value.required' => 'Indica cuánto se descuenta.', 'duration.required' => 'Elige si es recurrente o de una sola vez.']);
         if ($data['type'] === 'percent' && $data['value'] > 100) {
             return back()->with('error', 'Un porcentaje no puede pasar de 100.');
         }
         $attrs = ['name' => trim($data['name']), 'percent' => $data['type'] === 'percent' ? (int) round($data['value']) : null,
-            'amount_cents' => $data['type'] === 'amount' ? (int) round($data['value'] * 100) : null];
+            'amount_cents' => $data['type'] === 'amount' ? (int) round($data['value'] * 100) : null, 'duration' => $data['duration']];
         $discount ? $discount->update($attrs) : $discount = Discount::create($attrs);
 
-        return back()->with('ok', 'Descuento «'.$discount->label().'» guardado.'.($discount->wasRecentlyCreated ? ' Aplícalo desde la ficha de cada alumno o marcando varios en Alumnos.' : ' Las cuotas de quienes ya lo tienen no cambian.'));
+        return back()->with('ok', 'Descuento «'.$discount->label().'» guardado: se aplica a '.$discount->durationHint().'. Elígelo al dar de alta, en la ficha de un alumno o marcando varios en Alumnos.');
     }
 
-    public function destroyDiscount(Discount $discount)
+    /** Elimina el tipo de descuento. Quienes lo tienen ahora lo conservan o lo pierden, según se elija. */
+    public function destroyDiscount(Request $request, Discount $discount)
     {
+        $subs = $discount->subscriptions()->where('status', '!=', 'cancelled')->whereHas('student')->with('student')->get();
+        $strip = $request->input('holders') === 'quitar';
+        if ($subs->isNotEmpty() && ! in_array($request->input('holders'), ['quitar', 'mantener'], true)) {
+            return back()->with('error', 'Elige qué pasa con los alumnos que tienen ahora este descuento.');
+        }
+        if ($strip) {
+            foreach ($subs as $sub) {
+                $sub->setDiscount(null);
+                Audit::student($sub->student, 'student.discount', 'Quitado al eliminar «'.$discount->name.'»: vuelve a '.money($sub->amount_cents));
+            }
+        }
         $discount->delete();
-        Audit::log('discount.remove', $discount->label());
+        Audit::log('discount.remove', $discount->label(), $subs->isEmpty() ? null : ($strip ? 'Quitado a '.$subs->count() : 'Lo conservan '.$subs->count()));
+        $n = $subs->count();
 
-        return back()->with('ok', 'Descuento «'.$discount->name.'» eliminado. Quienes lo tenían conservan su cuota hasta que se la cambies.');
+        return back()->with('ok', 'Descuento «'.$discount->name.'» eliminado (está en la Papelera). '.($n === 0 ? 'Nadie lo tenía.'
+            : ($strip ? ($n === 1 ? 'Se le ha quitado al alumno que lo tenía: su cuota vuelve' : 'Se les ha quitado a los '.$n.' alumnos que lo tenían: su cuota vuelve').' a la tarifa desde el próximo cobro.'
+                : ($n === 1 ? 'El alumno que lo tiene lo conserva' : 'Los '.$n.' alumnos que lo tienen lo conservan').' hasta que se lo quites en su ficha.')).' No se ha enviado ningún email.');
     }
 }

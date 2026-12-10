@@ -41,7 +41,7 @@ class WaitlistSubstituteTest extends TestCase
         $this->admin = User::create(['email' => 'admin@example.com', 'name' => 'Admin', 'role' => 'admin']);
         $this->monitor = User::create(['email' => 'laura@example.com', 'name' => 'Laura', 'role' => 'monitor']);
         $this->other = User::create(['email' => 'dani@example.com', 'name' => 'Dani', 'role' => 'monitor']);
-        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Familia Pérez', 'role' => 'member']);
+        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Familia Pérez', 'role' => 'member', 'welcomed_at' => now()]);
         $this->group = ClassGroup::create(['modality' => 'clasico', 'weekday' => 1, 'starts_at' => '18:00', 'ends_at' => '19:00', 'capacity' => 1,
             'active' => true, 'monitor_id' => $this->monitor->id]);
         $this->kid = Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Lucía', 'last_name' => 'Pérez', 'modality' => 'clasico', 'status' => 'active']);
@@ -146,7 +146,10 @@ class WaitlistSubstituteTest extends TestCase
         Mail::assertSent(Notice::class, fn ($m) => $m->hasTo('padre@example.com'));
         $this->assertSame(1, AuditLog::where('action', 'student.move')->where('student_id', $this->kid->id)->count());
 
-        // La cuenta nueva la ve en su app; la anterior ya no.
+        // La cuenta nueva pasa una vez por la bienvenida y después la ve en su app; la anterior ya no.
+        $this->actingAs($to)->get('/app')->assertRedirect('/app/bienvenida');
+        $this->actingAs($to)->post('/app/bienvenida/app')->assertRedirect('/app/bienvenida');
+        $this->actingAs($to)->get('/app/bienvenida')->assertRedirect('/app');
         $this->actingAs($to)->get('/app')->assertOk()->assertSee('Lucía');
         $this->actingAs($this->family)->get('/app')->assertDontSee('Lucía');
 

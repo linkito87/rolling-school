@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\Price;
 use App\Models\Student;
 use App\Models\User;
@@ -27,7 +28,7 @@ class TermsTest extends TestCase
         Terms::flush();
         config(['services.stripe.secret' => 'sk_test_x', 'services.stripe.key' => 'pk_test_x']);
         $this->admin = User::create(['email' => 'admin@example.com', 'name' => 'Admin', 'role' => 'admin']);
-        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Familia', 'role' => 'member']);
+        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Familia', 'role' => 'member', 'welcomed_at' => now()]);
         Price::updateOrCreate(['modality' => 'clasico', 'weekly' => 1, 'period' => 'mensual'], ['amount_cents' => 5000]);
         Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Lucía', 'last_name' => 'García', 'modality' => 'clasico', 'status' => 'active']);
     }
@@ -54,16 +55,21 @@ class TermsTest extends TestCase
         $this->upload();
         Terms::flush();
 
-        $this->actingAs($this->family)->get('/app/clases')->assertRedirect('/app/condiciones');
-        $this->actingAs($this->family)->get('/app/condiciones')->assertOk()->assertSee('Abrir y leer')->assertSee('disabled', false);
+        $this->actingAs($this->family)->get('/app/clases')->assertRedirect('/app/bienvenida');
+        $this->actingAs($this->family)->get('/app/condiciones')->assertRedirect('/app/bienvenida');
+        $this->actingAs($this->family)->get('/app/bienvenida')->assertOk()->assertSee('Abrir y leer')->assertSee('disabled', false)
+            ->assertDontSee('tabbar', false);
 
         // Sin abrirlas no vale marcar la casilla.
         $this->actingAs($this->family)->post('/app/condiciones', ['terms' => '1'])->assertSessionHasErrors('terms');
         $this->assertNull($this->family->fresh()->terms_accepted_at);
 
         $this->actingAs($this->family)->get('/condiciones')->assertOk();
-        $this->actingAs($this->family)->post('/app/condiciones', ['terms' => '1'])->assertRedirect('/app/clases');
+        $this->actingAs($this->family)->post('/app/condiciones', ['terms' => '1'])->assertRedirect('/app/bienvenida');
         $this->assertSame(Terms::version(), $this->family->fresh()->terms_version);
+        $this->assertSame(1, AuditLog::where('action', 'terms.accept')->count());
+        // Ya no queda nada pendiente: vuelve a la pantalla que quería abrir.
+        $this->actingAs($this->family)->get('/app/bienvenida')->assertRedirect('/app/clases');
         $this->actingAs($this->family)->get('/app')->assertOk();
     }
 

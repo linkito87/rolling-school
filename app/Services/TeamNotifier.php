@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Mail\Notice;
 use App\Models\Payment;
+use App\Models\Student;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -55,6 +57,23 @@ class TeamNotifier
             'Motivo: '.$message,
             'Le hemos enviado un enlace para pagar con otra tarjeta. Si no paga, se reintentará en '.config('school.retry_after_days').' días.',
         ], '/admin/cuotas', 'Ver cuotas');
+    }
+
+    /** Una familia tramita una baja desde la app ($end: último día de clase; null si es inmediata) o la anula. */
+    public static function leave(Student $student, ?Carbon $end, bool $undone = false): void
+    {
+        if (! config('school.notify.leave')) {
+            return;
+        }
+        $account = $student->guardian;
+        $lines = [$account->displayName().' ('.$account->email.') lo ha hecho desde la app.'];
+        if ($undone) {
+            $lines[] = 'Sigue en la escuela: el próximo cobro es el '.fmt_date($student->subscription?->next_charge_on).'.';
+        } else {
+            $lines[] = $end ? 'Último día de clase: '.fmt_date($end).'. No se cobrarán más cuotas.' : 'La baja es desde hoy: no le quedaba nada pagado.';
+            $lines[] = 'Motivo: '.($student->leaveReason() ?: 'no lo ha indicado').'.';
+        }
+        static::send(($undone ? 'Baja anulada: ' : 'Baja pedida: ').$student->fullName(), $lines, '/admin/alumnos/'.$student->id.'?tab=pagos', 'Abrir su ficha');
     }
 
     /** Resumen diario. Devuelve false si no había nada que contar. */

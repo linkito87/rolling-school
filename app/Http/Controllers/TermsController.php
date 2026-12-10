@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Payment;
+use App\Support\Audit;
 use App\Support\Terms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -35,21 +36,19 @@ class TermsController extends Controller
         return redirect('/pago/'.$token);
     }
 
-    public function appForm(Request $request)
+    /** La página para aceptarlas es un paso de la bienvenida. */
+    public function appForm()
     {
-        if (! Terms::pending($request->user())) {
-            return redirect('/app');
-        }
-
-        return view('member.terms', ['title' => 'Condiciones', 'renew' => $request->user()->terms_version !== null]);
+        return redirect('/app/bienvenida');
     }
 
     public function appAccept(Request $request)
     {
         $this->validated($request);
         Terms::accept($request->user());
+        Audit::log('terms.accept', $request->user()->email, 'Versión '.(Terms::version() ?? 'web'));
 
-        return redirect(safe_next(session()->pull('terms_next'), '/app'))->with('ok', 'Gracias. Condiciones aceptadas.');
+        return redirect('/app/bienvenida')->with('ok', 'Gracias. Condiciones aceptadas.');
     }
 
     private function validated(Request $request): void

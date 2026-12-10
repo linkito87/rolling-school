@@ -28,7 +28,8 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 - **Informes** (`/admin/informes`): cada informe es una pestaña de `admin/partials/report-tabs`, con filtros `.filters`, tabla con totales en `tfoot` y exportación a Excel (y PDF si son recibos).
 - **Gráficas:** se dibujan en el servidor como SVG (`admin/partials/chart-joins` es el modelo), con leyenda, detalle al pasar el ratón (`charts.js`, `data-tip`) y «Ver en tabla» debajo. Para proporciones por fila, `.meters`. Sin librerías de gráficas.
 - **Correcciones de datos en bloque** (`/admin/alumnos/revisar`): se enseña antes cómo quedará, la persona marca y confirma, y queda en el historial. Nada se corrige solo.
-- **Descuentos, pausa y baja:** los descuentos se definen en Tarifas y se aplican a mano (ficha o en bloque), nunca solos; la cuota se pausa por meses enteros y conserva la plaza; toda baja lleva motivo (`Student::LEAVE_REASONS`).
+- **Descuentos, pausa y baja:** los descuentos se definen en Tarifas (en € o en %, recurrentes o de una sola vez) y se aplican a mano (en la Nueva alta, en la ficha o en bloque), nunca solos. El de una sola vez se gasta en el siguiente cobro (en un alta, en el primer pago). Un descuento que ya ha usado alguien no se edita (`Discount::isUsed()`): se crea otro. Al eliminarlo se pregunta si quienes lo tienen lo conservan o se les quita. La cuota se pausa por meses enteros y conserva la plaza; toda baja lleva motivo (`Student::LEAVE_REASONS`).
+- **Alumnos, por defecto «En alta»:** el listado, su Excel y las acciones en bloque dejan fuera las bajas salvo que se pida (`estado=todos`, «De baja» o un motivo de baja). Si una búsqueda tiene coincidencias entre las bajas, se avisa con un enlace para verlas.
 - **Móvil:** el admin se usa también en el teléfono. Los ajustes para pantallas estrechas van al final de `admin.css` (para que ganen a las reglas generales) y las tablas se deslizan dentro de `.tablewrap`.
 - **Clases y Calendario son dos pantallas.** En Clases (`admin/groups/index`) se define qué se imparte: una fila por modalidad, nivel y hora, con los días marcados (cada día es un `ClassGroup` con su lista de alumnos; alta y «Días y hora» en diálogo). En Calendario (`admin/calendar`) se ve cada día, se ponen festivos y se cancela una clase concreta. Desde el Calendario no se crean clases.
 - **Iconos:** un solo juego (`App\Support\Icons`), en línea con `@icon('nombre')` delante del texto del botón. Cada verbo lleva siempre el mismo: `plus` añadir/crear, `check` guardar, `mail` todo lo que envía un email, `pencil` editar, `trash` eliminar, `x` quitar, `download` Excel/PDF, `upload` importar, `eye` ver/abrir, `undo` recuperar/reactivar/devolver, `ban` dar de baja/desactivar, `euro` cobrar, `arrow-right` asignar/pasar, `megaphone` avisos. «Cancelar» (cerrar un diálogo) no lleva icono. Si hace falta uno nuevo, se añade a `Icons::PATHS`; nada de fuentes de iconos ni emojis.
@@ -43,7 +44,9 @@ La usan madres y padres desde el móvil, a ratos y con prisa: tiene que ser clar
 - **Cada alumno, su color:** `wheel_class($loop->index)` en el contenedor y `.wheel` como avatar; el mismo orden en Inicio, Clases, Pagos y Mi cuenta.
 - **Inicio responde a «¿cuándo patinamos?»:** saludo, próxima clase de toda la cuenta, atajos «No puedo ir» y «Recuperar», y una tarjeta `.child` por alumno con sus siguientes clases y su cuota.
 - **Textos en la persona correcta:** `is_self` decide entre «podrás» y «podrá», «tu» y «su». Las piezas nuevas no deben usar clases que ya existan en `school.css` (por eso `.child` y no `.kid`).
-- Iconos con `@icon`, igual que en el admin. Capturas a 390 px de Inicio, Clases, Pagos, Mi cuenta y Recuperar antes de dar nada por bueno.
+- **Bienvenida** (`/app/bienvenida`, `App\Support\Welcome`): quien tiene alumnos pasa por ella antes de usar la app, sin barra de pestañas. Pasos, solo los que hagan falta: la app (una vez), las condiciones (obligatorio si hay versión sin aceptar) y la tarjeta (se puede dejar para luego). Guardar la tarjeta nunca cobra nada, salvo cobros rechazados pendientes, y se dice en pantalla.
+- **Lo que la familia hace sola, en Pagos:** cambiar la forma de pago para la siguiente renovación (`subscriptions.next_period`; la primera cuota llega hasta el final del trimestre o del curso) y darse de baja al terminar lo ya pagado (`Billing::scheduleLeave`), con motivo, confirmación propia, email a la familia y aviso al equipo (`TeamNotifier::leave`, se apaga en Configuración → Avisos). La baja se puede anular hasta su fecha.
+- Iconos con `@icon`, igual que en el admin. Capturas a 390 px de Inicio, Clases, Pagos, Mi cuenta, Recuperar, Bienvenida, Forma de pago y Baja antes de dar nada por bueno.
 
 ## Vocabulario
 
@@ -61,6 +64,9 @@ La usan madres y padres desde el móvil, a ratos y con prisa: tiene que ser clar
 | Lista de espera | Cola, reservas |
 | Sustituto (de un día concreto) | Suplente, cambio de monitor |
 | Cuota en pausa | Congelada, suspendida |
+| Forma de pago (mensual, trimestral o anual) | Modalidad de pago, plan |
+| En alta (todos menos las bajas) | Activos (eso es un estado concreto) |
+| Descuento recurrente / de una sola vez | Cupón, promoción |
 | Papelera | Eliminados, archivo |
 
 ## Reglas técnicas

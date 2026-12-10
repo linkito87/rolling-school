@@ -30,7 +30,7 @@ class AuditLog extends Model
         'discount.restore' => 'Recupera un descuento', 'broadcast.restore' => 'Recupera un borrador de aviso', 'payment.reopen' => 'Reabre un pago anulado',
         'student.move' => 'Cambia de cuenta', 'waitlist.add' => 'Lista de espera', 'waitlist.place' => 'Plaza de la lista de espera', 'waitlist.remove' => 'Sale de la lista de espera',
         'waitlist.notify' => 'Aviso de plaza libre', 'session.substitute' => 'Sustitución',
-        'student.discount' => 'Descuento', 'discount.remove' => 'Elimina un descuento',
+        'student.discount' => 'Descuento', 'student.plan' => 'Forma de pago', 'student.stay' => 'Anula la baja', 'student.card' => 'Tarjeta', 'terms.accept' => 'Acepta las condiciones', 'discount.remove' => 'Elimina un descuento',
         'broadcast.send' => 'Envía un aviso', 'broadcast.remove' => 'Descarta un aviso',
     ];
 

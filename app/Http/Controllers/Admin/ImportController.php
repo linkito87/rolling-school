@@ -66,7 +66,7 @@ class ImportController extends Controller
         $result = $importer->import($saved['rows'], $request->user(), 'Excel «'.$saved['name'].'»');
         $msg = $result['created'] === 1 ? '1 alumno importado' : $result['created'].' alumnos importados';
 
-        return redirect('/admin/alumnos?etiqueta='.urlencode(StudentImporter::TAG))
+        return redirect('/admin/alumnos?estado=todos&etiqueta='.urlencode(StudentImporter::TAG))
             ->with('ok', $msg.'. No se ha enviado ningún email.')
             ->with('import_skipped', $result['skipped']);
     }

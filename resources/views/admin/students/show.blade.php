@@ -192,12 +192,13 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
         <dl class="sf__kv">
           <div><dt>Tarifa</dt><dd>{{ $sub->planLabel() }}</dd></div>
           <div><dt>Importe</dt><dd>{{ money($sub->amount_cents) }}@if ($disc) <small class="muted">tarifa {{ money($sub->baseCents()) }}</small>@endif</dd></div>
-          <div><dt>Descuento</dt><dd>@if ($disc){{ $disc->label() }}@if ($sub->discount_until) <small class="muted">hasta el {{ fmt_date($sub->discount_until) }}</small>@endif @else<span class="muted">Ninguno</span>@endif</dd></div>
+          <div><dt>Descuento</dt><dd>@if ($disc){{ $disc->label() }} <small class="muted">{{ $disc->isOnce() ? 'solo el próximo cobro' : ($sub->discount_until ? 'hasta el '.fmt_date($sub->discount_until) : 'todas las cuotas') }}</small>@else<span class="muted">Ninguno</span>@endif</dd></div>
           <div><dt>Periodo pagado</dt><dd>{{ $sub->current_period_start ? fmt_date($sub->current_period_start).' – '.fmt_date($sub->current_period_end) : '—' }}</dd></div>
           <div><dt>Próximo cobro</dt><dd>{{ fmt_date($sub->next_charge_on) ?: '—' }}</dd></div>
           <div><dt>Forma de cobro</dt><dd>{{ \App\Models\Subscription::MODES[$sub->billing_mode] ?? $sub->billing_mode }}</dd></div>
           <div><dt>Tarjeta</dt><dd>{{ $acc->cardLabel() }}</dd></div>
           @if ($paused)<div><dt>En pausa</dt><dd>Hasta {{ fmt_month($sub->paused_until ?? $sub->next_charge_on) }}@if ($sub->pause_reason) <small class="muted">{{ $sub->pause_reason }}</small>@endif</dd></div>@endif
+          @if ($sub->next_period)<div><dt>Cambio pedido</dt><dd>Pago {{ mb_strtolower(period_label($sub->next_period)) }} <small class="muted">desde el {{ fmt_date($sub->next_charge_on) }} · lo pidió la familia en la app</small></dd></div>@endif
           @if ($sub->ends_on)<div><dt>Baja programada</dt><dd>{{ fmt_date($sub->ends_on) }}@if ($student->leaveReason()) <small class="muted">{{ $student->leaveReason() }}</small>@endif</dd></div>@endif
         </dl>
         @if ($paused)
@@ -226,10 +227,10 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
               <label class="field"><span>Próximo cobro</span><input type="date" name="next_charge_on" value="{{ $sub->next_charge_on?->toDateString() }}"></label>
               <label class="field"><span>Forma de cobro</span><select name="billing_mode">@foreach (\App\Models\Subscription::MODES as $k => $v)<option value="{{ $k }}" @selected($sub->billing_mode === $k)>{{ $v }}</option>@endforeach</select></label>
               <label class="field"><span>Baja programada</span><input type="date" name="ends_on" value="{{ $sub->ends_on?->toDateString() }}"></label>
-              <label class="field"><span>Descuento</span><select name="discount_id"><option value="">Ninguno</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($sub->discount_id === $d->id)>{{ $d->label() }}</option>@endforeach @if ($disc && $disc->trashed())<option value="{{ $disc->id }}" selected>{{ $disc->label() }} · eliminado</option>@endif</select></label>
-              <label class="field"><span>Descuento hasta <small>opcional</small></span><input type="date" name="discount_until" value="{{ $sub->discount_until?->toDateString() }}"></label>
+              <label class="field"><span>Descuento</span><select name="discount_id"><option value="">Ninguno</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($sub->discount_id === $d->id)>{{ $d->optionLabel() }}</option>@endforeach @if ($disc && $disc->trashed())<option value="{{ $disc->id }}" selected>{{ $disc->label() }} · eliminado</option>@endif</select></label>
+              <label class="field"><span>Descuento hasta <small>solo recurrentes</small></span><input type="date" name="discount_until" value="{{ $sub->discount_until?->toDateString() }}"></label>
             </div>
-            <p class="small muted">Si cambias clases o periodo se aplica la tarifa vigente. El descuento se resta de la tarifa y vale desde la próxima cuota; lo ya cobrado no cambia. @if ($discounts->isEmpty())Los tipos de descuento se crean en <a href="/admin/ajustes">Tarifas y condiciones</a>.@endif No se envía ningún email.</p>
+            <p class="small muted">Si cambias clases o periodo se aplica la tarifa vigente. El descuento se resta de la tarifa y vale desde la próxima cuota (si es de una sola vez, solo en esa); lo ya cobrado no cambia. @if ($discounts->isEmpty())Los tipos de descuento se crean en <a href="/admin/ajustes">Tarifas y condiciones</a>.@endif No se envía ningún email.</p>
             <button class="btn btn--sm" type="submit">@icon('check') Guardar suscripción</button>
           </form>
         </details>

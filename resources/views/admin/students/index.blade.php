@@ -31,8 +31,9 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
   @if (request('motivo'))<input type="hidden" name="motivo" value="{{ request('motivo') }}">@endif
   <input type="search" name="q" value="{{ request('q') }}" placeholder="Nombre, email, teléfono o documento…">
   <select name="estado" data-autosubmit>
-    <option value="">Todos los estados</option>
+    <option value="">En alta</option>
     @foreach (\App\Models\Student::STATUSES as $k => $v)<option value="{{ $k }}" @selected(request('estado') === $k)>{{ $v }}</option>@endforeach
+    <option value="todos" @selected(request('estado') === 'todos')>Todos, con las bajas</option>
   </select>
   <select name="modalidad" data-autosubmit>
     <option value="">Modalidad</option>
@@ -105,7 +106,11 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
 
   <div class="listmeta">
     <span>{{ $students->total() }} {{ $students->total() === 1 ? 'alumno' : 'alumnos' }}@if ($students->hasPages()) · página {{ $students->currentPage() }} de {{ $students->lastPage() }}@endif</span>
-    <span class="muted">Marca alumnos para asignarles clase, etiquetarlos o avisarles a la vez.</span>
+    @if ($inLeave)
+      <span>Además, {{ $inLeave }} {{ $inLeave === 1 ? 'coincidencia' : 'coincidencias' }} entre los que están de baja. <a href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['estado' => 'todos'])) }}">Ver también las bajas</a></span>
+    @else
+      <span class="muted">Marca alumnos para asignarles clase, etiquetarlos o avisarles a la vez.</span>
+    @endif
   </div>
 
   <div class="card">
@@ -193,9 +198,9 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
       <div class="sheet__actions mt-s"><button type="button" class="btn" data-close>Entendido</button></div>
     @else
       <label class="field"><span>Descuento</span>
-        <select name="discount_id"><option value="">Quitar el que tengan</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($loop->first)>{{ $d->label() }}</option>@endforeach</select></label>
-      <label class="field"><span>Hasta <small>opcional; después vuelve a la tarifa normal</small></span><input type="date" name="discount_until" min="{{ today()->toDateString() }}"></label>
-      <p class="small muted">Se resta de la tarifa de cada uno y vale desde su próxima cuota; lo ya cobrado no cambia. Los que están de baja se quedan igual.</p>
+        <select name="discount_id"><option value="">Quitar el que tengan</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($loop->first)>{{ $d->optionLabel() }}</option>@endforeach</select></label>
+      <label class="field"><span>Hasta <small>opcional y solo para los recurrentes; después vuelve a la tarifa normal</small></span><input type="date" name="discount_until" min="{{ today()->toDateString() }}"></label>
+      <p class="small muted">Se resta de la tarifa de cada uno y vale desde su próxima cuota (si es de una sola vez, solo en esa); lo ya cobrado no cambia. Los que están de baja se quedan igual.</p>
       <p class="small muted">No se envía ningún email.</p>
       <div class="sheet__actions mt-s">
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>

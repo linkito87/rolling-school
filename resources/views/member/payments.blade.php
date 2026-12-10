@@ -20,13 +20,27 @@
             <strong>{{ $s->first_name }}</strong>
             <small>{{ $sub->weekly }} {{ $sub->weekly == 1 ? 'clase' : 'clases' }} a la semana, {{ mb_strtolower(period_label($sub->period)) }}</small>
             @if ($sub->discount_id && $sub->discount)<small>Con el descuento {{ $sub->discount->label() }}</small>@endif
-            <small class="fees__when">{{ $sub->isPaused() ? 'En pausa hasta '.fmt_month($sub->paused_until ?? $sub->next_charge_on) : ($sub->next_charge_on ? 'Próximo cobro el '.fmt_date($sub->next_charge_on) : $sub->statusLabel()) }}</small>
+            @if ($sub->discount_id && $sub->discount?->isOnce())<small>Solo en el próximo cobro</small>@endif
+            <small class="fees__when">{{ $sub->ends_on ? 'Baja el '.fmt_date($sub->ends_on).': no se cobra más' : ($sub->isPaused() ? 'En pausa hasta '.fmt_month($sub->paused_until ?? $sub->next_charge_on) : ($sub->next_charge_on ? 'Próximo cobro el '.fmt_date($sub->next_charge_on) : $sub->statusLabel())) }}</small>
+            @if ($sub->next_period && ! $sub->ends_on)<small class="fees__when">Desde ese día, pago {{ mb_strtolower(period_label($sub->next_period)) }}</small>@endif
+            <div class="fees__acts">
+              @if ($sub->ends_on)
+                <form method="post" action="/app/baja/{{ $s->id }}/anular" data-confirm-title="¿Anular la baja{{ $s->is_self ? '' : ' de '.$s->first_name }}?" data-confirm="{{ $s->is_self ? 'Sigues' : 'Sigue' }} en la escuela y la cuota se vuelve a cobrar en su día. Avisamos a la escuela." data-confirm-ok="Anular la baja" data-confirm-tone="neutral">@csrf<button class="link" type="submit">Anular la baja</button></form>
+              @elseif (in_array($sub->status, ['active', 'paused'], true))
+                <a class="link" href="/app/pago/{{ $s->id }}">Cambiar forma de pago</a>
+                <a class="link link--quiet" href="/app/baja/{{ $s->id }}">{{ $s->is_self ? 'Darme de baja' : 'Dar de baja' }}</a>
+              @endif
+            </div>
           </div>
           <strong class="fees__amt">{{ money($sub->amount_cents) }}</strong>
         </li>
       @endforeach
     </ul>
-    <p class="cardline">@icon('card')<span>Se cobra el día {{ config('school.billing_day') }} en tu tarjeta {{ auth()->user()->cardLabel() }}. <a class="link" href="/app/perfil#tarjeta">Cambiar tarjeta</a></span></p>
+    @if (auth()->user()->hasCard())
+      <p class="cardline">@icon('card')<span>Se cobra el día {{ config('school.billing_day') }} en tu tarjeta {{ auth()->user()->cardLabel() }}. <a class="link" href="/app/perfil#tarjeta">Cambiar tarjeta</a></span></p>
+    @elseif ($needsCard)
+      <p class="cardline">@icon('card')<span>No tienes tarjeta guardada. Con ella las cuotas se cobran solas el día {{ config('school.billing_day') }}, y al guardarla no se cobra nada. <a class="link" href="/app/perfil#tarjeta">Añadir tarjeta</a></span></p>
+    @endif
   </div>
 @endif
 

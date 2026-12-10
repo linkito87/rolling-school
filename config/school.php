@@ -68,6 +68,7 @@ return [
         'emails' => [],
         'signup' => true,
         'failed' => true,
+        'leave' => true,
         'digest' => true,
     ],
 ];

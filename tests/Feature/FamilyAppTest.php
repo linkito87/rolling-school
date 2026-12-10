@@ -29,7 +29,7 @@ class FamilyAppTest extends TestCase
         parent::setUp();
         Mail::fake();
         Carbon::setTestNow('2026-12-10 10:00:00'); // jueves
-        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Marta García', 'role' => 'member']);
+        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Marta García', 'role' => 'member', 'welcomed_at' => now()]);
         $this->lucia = Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Lucía', 'last_name' => 'Pérez', 'modality' => 'clasico', 'status' => 'active']);
         $this->pablo = Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Pablo', 'last_name' => 'Pérez', 'modality' => 'linea', 'status' => 'active']);
         foreach ([$this->lucia, $this->pablo] as $s) {

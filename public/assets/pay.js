@@ -8,6 +8,7 @@
   var err = box.querySelector('[data-error]');
   var mount = box.querySelector('[data-element]');
   var stripe, elements, data;
+  var done = box.getAttribute('data-done') || '/app/perfil?tarjeta=ok'; // adónde ir al guardar la tarjeta
 
   var showErr = function (m) { err.textContent = m || ''; err.hidden = !m; };
   var busy = function (on) { btn.disabled = on; btn.classList.toggle('is-busy', on); };
@@ -42,7 +43,7 @@
     p.then(function (res) {
       if (res.error) { throw new Error(res.error.message); }
       if (mode === 'card') {
-        return RD.post('/app/api/tarjeta/confirmar', { setup_intent: res.setupIntent.id }).then(function () { location.href = '/app/perfil?tarjeta=ok'; });
+        return RD.post('/app/api/tarjeta/confirmar', { setup_intent: res.setupIntent.id }).then(function () { location.href = done; });
       }
       location.href = data.returnUrl + '?vuelta=1';
     }).catch(function (e) { busy(false); showErr(e.message || 'No se pudo completar el pago.'); });
@@ -51,12 +52,13 @@
   // Vuelta desde una verificación 3-D Secure con redirección (cambio de tarjeta)
   var params = new URLSearchParams(location.search);
   if (mode === 'card' && params.get('setup_intent') && params.get('redirect_status') === 'succeeded') {
-    RD.post('/app/api/tarjeta/confirmar', { setup_intent: params.get('setup_intent') }).then(function () { location.replace('/app/perfil?tarjeta=ok'); });
+    RD.post('/app/api/tarjeta/confirmar', { setup_intent: params.get('setup_intent') }).then(function () { location.replace(done); });
     return;
   }
   if (mode === 'card') {
     var open = document.querySelector('[data-card-open]');
     if (open) { open.addEventListener('click', function () { open.hidden = true; box.hidden = false; start(); }); }
+    if (box.hasAttribute('data-autostart')) { start(); }
   } else {
     start();
   }

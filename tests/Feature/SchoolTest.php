@@ -31,7 +31,7 @@ class SchoolTest extends TestCase
 
     private function family(int $kids = 1, string $period = 'mensual', int $weekly = 1): array
     {
-        $user = User::create(['email' => 'familia@example.com', 'name' => 'Marta García', 'phone' => '600']);
+        $user = User::create(['email' => 'familia@example.com', 'name' => 'Marta García', 'phone' => '600', 'welcomed_at' => now()]);
         $students = [];
         for ($i = 0; $i < $kids; $i++) {
             $s = Student::create(['guardian_id' => $user->id, 'first_name' => 'Hijo'.$i, 'last_name' => 'García',

@@ -255,4 +255,51 @@ body.pwa--app .people__main { flex: 1; min-width: 0; }
 body.pwa--app .people__main strong { display: block; color: var(--f-ink); }
 body.pwa--app .people__main small { display: block; color: var(--f-mu); font-size: .9rem; }
 
+/* ---------- Bienvenida: pasos, presentación de la app, condiciones y tarjeta ---------- */
+body.pwa--app.is-bare { padding-bottom: 2rem; }
+body.pwa--app .steps { list-style: none; display: flex; gap: .4rem; margin: 0 0 1.2rem; padding: 0; }
+body.pwa--app .steps li { flex: 1; display: flex; align-items: center; gap: .45rem; padding: .5rem .6rem; border-radius: 12px; background: var(--f-sunk); color: var(--f-mu); font: 600 .85rem/1.2 var(--f-ui); }
+body.pwa--app .steps__n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--f-mu); font: 700 .78rem/1 var(--f-ui); }
+body.pwa--app .steps__n .ico { width: 13px; height: 13px; stroke-width: 3; }
+body.pwa--app .steps li.is-now { background: var(--f-ink); color: #fff; }
+body.pwa--app .steps li.is-now .steps__n { background: var(--f-amber); color: var(--f-ink); }
+body.pwa--app .steps li.is-done { background: var(--f-ok-soft); color: #0E5A40; }
+body.pwa--app .steps li.is-done .steps__n { background: var(--f-ok); color: #fff; }
+body.pwa--app .tour { list-style: none; margin: 0 0 1.2rem; padding: 0; display: grid; gap: .5rem; }
+body.pwa--app .tour li { display: flex; gap: .85rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid var(--f-line); border-radius: 16px; background: var(--f-card); }
+body.pwa--app .tour__ico { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--f-amber-soft); color: var(--f-ink); }
+body.pwa--app .tour strong { display: block; color: var(--f-ink); font-size: 1.02rem; }
+body.pwa--app .tour p { margin: .1rem 0 0; color: var(--f-mu); font-size: .93rem; line-height: 1.4; }
+body.pwa--app .welcome__go .legal { margin-top: .7rem; }
+body.pwa--app .todo { list-style: decimal; margin: 0 0 1rem; padding-left: 1.4rem; display: grid; gap: .35rem; color: var(--f-text); }
+body.pwa--app .todo li { display: list-item; padding-left: .2rem; }
+body.pwa--app .todo li::marker { font-weight: 700; color: var(--f-ink); }
+body.pwa--app .todo strong { color: var(--f-ink); }
+body.pwa--app .facts { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+body.pwa--app .facts li { display: flex; gap: .7rem; align-items: flex-start; line-height: 1.4; }
+body.pwa--app .facts .ico { margin-top: .12rem; color: var(--f-ink); }
+body.pwa--app .facts strong { color: var(--f-ink); }
+body.pwa--app .facts li.is-warn { padding: .7rem .8rem; border-radius: 12px; background: var(--f-amber-soft); }
+body.pwa--app .facts + .lockbox, body.pwa--app .facts + [data-stripe] { margin-top: 1.1rem; }
+body.pwa--app .pe { margin-bottom: .9rem; }
+body.pwa--app .center .legal { margin: .6rem auto 0; max-width: 34ch; }
+
+/* ---------- Forma de pago y baja ---------- */
+body.pwa--app .planopts { display: grid; gap: .55rem; margin-bottom: 1rem; }
+body.pwa--app .planopt { display: flex; gap: .8rem; align-items: flex-start; padding: .95rem 1rem; border: 1.5px solid var(--f-line); border-radius: 16px; background: var(--f-card); cursor: pointer; }
+body.pwa--app .planopt:has(input:checked) { border-color: var(--f-ink); background: #FFFBEF; box-shadow: inset 0 0 0 1px var(--f-ink); }
+body.pwa--app .planopt input { flex: none; width: 20px; height: 20px; margin: .15rem 0 0; accent-color: var(--f-ink); }
+body.pwa--app .planopt__main { flex: 1; min-width: 0; }
+body.pwa--app .planopt__main strong { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; color: var(--f-ink); font-size: 1.05rem; }
+body.pwa--app .planopt__main em { font-style: normal; }
+body.pwa--app .planopt__main small { display: block; margin-top: .2rem; color: var(--f-mu); font-size: .9rem; line-height: 1.4; }
+body.pwa--app .planopt__main .planopt__save { color: #0E5A40; font-weight: 600; }
+body.pwa--app .planopt__amt { flex: none; text-align: right; font: 700 1.4rem/1.1 var(--display); color: var(--f-ink); }
+body.pwa--app .planopt__amt small { display: block; margin-top: .15rem; font: 500 .8rem/1.2 var(--f-ui); color: var(--f-mu); }
+body.pwa--app .fees__acts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .45rem; font-size: .92rem; }
+body.pwa--app .fees__acts form { margin: 0; }
+body.pwa--app .link--quiet { font-weight: 500; color: var(--f-mu); text-decoration-color: #CFCCC2; }
+body.pwa--app textarea { min-height: 0; padding: .7rem .9rem; }
+body.pwa--app .alert__ico .ico { width: 18px; height: 18px; }
+
 @media (prefers-reduced-motion: reduce) { body.pwa--app .tabbar__ico, body.pwa--app .btn { transition: none; } }

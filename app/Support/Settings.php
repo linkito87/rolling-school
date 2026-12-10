@@ -69,6 +69,7 @@ class Settings
         'notify.emails' => ['avisos', 'Enviar avisos a', 'school.notify.emails', 'list', 'Emails separados por comas. Si está vacío, a los administradores.'],
         'notify.signup' => ['avisos', 'Nueva inscripción pagada', 'school.notify.signup', 'bool', ''],
         'notify.failed' => ['avisos', 'Cobro rechazado', 'school.notify.failed', 'bool', ''],
+        'notify.leave' => ['avisos', 'Baja pedida desde la app', 'school.notify.leave', 'bool', 'Cuando una familia tramita una baja (o la anula) desde su app.'],
         'notify.digest' => ['avisos', 'Resumen diario', 'school.notify.digest', 'bool', 'Cada mañana: pendientes de prueba, sin clase fija, cobros pendientes y tarjetas que caducan.'],
 
         // Acceso

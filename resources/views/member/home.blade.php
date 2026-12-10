@@ -24,6 +24,17 @@
   </div>
 @endforeach
 
+@if ($cardMissing)
+  <div class="alert">
+    <span class="alert__ico">@icon('card')</span>
+    <div>
+      <h2 class="h3">Falta tu tarjeta</h2>
+      <p>Las cuotas están puestas para cobrarse con tarjeta y no tienes ninguna guardada. Guardarla no cobra nada.</p>
+      <a class="btn btn--dark btn--sm mt-s" href="/app/perfil#tarjeta">@icon('plus')Añadir tarjeta</a>
+    </div>
+  </div>
+@endif
+
 @if ($hero)
   @php
     $days = (int) today()->diffInDays($hero['date']);
@@ -118,12 +129,15 @@
             @endif
           </small>
         </div>
-        <a class="link" href="/app/pagos">Ver recibos</a>
+        <a class="link" href="/app/pagos">Cuota y recibos</a>
       </footer>
       @if ($sub->isPaused())
         <p class="child__note">No se cobra nada y {{ $s->is_self ? 'conservas tu plaza' : $s->first_name.' conserva su plaza' }}. Si {{ $s->is_self ? 'vuelves' : 'vuelve' }} antes, escríbenos.</p>
       @elseif ($sub->discount_id && $sub->discount)
-        <p class="child__note">Con el descuento {{ $sub->discount->label() }}.</p>
+        <p class="child__note">Con el descuento {{ $sub->discount->label() }}{{ $sub->discount->isOnce() ? ', solo en el próximo cobro' : '' }}.</p>
+      @endif
+      @if ($sub->next_period && ! $sub->ends_on)
+        <p class="child__note">Desde el {{ fmt_date($sub->next_charge_on) }}, pago {{ mb_strtolower(period_label($sub->next_period)) }}.</p>
       @endif
     @endif
   </article>

@@ -5,7 +5,7 @@ $tabs = $pwa === 'monitor'
   ? ['/monitor' => ['Clases', 'cal']]
   : ['/app' => ['Inicio', 'home'], '/app/clases' => ['Clases', 'cal'], '/app/pagos' => ['Pagos', 'card'], '/app/perfil' => ['Mi cuenta', 'user']];
 $path = '/'.trim(request()->path(), '/');
-$active = fn ($href) => $href === $path || ($href !== '/app' && $href !== '/monitor' && str_starts_with($path, $href)) || ($href === '/app/clases' && str_starts_with($path, '/app/recuperar')) || ($href === '/app/perfil' && str_starts_with($path, '/cuenta'));
+$active = fn ($href) => $href === $path || ($href !== '/app' && $href !== '/monitor' && str_starts_with($path, $href)) || ($href === '/app/clases' && str_starts_with($path, '/app/recuperar')) || ($href === '/app/pagos' && (str_starts_with($path, '/app/pago/') || str_starts_with($path, '/app/baja'))) || ($href === '/app/perfil' && str_starts_with($path, '/cuenta'));
 $icons = [
   'home' => '<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
   'cal' => '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -37,7 +37,7 @@ $icons = [
 @endif
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
-<body class="pwa pwa--{{ $pwa }} {{ $bodyClass ?? '' }}">
+<body class="pwa pwa--{{ $pwa }} {{ ! empty($bare) ? 'is-bare' : '' }} {{ $bodyClass ?? '' }}">
 @if (\App\Support\Impersonation::active())
 <div class="viewas" role="status">
   <span><strong>Vista de {{ $u->displayName() }}</strong> · Estás viendo su app tal como la ve. Es solo para mirar.</span>
@@ -59,7 +59,7 @@ $icons = [
   @yield('content')
 </main>
 @include('partials.install', ['app' => $pwa === 'monitor' ? 'monitor' : 'app'])
-@if (count($tabs) > 1)
+@if (count($tabs) > 1 && empty($bare))
 <nav class="tabbar" aria-label="Secciones">
   @foreach ($tabs as $href => [$label, $icon])
     <a href="{{ $href }}" {!! $active($href) ? 'aria-current="page"' : '' !!}>

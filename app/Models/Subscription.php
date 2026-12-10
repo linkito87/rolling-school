@@ -10,7 +10,7 @@ class Subscription extends Model
 {
     protected $fillable = ['student_id', 'weekly', 'period', 'amount_cents', 'status',
         'current_period_start', 'current_period_end', 'next_charge_on', 'ends_on', 'billing_mode',
-        'discount_id', 'base_cents', 'discount_until', 'paused_until', 'pause_reason'];
+        'discount_id', 'base_cents', 'discount_until', 'paused_until', 'pause_reason', 'next_period'];
 
     public const MODES = ['card' => 'Tarjeta (cobro automático)', 'manual' => 'Manual (efectivo o transferencia)'];
 
@@ -45,10 +45,32 @@ class Subscription extends Model
     public function setDiscount(?Discount $discount, ?Carbon $until = null, ?int $baseCents = null): void
     {
         $base = $baseCents ?? $this->baseCents();
+        if ($discount && (int) $this->discount_id !== (int) $discount->id) {
+            $discount->increment('times_used');
+        }
+        // El de una sola vez no tiene fecha de fin: se quita solo al hacer el siguiente cobro.
+        $until = $discount?->isOnce() ? null : $until;
         $this->update($discount
             ? ['discount_id' => $discount->id, 'base_cents' => $base, 'amount_cents' => $discount->apply($base), 'discount_until' => $until]
             : ['discount_id' => null, 'base_cents' => null, 'amount_cents' => $base, 'discount_until' => null]);
         $this->unsetRelation('discount');
+    }
+
+    /** Tiene pendiente un descuento de una sola vez (se usará en el próximo cobro). */
+    public function hasOnceDiscount(): bool
+    {
+        return $this->discount_id && $this->discount?->isOnce();
+    }
+
+    /** Cuota que tendría con otra forma de pago: la tarifa vigente y, encima, su descuento recurrente. */
+    public function quote(string $period): ?int
+    {
+        $price = Price::for($this->student->modality, (int) $this->weekly, $period);
+        if (! $price) {
+            return null;
+        }
+
+        return $this->discount_id && $this->discount && ! $this->discount->isOnce() ? $this->discount->apply($price->amount_cents) : $price->amount_cents;
     }
 
     public function isPaused(): bool

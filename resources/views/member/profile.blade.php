@@ -16,13 +16,14 @@
 <section class="card" id="tarjeta">
   <h2 class="h3">Tarjeta de pago</h2>
   <p><span class="cardchip"><svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/></svg>{{ $user->cardLabel() }}{{ $user->card_exp ? ' · '.$user->card_exp : '' }}</span></p>
+  @if ($stripeJs && ! $user->hasCard())<p class="small muted">Sin tarjeta, las cuotas se pagan en la escuela. Si la guardas, se cobran solas el día {{ config('school.billing_day') }}.</p>@endif
   @if ($stripeJs && ! $locked)
-    <button type="button" class="btn btn--ghost btn--sm mt-s" data-card-open>@icon('pencil')Cambiar tarjeta</button>
+    <button type="button" class="btn {{ $user->hasCard() ? 'btn--ghost' : '' }} btn--sm mt-s" data-card-open>@icon($user->hasCard() ? 'pencil' : 'plus'){{ $user->hasCard() ? 'Cambiar tarjeta' : 'Añadir tarjeta' }}</button>
     <div data-stripe="card" data-intent="/app/api/tarjeta" hidden class="mt-s">
       <div class="pe" data-element></div>
       <div class="form-error" data-error role="alert" hidden></div>
       <button type="button" class="btn btn--block" data-submit><span class="spinner"></span><span class="btn__label">Guardar tarjeta</span></button>
-      <p class="legal">Las próximas cuotas se cobrarán en esta tarjeta. Si tienes algún cobro pendiente, lo reintentaremos ahora.</p>
+      <p class="legal">{{ $debt > 0 ? 'Tienes '.money($debt).' pendientes: al guardarla los cobraremos con esta tarjeta.' : 'Ahora no se cobra nada.' }} Las próximas cuotas se cobrarán en esta tarjeta el día {{ config('school.billing_day') }}.</p>
     </div>
   @endif
 </section>
@@ -76,7 +77,7 @@
     @endforeach
   </ul>
   <a class="btn btn--ghost btn--sm" href="/inscripcion">@icon('plus')Apuntar a otro alumno</a>
-  <p class="small muted mt-s mb-0">Para cambiar de tarifa o darte de baja, escríbenos a <a class="link" href="mailto:{{ config('school.business.email') }}">{{ config('school.business.email') }}</a>.</p>
+  <p class="small muted mt-s mb-0">La forma de pago y las bajas se gestionan en <a class="link" href="/app/pagos">Pagos</a>. Para cualquier otra cosa, escríbenos a <a class="link" href="mailto:{{ config('school.business.email') }}">{{ config('school.business.email') }}</a>.</p>
 </section>
 
 <form method="post" action="/salir" class="center">@csrf<button class="btn btn--ghost" type="submit">@icon('logout')Salir</button></form>

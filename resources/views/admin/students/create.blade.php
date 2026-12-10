@@ -4,6 +4,7 @@
 $cfg = [
   'prices' => $prices, 'fee' => (int) config('school.enrollment_fee_cents'), 'prorata' => $prorata,
   'modalities' => config('school.modalities'), 'periods' => config('school.period_labels'),
+  'discounts' => $discounts->mapWithKeys(fn ($d) => [$d->id => ['label' => $d->label(), 'percent' => $d->percent, 'amount' => $d->amount_cents, 'once' => $d->isOnce()]]),
 ];
 $cobro = old('cobro', 'tarjeta');
 @endphp
@@ -78,6 +79,12 @@ $cobro = old('cobro', 'tarjeta');
           <div class="radios">@foreach (config('school.period_labels') as $k => $v)<label><input type="radio" name="period" value="{{ $k }}" @checked(old('period', 'mensual') === $k)><span>{{ $v }} <b class="alta__price" data-price-for="{{ $k }}"></b></span></label>@endforeach</div></div>
         <div class="alta__row"><span class="alta__label">Nivel</span>
           <select name="level_id" class="alta__select"><option value="">Sin nivel (hará prueba)</option>@foreach ($levels as $l)<option value="{{ $l->id }}" @selected(old('level_id') == $l->id)>{{ $l->name }}</option>@endforeach</select></div>
+        <div class="alta__row"><span class="alta__label">Descuento</span>
+          @if ($discounts->isEmpty())
+            <span class="small muted">No hay ninguno creado. Se crean en <a href="/admin/ajustes">Tarifas y condiciones</a>.</span>
+          @else
+            <select name="discount_id" class="alta__select"><option value="">Sin descuento</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected(old('discount_id') == $d->id)>{{ $d->optionLabel() }}</option>@endforeach</select>
+          @endif</div>
       </div>
     </section>
 
@@ -119,6 +126,7 @@ $cobro = old('cobro', 'tarjeta');
       <p class="alta__sum-plan" data-sum-out="plan"></p>
       <dl class="alta__sum-dl">
         <div><dt>Cuota</dt><dd data-sum-out="price">—</dd></div>
+        <div data-sum-row="discount" hidden><dt data-sum-out="disclabel">Descuento</dt><dd data-sum-out="discount">—</dd></div>
         <div class="alta__sum-sep"><dt>Matrícula</dt><dd data-sum-out="fee">—</dd></div>
         <div><dt data-sum-out="prolabel">Parte proporcional</dt><dd data-sum-out="prorata">—</dd></div>
         <div class="alta__sum-total"><dt>Primer pago</dt><dd data-sum-out="total">—</dd></div>

@@ -8,9 +8,13 @@ use App\Models\Payment;
 use App\Models\Student;
 use App\Services\Agenda;
 use App\Services\Billing;
+use App\Services\TeamNotifier;
+use App\Support\Audit;
+use App\Support\Welcome;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 /** App del alumno / titular: sus alumnos a cargo, clases, recuperaciones, pagos y perfil. */
@@ -64,7 +68,9 @@ class MemberController extends Controller
         }
         $next = array_map(fn ($list) => array_slice($list, 0, 2), $next);
 
-        return view('member.home', ['title' => 'Inicio', 'students' => $students, 'open' => $open, 'next' => $next, 'hero' => $hero, 'credits' => $credits, 'tab' => 'home']);
+        return view('member.home', ['title' => 'Inicio', 'students' => $students, 'open' => $open, 'next' => $next, 'hero' => $hero, 'credits' => $credits, 'tab' => 'home',
+            // Cuotas puestas para cobrarse con tarjeta y ninguna guardada: el cobro fallaría.
+            'cardMissing' => Welcome::needsCard($user) && $students->contains(fn ($s) => $s->status !== 'cancelled' && $s->subscription?->billing_mode === 'card' && in_array($s->subscription->status, ['active', 'past_due'], true))]);
     }
 
     public function classes()
@@ -135,7 +141,114 @@ class MemberController extends Controller
         $user = Auth::user();
         $payments = $user->payments()->with('items')->where('status', '!=', 'void')->get();
 
-        return view('member.payments', ['title' => 'Pagos', 'payments' => $payments, 'students' => $this->students(), 'tab' => 'payments']);
+        return view('member.payments', ['title' => 'Pagos', 'payments' => $payments, 'students' => $this->students(), 'tab' => 'payments',
+            'needsCard' => Welcome::needsCard($user)]);
+    }
+
+    /* ---------------- Forma de pago y baja, por alumno ---------------- */
+
+    /** Por qué no puede cambiar nada de la cuota desde la app (null si puede). */
+    private function locked(Student $student): ?string
+    {
+        $sub = $student->subscription;
+
+        return match (true) {
+            ! $sub || $student->status === 'cancelled' || $sub->status === 'cancelled' => $student->first_name.' ya está de baja.',
+            (bool) $sub->ends_on => 'La baja está tramitada para el '.fmt_date($sub->ends_on).'. Si quieres seguir, anúlala primero.',
+            ! in_array($sub->status, ['active', 'paused'], true) => 'Hay una cuota pendiente de pago. Cuando esté pagada podrás hacerlo desde aquí; si necesitas ayuda, escríbenos.',
+            default => null,
+        };
+    }
+
+    public function planForm(int $student)
+    {
+        $student = $this->ownStudent($student);
+        $sub = $student->subscription;
+        $options = [];
+        if ($sub && ! $this->locked($student)) {
+            foreach (array_keys(config('school.periods')) as $period) {
+                if ($change = $this->billing->planChange($sub, $period)) {
+                    $options[$period] = $change;
+                }
+            }
+        }
+
+        return view('member.plan', ['title' => 'Forma de pago', 'student' => $student, 'sub' => $sub, 'options' => $options,
+            'locked' => $this->locked($student), 'tab' => 'payments']);
+    }
+
+    public function plan(Request $request, int $student)
+    {
+        $student = $this->ownStudent($student);
+        if ($why = $this->locked($student)) {
+            return redirect('/app/pagos')->with('error', $why);
+        }
+        $sub = $student->subscription;
+        $data = $request->validate(['period' => ['required', Rule::in(array_keys(config('school.periods')))]], ['period.required' => 'Elige una forma de pago.']);
+        $change = $this->billing->planChange($sub, $data['period']);
+        if (! $change) {
+            return back()->with('error', 'Ahora mismo no hay tarifa para esa forma de pago. Escríbenos y lo vemos.');
+        }
+        $before = $sub->next_period;
+        $this->billing->requestPlanChange($student, $data['period']);
+        $whose = $student->is_self ? 'tu cuota' : 'la cuota de '.$student->first_name;
+        if ($data['period'] === $sub->period) {
+            return redirect('/app/pagos')->with('ok', $before ? 'Cambio anulado: '.$whose.' sigue siendo '.mb_strtolower(period_label($sub->period)).'.' : 'No cambia nada: '.$whose.' ya es '.mb_strtolower(period_label($sub->period)).'.');
+        }
+
+        return redirect('/app/pagos')->with('ok', 'Hecho. Desde el '.fmt_date($change['on']).' '.$whose.' será '.mb_strtolower(period_label($data['period']))
+            .': ese día se cobran '.money($change['first']).($change['partial'] ? ' y después '.money($change['regular']).' cada vez' : '').'. Hasta entonces no cambia nada ni se cobra nada.');
+    }
+
+    public function leaveForm(int $student)
+    {
+        $student = $this->ownStudent($student);
+        $sub = $student->subscription;
+        $end = $sub?->current_period_end && ! $sub->current_period_end->lt(today()) ? $sub->current_period_end : null;
+
+        return view('member.leave', ['title' => 'Baja', 'student' => $student, 'sub' => $sub, 'end' => $end,
+            'locked' => $this->locked($student), 'tab' => 'payments',
+            'reasons' => array_diff_key(Student::LEAVE_REASONS, ['impago' => 1])]);
+    }
+
+    public function leave(Request $request, int $student)
+    {
+        $student = $this->ownStudent($student);
+        if ($why = $this->locked($student)) {
+            return redirect('/app/pagos')->with('error', $why);
+        }
+        $data = $request->validate([
+            'reason' => ['required', Rule::in(array_keys(array_diff_key(Student::LEAVE_REASONS, ['impago' => 1])))], 'note' => 'nullable|string|max:190',
+        ], ['reason.required' => 'Dinos el motivo, aunque sea «Otro motivo».']);
+        $end = $this->billing->scheduleLeave($student, $data['reason'], $data['note'] ?? null, 'pedida desde la app');
+        $who = $student->is_self ? 'Puedes' : $student->first_name.' puede';
+        $this->billing->notify(Auth::user(), 'Baja tramitada', $end ? [
+            'Hemos tramitado la baja de '.$student->first_name.'. '.$who.' seguir viniendo a clase hasta el '.fmt_date($end).', que es lo que ya está pagado.',
+            'No se cobrará ninguna cuota más. Si cambias de idea antes de esa fecha, puedes anular la baja desde la app, en Pagos.',
+        ] : [
+            'Hemos tramitado la baja de '.$student->first_name.' desde hoy. No se cobrará ninguna cuota más.',
+            'Si más adelante queréis volver, escríbenos y lo arreglamos.',
+        ], url('/app/pagos'), 'Abrir mi app');
+        TeamNotifier::leave($student->refresh(), $end);
+
+        return redirect('/app/pagos')->with('ok', ($end
+            ? 'Baja tramitada. '.$who.' seguir viniendo hasta el '.fmt_date($end).' y no se cobrará ninguna cuota más.'
+            : 'Baja tramitada desde hoy. No se cobrará ninguna cuota más.').' Te hemos enviado un email de confirmación y hemos avisado a la escuela.');
+    }
+
+    /** Anula una baja que aún no ha llegado. */
+    public function stay(int $student)
+    {
+        $student = $this->ownStudent($student);
+        $sub = $student->subscription;
+        if (! $sub || ! $sub->ends_on || $sub->status === 'cancelled' || $student->status === 'cancelled') {
+            return redirect('/app/pagos')->with('error', 'No hay ninguna baja pendiente que anular.');
+        }
+        $this->billing->undoLeave($student, 'desde la app');
+        TeamNotifier::leave($student->refresh(), null, true);
+
+        return redirect('/app/pagos')->with('ok', 'Baja anulada: '.($student->is_self ? 'sigues' : $student->first_name.' sigue').' en la escuela. El próximo cobro será el '
+            .fmt_date($student->subscription->next_charge_on).'. Hemos avisado a la escuela.');
     }
 
     public function receipt(Payment $payment)
@@ -149,7 +262,7 @@ class MemberController extends Controller
     {
         return view('member.profile', [
             'title' => 'Mi cuenta', 'user' => Auth::user(), 'students' => $this->students(), 'tab' => 'profile',
-            'stripeJs' => Billing::stripeConfigured(),
+            'stripeJs' => Billing::stripeConfigured(), 'debt' => (int) Auth::user()->payments()->where('status', 'failed')->sum('amount_cents'),
         ]);
     }
 
@@ -165,7 +278,7 @@ class MemberController extends Controller
     }
 
     /** SetupIntent para cambiar la tarjeta. */
-    public function cardIntent()
+    public function cardIntent(Request $request)
     {
         abort_unless(Billing::stripeConfigured(), 503);
         try {
@@ -180,7 +293,7 @@ class MemberController extends Controller
         }
 
         return response()->json(['clientSecret' => $intent->client_secret, 'publishableKey' => config('services.stripe.key'),
-            'returnUrl' => url('/app/perfil?tarjeta=1')]);
+            'returnUrl' => url($request->query('desde') === 'bienvenida' ? '/app/bienvenida' : '/app/perfil?tarjeta=1')]);
     }
 
     public function cardConfirm(Request $request)
@@ -193,7 +306,15 @@ class MemberController extends Controller
         }
         abort_unless($intent->customer === $user->stripe_customer_id && $intent->status === 'succeeded', 422);
         $this->billing->rememberCard($user, (string) $intent->payment_method);
-        // Cobros fallidos pendientes: se reintentan con la tarjeta nueva.
+        Welcome::markDone('tarjeta');
+        // Con tarjeta guardada, las cuotas que se pagaban en mano pasan a cobrarse solas. Guardarla no cobra nada.
+        foreach ($user->students()->where('status', '!=', 'cancelled')->with('subscription')->get() as $student) {
+            if ($student->subscription && $student->subscription->billing_mode === 'manual' && $student->subscription->status !== 'cancelled') {
+                $student->subscription->update(['billing_mode' => 'card']);
+                Audit::student($student, 'student.card', 'Guarda una tarjeta en la app: sus cuotas pasan a cobrarse solas');
+            }
+        }
+        // Cobros rechazados pendientes: se reintentan con la tarjeta nueva.
         foreach ($user->payments()->where('status', 'failed')->get() as $payment) {
             $this->billing->chargeOffSession($payment);
         }

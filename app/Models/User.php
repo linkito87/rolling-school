@@ -8,7 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 class User extends Authenticatable
 {
     protected $fillable = ['email', 'name', 'phone', 'tax_id', 'address', 'role', 'last_login_at',
-        'stripe_customer_id', 'stripe_pm_id', 'card_brand', 'card_last4', 'card_exp'];
+        'stripe_customer_id', 'stripe_pm_id', 'card_brand', 'card_last4', 'card_exp', 'welcomed_at'];
 
     protected $hidden = ['remember_token', 'login_link_hash'];
 
@@ -16,7 +16,7 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['last_login_at' => 'datetime', 'terms_accepted_at' => 'datetime', 'login_link_expires_at' => 'datetime'];
+        return ['last_login_at' => 'datetime', 'terms_accepted_at' => 'datetime', 'login_link_expires_at' => 'datetime', 'welcomed_at' => 'datetime'];
     }
 
     public function students(): HasMany

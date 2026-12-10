@@ -56,30 +56,39 @@
     </form>
   </section>
 
-<div class="adm__grid adm__grid--half">
 <section class="card crud">
   <div class="crud__head">
-    <div><h2 class="h3">Descuentos <span class="tag">{{ $discounts->count() }}</span></h2><p class="small muted">Tipos de descuento sobre la cuota. No se aplican solos: se ponen en la ficha de cada alumno o marcando varios en Alumnos.</p></div>
+    <div><h2 class="h3">Descuentos <span class="tag">{{ $discounts->count() }}</span></h2><p class="small muted">En euros o en porcentaje, para todas las cuotas o solo para el próximo cobro. No se aplican solos: se eligen al dar de alta, en la ficha de cada alumno o marcando varios en Alumnos.</p></div>
     <button type="button" class="btn btn--sm" data-dialog="dlg-add-discount">@icon('plus') Añadir descuento</button>
   </div>
   <div class="tablewrap"><table class="table">
-    <thead><tr><th>Nombre</th><th>Descuento</th><th>Alumnos</th><th></th></tr></thead>
+    <thead><tr><th>Nombre</th><th>Descuento</th><th>Se aplica a</th><th>Lo tienen ahora</th><th></th></tr></thead>
     <tbody>
       @forelse ($discounts as $d)
         <tr>
           <td><strong>{{ $d->name }}</strong></td>
-          <td>{{ $d->valueLabel() }}</td>
-          <td>@if ($d->subscriptions_count)<a href="/admin/alumnos?descuento={{ $d->id }}">{{ $d->subscriptions_count }} {{ $d->subscriptions_count === 1 ? 'alumno' : 'alumnos' }}</a>@else<span class="muted">Ninguno</span>@endif</td>
+          <td class="t-nowrap">{{ $d->valueLabel() }}</td>
+          <td><span class="tag {{ $d->isOnce() ? 'tag--trial' : '' }}">{{ \App\Models\Discount::DURATIONS[$d->duration] ?? $d->duration }}</span></td>
+          <td>@if ($d->subscriptions_count)<a href="/admin/alumnos?estado=todos&descuento={{ $d->id }}">{{ $d->subscriptions_count }} {{ $d->subscriptions_count === 1 ? 'alumno' : 'alumnos' }}</a>@else<span class="muted">{{ $d->isUsed() ? 'Nadie ahora' : 'Sin usar' }}</span>@endif</td>
           <td class="t-right crud__act">
-            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">@icon('pencil') Editar</button>
-            <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar" data-confirm-title="¿Eliminar el descuento «{{ $d->name }}»?" data-confirm="{{ $d->subscriptions_count ? ($d->subscriptions_count === 1 ? 'El alumno que lo tiene conserva' : 'Los '.$d->subscriptions_count.' alumnos que lo tienen conservan').' su cuota rebajada hasta que se la cambies. ' : '' }}Ya no se podrá elegir para nadie más. Se puede recuperar desde la Papelera." data-confirm-ok="Eliminar descuento">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">@icon('trash') Eliminar</button></form>
+            @if ($d->isUsed())
+              <span class="small muted" title="Para cambiarlo, crea otro descuento y elimina este.">Ya usado: no se edita</span>
+            @else
+              <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">@icon('pencil') Editar</button>
+            @endif
+            @if ($d->subscriptions_count)
+              <button type="button" class="btn btn--sm btn--ghost btn--danger" data-dialog="dlg-discount-del-{{ $d->id }}">@icon('trash') Eliminar</button>
+            @else
+              <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar" data-confirm-title="¿Eliminar el descuento «{{ $d->name }}»?" data-confirm="Nadie lo tiene ahora. Ya no se podrá elegir y va a la Papelera, de donde se puede recuperar." data-confirm-ok="Eliminar descuento">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">@icon('trash') Eliminar</button></form>
+            @endif
           </td>
         </tr>
       @empty
-        <tr><td colspan="4" class="muted">Todavía no hay descuentos. Crea, por ejemplo, «Hermanos» con un 10 %.</td></tr>
+        <tr><td colspan="5" class="muted">Todavía no hay descuentos. Crea, por ejemplo, «Hermanos» con un 10 % recurrente o «Bienvenida» con 10 € de una sola vez.</td></tr>
       @endforelse
     </tbody>
   </table></div>
+  <p class="crud__note">Un descuento que ya ha usado alguien no se puede editar, para que lo cobrado y lo acordado no cambien: crea otro y elimina el antiguo.</p>
 </section>
 
 <section class="card crud">
@@ -107,9 +116,8 @@
     </tbody>
   </table></div>
 </section>
-</div>
 
-@foreach (collect([null])->concat($discounts) as $d)
+@foreach (collect([null])->concat($discounts->reject->isUsed()) as $d)
 <dialog class="sheet sheet--sm" id="{{ $d ? 'dlg-discount-'.$d->id : 'dlg-add-discount' }}" aria-labelledby="disc-{{ $d?->id ?? 'new' }}-title">
   <header class="sheet__head">
     <div><p class="sheet__eyebrow">Descuentos</p><h2 class="h3" id="disc-{{ $d?->id ?? 'new' }}-title">{{ $d ? 'Editar «'.$d->name.'»' : 'Añadir descuento' }}</h2></div>
@@ -122,10 +130,41 @@
       <label class="field"><span>Tipo</span><select name="type"><option value="percent" @selected(! $d || $d->percent !== null)>Porcentaje (%)</option><option value="amount" @selected($d && $d->percent === null)>Importe fijo (€)</option></select></label>
       <label class="field"><span>Cuánto se descuenta</span><input type="number" name="value" step="0.01" min="0.01" max="1000" value="{{ $d ? ($d->percent !== null ? $d->percent : number_format($d->amount_cents / 100, 2, '.', '')) : '' }}" placeholder="10" required></label>
     </div>
-    <p class="small muted">{{ $d ? 'Las cuotas de quienes ya lo tienen no cambian; el valor nuevo vale para quien lo reciba a partir de ahora.' : 'Después aplícalo desde la ficha del alumno (Cuota y pagos) o marcando varios en Alumnos.' }}</p>
+    <div class="field"><span>Se aplica a</span>
+      <div class="paycards paycards--2">
+        <label class="paycard"><input type="radio" name="duration" value="forever" @checked(! $d || ! $d->isOnce())><span><strong>Todas las cuotas</strong><small>Recurrente: se descuenta en cada cobro hasta que se lo quites (o hasta la fecha que pongas en su ficha).</small></span></label>
+        <label class="paycard"><input type="radio" name="duration" value="once" @checked($d?->isOnce())><span><strong>Solo el próximo cobro</strong><small>Una sola vez: en el primer pago si se pone en el alta, o en la siguiente cuota. Después paga la tarifa normal.</small></span></label>
+      </div>
+    </div>
+    <p class="small muted">En cuanto se lo pongas a alguien ya no se podrá editar.</p>
     <div class="sheet__actions mt-s">
       <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
       <button class="btn" type="submit">@icon($d ? 'check' : 'plus') {{ $d ? 'Guardar' : 'Añadir descuento' }}</button>
+    </div>
+  </form>
+</dialog>
+@endforeach
+
+@foreach ($discounts->filter->subscriptions_count as $d)
+@php $n = $d->subscriptions_count; @endphp
+<dialog class="sheet sheet--sm" id="dlg-discount-del-{{ $d->id }}" aria-labelledby="disc-del-{{ $d->id }}-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">Descuentos</p><h2 class="h3" id="disc-del-{{ $d->id }}-title">Eliminar «{{ $d->name }}»</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar">
+    @csrf
+    <p>{{ $n === 1 ? 'Ahora mismo lo tiene 1 alumno' : 'Ahora mismo lo tienen '.$n.' alumnos' }} ({{ $d->valueLabel() }}). <a href="/admin/alumnos?estado=todos&descuento={{ $d->id }}">Ver {{ $n === 1 ? 'quién es' : 'quiénes son' }}</a>.</p>
+    <div class="field mt-s"><span>¿Qué hacemos con {{ $n === 1 ? 'su cuota' : 'sus cuotas' }}?</span>
+    <div class="paycards paycards--2">
+      <label class="paycard"><input type="radio" name="holders" value="mantener" checked><span><strong>{{ $n === 1 ? 'Que lo conserve' : 'Que lo conserven' }}</strong><small>{{ $n === 1 ? 'Sigue' : 'Siguen' }} pagando con el descuento hasta que se lo quites a mano en su ficha.</small></span></label>
+      <label class="paycard"><input type="radio" name="holders" value="quitar"><span><strong>Quitárselo ahora</strong><small>{{ $n === 1 ? 'Su cuota vuelve' : 'Sus cuotas vuelven' }} a la tarifa normal desde el próximo cobro. Lo ya cobrado no cambia.</small></span></label>
+    </div>
+    </div>
+    <p class="small muted">En los dos casos deja de poder elegirse para nadie más y va a la Papelera. No se envía ningún email a las familias.</p>
+    <div class="sheet__actions mt-s">
+      <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
+      <button class="btn btn--danger" type="submit">@icon('trash') Eliminar descuento</button>
     </div>
   </form>
 </dialog>

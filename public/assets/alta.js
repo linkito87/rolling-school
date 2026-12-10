@@ -26,17 +26,30 @@
     out('name', name || 'Nuevo alumno');
     out('plan', [cfg.modalities[m], w + (w === '1' ? ' clase' : ' clases') + '/semana', cfg.periods[p]].filter(Boolean).join(' · '));
     var price = row[p], pr = cfg.prorata[p] || cfg.prorata.mensual;
+    var sel = form.querySelector('[name="discount_id"]');
+    var disc = sel && sel.value ? cfg.discounts[sel.value] : null;
+    var discRow = form.querySelector('[data-sum-row="discount"]');
+    if (discRow) { discRow.hidden = !disc || !price; }
     var fee = form.querySelector('[data-sum-fee]').checked ? cfg.fee : 0;
     if (!price) {
       ['price', 'prorata', 'total'].forEach(function (k) { out(k, '—'); });
       out('next', 'No hay tarifa para esta combinación (revísalo en Tarifas y condiciones).');
     } else {
+      // Igual que en el servidor (Discount::applyToFirst): el recurrente rebaja la cuota y se prorratea con ella;
+      // el de una sola vez solo toca el primer pago (en euros se resta entero).
+      var off = function (c) { return Math.max(0, c - (disc.percent !== null ? Math.round(c * disc.percent / 100) : disc.amount)); };
+      var fee2 = disc && !disc.once ? off(price) : price;
       var prorata = Math.round(price * pr.remaining / pr.weeks);
-      out('price', money(price) + (unit[p] || ''));
+      if (disc) {
+        prorata = disc.once && disc.percent === null ? Math.max(0, prorata - disc.amount) : Math.round(off(price) * pr.remaining / pr.weeks);
+        out('disclabel', disc.once ? 'Descuento, solo este pago' : 'Descuento, todas las cuotas');
+        out('discount', disc.label);
+      }
+      out('price', money(fee2) + (unit[p] || '') + (fee2 !== price ? ' (tarifa ' + money(price) + ')' : ''));
       out('prolabel', 'Cuota ' + pr.label);
       out('prorata', money(prorata));
       out('total', money(prorata + fee));
-      out('next', 'Siguiente cobro: ' + pr.next + ' (' + money(price) + ').');
+      out('next', 'Siguiente cobro: ' + pr.next + ' (' + money(fee2) + ').');
     }
     out('fee', fee ? money(fee) : 'No');
     var send = form.querySelector('[name="send"]');

@@ -89,8 +89,9 @@ class Billing
             if (! $sub) {
                 continue;
             }
+            $discount = $sub->discount_id ? $sub->discount : null;
             $item->update([
-                'amount_cents' => Proration::amount($sub->amount_cents, $sub->months(), $today),
+                'amount_cents' => $discount ? $discount->applyToFirst($sub->baseCents(), $sub->months(), $today) : Proration::amount($sub->amount_cents, $sub->months(), $today),
                 'description' => 'Cuota '.$item->student->first_name.' · '.Proration::label($today, $sub->months())
                     .($sub->discount_id && $sub->discount ? ' · '.$sub->discount->label() : ''),
                 'period_start' => $today->toDateString(),
@@ -273,6 +274,7 @@ class Billing
                     'current_period_start' => $item->period_start, 'current_period_end' => $item->period_end,
                     'next_charge_on' => $this->chargeDateAfter($item->period_end ?? today()),
                 ]);
+                $this->consumeOnce($sub);
             } elseif ($item->kind === 'period' && $sub->status === 'past_due') {
                 $sub->update(['status' => 'active']);
             }
@@ -340,13 +342,16 @@ class Billing
                 ]);
                 foreach ($subs as $sub) {
                     $start = $sub->next_charge_on->copy()->startOfMonth();
-                    $end = $start->copy()->addMonths($sub->months() - 1)->endOfMonth();
                     if ($sub->ends_on && $sub->ends_on->lt($start)) {
                         continue;
                     }
-                    $label = $sub->months() === 1 ? fmt_month($start) : fmt_month($start).' – '.fmt_month($end);
+                    // Cambio de forma de pago pedido para esta renovación: la primera cuota llega hasta el final de su bloque natural.
+                    $change = $this->applyPlanChange($sub);
+                    $end = $change['end'] ?? $start->copy()->addMonths($sub->months() - 1)->endOfMonth();
+                    $amount = $change && $change['partial'] ? (int) round($sub->amount_cents * $change['partial'] / $sub->months()) : $sub->amount_cents;
+                    $label = $start->isSameMonth($end) ? fmt_month($start) : fmt_month($start).' – '.fmt_month($end);
                     $payment->items()->create([
-                        'student_id' => $sub->student_id, 'kind' => 'period', 'amount_cents' => $sub->amount_cents,
+                        'student_id' => $sub->student_id, 'kind' => 'period', 'amount_cents' => $amount,
                         'description' => 'Cuota '.$sub->student->first_name.' · '.$label.($sub->discount_id && $sub->discount ? ' · '.$sub->discount->label() : ''),
                         'period_start' => $start->toDateString(), 'period_end' => $end->toDateString(),
                     ]);
@@ -354,6 +359,7 @@ class Billing
                         'current_period_start' => $start, 'current_period_end' => $end,
                         'next_charge_on' => $this->chargeDateAfter($end),
                     ]);
+                    $this->consumeOnce($sub);
                 }
                 $payment->update(['amount_cents' => (int) $payment->items()->sum('amount_cents')]);
 
@@ -382,6 +388,69 @@ class Billing
         }
 
         return [$ok, $ko];
+    }
+
+    /* ---------------- Descuentos de una sola vez y cambio de forma de pago ---------------- */
+
+    /** El descuento de una sola vez ya se ha usado en un cobro: la cuota vuelve a la tarifa. */
+    private function consumeOnce(Subscription $sub): void
+    {
+        if (! $sub->hasOnceDiscount()) {
+            return;
+        }
+        $label = $sub->discount->label();
+        $sub->setDiscount(null);
+        Audit::student($sub->student, 'student.discount', 'Usado '.$label.' (una sola vez): las siguientes cuotas son de '.money($sub->amount_cents));
+    }
+
+    /**
+     * Cómo quedaría pasar a otra forma de pago en la siguiente renovación. La primera cuota cubre hasta el final
+     * del bloque natural (trimestre o curso), así que puede ser de menos meses; después, la cuota entera.
+     *
+     * @return array{period:string, months:int, regular:int, first:int, start:Carbon, end:Carbon, partial:?int, on:Carbon}|null
+     */
+    public function planChange(Subscription $sub, string $period): ?array
+    {
+        $months = config('school.periods')[$period] ?? null;
+        $regular = $months ? $sub->quote($period) : null;
+        if ($regular === null || ! $sub->next_charge_on) {
+            return null;
+        }
+        $start = $sub->next_charge_on->copy()->startOfMonth();
+        $end = Proration::blockEnd($start, $months)->endOfMonth();
+        $left = ($end->year - $start->year) * 12 + $end->month - $start->month + 1;
+
+        return ['period' => $period, 'months' => $months, 'regular' => $regular, 'first' => (int) round($regular * $left / $months),
+            'start' => $start, 'end' => $end, 'partial' => $left < $months ? $left : null, 'on' => $sub->next_charge_on->copy()];
+    }
+
+    /** La familia pide otra forma de pago para la siguiente renovación (o vuelve a la que tiene). */
+    public function requestPlanChange(Student $student, string $period): void
+    {
+        $sub = $student->subscription;
+        $sub->update(['next_period' => $period === $sub->period ? null : $period]);
+        Audit::student($student, 'student.plan', $sub->next_period
+            ? 'Pide pago '.mb_strtolower(period_label($period)).' desde el '.fmt_date($sub->next_charge_on)
+            : 'Anula el cambio: sigue con pago '.mb_strtolower(period_label($sub->period)));
+    }
+
+    /** Aplica en la renovación el cambio pedido. Devuelve los datos del cambio, o null si no había. */
+    private function applyPlanChange(Subscription $sub): ?array
+    {
+        $change = $sub->next_period && $sub->next_period !== $sub->period ? $this->planChange($sub, $sub->next_period) : null;
+        if (! $change) {
+            if ($sub->next_period) {
+                $sub->update(['next_period' => null]);
+            }
+
+            return null;
+        }
+        $base = Price::for($sub->student->modality, (int) $sub->weekly, $change['period'])->amount_cents;
+        $sub->update(['period' => $change['period'], 'next_period' => null]);
+        $sub->discount_id && $sub->discount ? $sub->setDiscount($sub->discount, $sub->discount_until, $base) : $sub->update(['amount_cents' => $base]);
+        Audit::student($sub->student, 'student.sub', 'Cambio de forma de pago: '.$sub->planLabel().' · '.money($sub->amount_cents));
+
+        return $change;
     }
 
     /* ---------------- Devoluciones ---------------- */
@@ -438,6 +507,35 @@ class Billing
         $student->subscription?->update(['status' => 'cancelled', 'next_charge_on' => null, 'paused_until' => null]);
         $student->groups()->detach();
         Audit::student($student, 'student.cancel', $student->leaveReason());
+    }
+
+    /**
+     * Baja al terminar lo que ya está pagado: sigue viniendo hasta ese día y no se cobra ninguna cuota más.
+     * Si no le queda nada pagado, la baja es inmediata. Devuelve el último día de clase, o null si ya está de baja.
+     */
+    public function scheduleLeave(Student $student, ?string $reason = null, ?string $note = null, ?string $by = null): ?Carbon
+    {
+        $sub = $student->subscription;
+        $end = $sub?->current_period_end;
+        if (! $end || $end->lt(today())) {
+            $this->cancel($student, $reason, $note);
+
+            return null;
+        }
+        $sub->update(['ends_on' => $end, 'next_charge_on' => null, 'next_period' => null]);
+        $student->update(['cancel_reason' => $reason, 'cancel_note' => $note]);
+        Audit::student($student, 'student.leave', implode(' · ', array_filter(['El '.fmt_date($end), $student->leaveReason(), $by])));
+
+        return $end;
+    }
+
+    /** Anula una baja programada: vuelve a cobrarse la cuota en su día. */
+    public function undoLeave(Student $student, ?string $by = null): void
+    {
+        $sub = $student->subscription;
+        $sub->update(['ends_on' => null, 'next_charge_on' => $this->chargeDateAfter($sub->current_period_end ?? today())]);
+        $student->update(['cancel_reason' => null, 'cancel_note' => null]);
+        Audit::student($student, 'student.stay', implode(' · ', array_filter(['Próximo cobro el '.fmt_date($sub->next_charge_on), $by])));
     }
 
     /* ---------------- Pausas ---------------- */

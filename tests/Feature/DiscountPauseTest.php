@@ -7,6 +7,8 @@ use App\Models\AuditLog;
 use App\Models\ClassGroup;
 use App\Models\Discount;
 use App\Models\Level;
+use App\Models\Payment;
+use App\Models\PaymentItem;
 use App\Models\Student;
 use App\Models\Subscription;
 use App\Models\User;
@@ -35,7 +37,7 @@ class DiscountPauseTest extends TestCase
         Mail::fake();
         Carbon::setTestNow('2026-12-10 10:00:00');
         $this->admin = User::create(['email' => 'admin@example.com', 'name' => 'Admin', 'role' => 'admin']);
-        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Familia Pérez', 'role' => 'member']);
+        $this->family = User::create(['email' => 'familia@example.com', 'name' => 'Familia Pérez', 'role' => 'member', 'welcomed_at' => now()]);
         $this->kid = Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Lucía', 'last_name' => 'Pérez', 'modality' => 'clasico', 'status' => 'active']);
         $this->sub = Subscription::create(['student_id' => $this->kid->id, 'weekly' => 1, 'period' => 'mensual', 'amount_cents' => 5000, 'status' => 'active',
             'current_period_start' => '2026-12-01', 'current_period_end' => '2026-12-31', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual']);
@@ -44,17 +46,133 @@ class DiscountPauseTest extends TestCase
     public function test_discount_types_are_managed_in_fees_page(): void
     {
         $this->actingAs($this->admin)->get('/admin/ajustes')->assertOk()->assertSee('Descuentos')->assertSee('Añadir descuento')->assertSee('Añadir nivel');
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Hermanos', 'type' => 'percent', 'value' => 10])
-            ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Hermanos (−10 %)'));
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Sin duración', 'type' => 'percent', 'value' => 10])->assertSessionHasErrors('duration');
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Hermanos', 'type' => 'percent', 'value' => 10, 'duration' => 'forever'])
+            ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Hermanos (−10 %)') && str_contains($m, 'todas las cuotas'));
         $d = Discount::firstOrFail();
-        $this->assertSame(4500, $d->apply(5000));
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$d->id, ['name' => 'Hermanos', 'type' => 'amount', 'value' => '7.50'])->assertSessionHas('ok');
-        $this->assertSame(4250, $d->refresh()->apply(5000));
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Mal', 'type' => 'percent', 'value' => 150])->assertSessionHas('error');
+        $this->assertSame([4500, 'forever', false], [$d->apply(5000), $d->duration, $d->isUsed()]);
 
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$d->id.'/eliminar')->assertSessionHas('ok');
+        // Mientras nadie lo haya usado se puede editar: importe, tipo y duración.
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$d->id, ['name' => 'Bienvenida', 'type' => 'amount', 'value' => '7.50', 'duration' => 'once'])->assertSessionHas('ok');
+        $this->assertSame([4250, true, 'Bienvenida'], [$d->refresh()->apply(5000), $d->isOnce(), $d->name]);
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Mal', 'type' => 'percent', 'value' => 150, 'duration' => 'forever'])->assertSessionHas('error');
+        $this->actingAs($this->admin)->get('/admin/ajustes')->assertSee('Una sola vez')->assertSee('dlg-discount-'.$d->id, false);
+
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$d->id.'/eliminar')->assertSessionHas('ok', fn ($m) => str_contains($m, 'Nadie lo tenía') && str_contains($m, 'Papelera'));
         $this->assertSoftDeleted($d);
         $this->assertSame(1, AuditLog::where('action', 'discount.remove')->count());
+    }
+
+    public function test_a_used_discount_cannot_be_edited_and_deleting_it_asks_about_its_holders(): void
+    {
+        $keep = Discount::create(['name' => 'Hermanos', 'percent' => 10, 'duration' => 'forever']);
+        $strip = Discount::create(['name' => 'Beca', 'amount_cents' => 1000, 'duration' => 'forever']);
+        $other = Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Pablo', 'last_name' => 'Pérez', 'modality' => 'clasico', 'status' => 'active']);
+        $otherSub = Subscription::create(['student_id' => $other->id, 'weekly' => 1, 'period' => 'mensual', 'amount_cents' => 5000, 'status' => 'active', 'billing_mode' => 'manual']);
+        $this->sub->setDiscount($keep);
+        $otherSub->setDiscount($strip);
+        $this->assertSame([1, true], [$keep->refresh()->times_used, $keep->isUsed()]);
+
+        // Ya lo ha usado alguien: ni el nombre ni el importe se pueden cambiar.
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$keep->id, ['name' => 'Hermanos', 'type' => 'percent', 'value' => 50, 'duration' => 'forever'])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'no se puede editar'));
+        $this->assertSame(10, (int) $keep->refresh()->percent);
+        $this->actingAs($this->admin)->get('/admin/ajustes')->assertOk()->assertSee('Ya usado: no se edita')->assertSee('dlg-discount-del-'.$keep->id, false);
+
+        // Para eliminarlo hay que decidir qué pasa con quien lo tiene.
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$keep->id.'/eliminar')->assertSessionHas('error');
+        $this->assertNotSoftDeleted($keep);
+
+        // Mantener: lo conserva hasta que se le quite en su ficha, aunque se guarde su suscripción.
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$keep->id.'/eliminar', ['holders' => 'mantener'])
+            ->assertSessionHas('ok', fn ($m) => str_contains($m, 'lo conserva') && str_contains($m, 'No se ha enviado ningún email'));
+        $this->assertSoftDeleted($keep);
+        $this->assertSame([4500, $keep->id], [$this->sub->refresh()->amount_cents, $this->sub->discount_id]);
+        $form = ['weekly' => 1, 'period' => 'mensual', 'amount' => '50.00', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual'];
+        $this->actingAs($this->admin)->get('/admin/alumnos/'.$this->kid->id.'?tab=pagos')->assertOk()->assertSee('Hermanos (−10 %) · eliminado');
+        $this->actingAs($this->admin)->post('/admin/alumnos/'.$this->kid->id.'/suscripcion', $form + ['discount_id' => $keep->id]);
+        $this->assertSame([4500, $keep->id], [$this->sub->refresh()->amount_cents, $this->sub->discount_id]);
+        // Un descuento eliminado no se le puede poner a otro alumno.
+        $this->actingAs($this->admin)->post('/admin/alumnos/'.$other->id.'/suscripcion', $form + ['discount_id' => $keep->id]);
+        $this->assertNull($otherSub->refresh()->discount_id);
+        $otherSub->setDiscount($strip);
+
+        // Quitar: su cuota vuelve a la tarifa y queda en su historial.
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$strip->id.'/eliminar', ['holders' => 'quitar'])
+            ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Se le ha quitado al alumno que lo tenía'));
+        $this->assertSoftDeleted($strip);
+        $this->assertSame([5000, null], [$otherSub->refresh()->amount_cents, $otherSub->discount_id]);
+        $this->assertSame(1, AuditLog::where('action', 'student.discount')->where('student_id', $other->id)->where('details', 'like', 'Quitado al eliminar%')->count());
+    }
+
+    public function test_one_time_discount_is_used_on_the_next_charge_only(): void
+    {
+        $d = Discount::create(['name' => 'Amigo', 'amount_cents' => 1000, 'duration' => 'once']);
+        $form = ['weekly' => 1, 'period' => 'mensual', 'amount' => '50.00', 'status' => 'active', 'next_charge_on' => '2027-01-05', 'billing_mode' => 'manual', 'discount_id' => $d->id, 'discount_until' => '2027-06-30'];
+        $this->actingAs($this->admin)->post('/admin/alumnos/'.$this->kid->id.'/suscripcion', $form)->assertSessionHas('ok');
+        // El de una sola vez no lleva fecha de fin.
+        $this->assertSame([4000, null], [$this->sub->refresh()->amount_cents, $this->sub->discount_until]);
+        $this->actingAs($this->admin)->get('/admin/alumnos/'.$this->kid->id.'?tab=pagos')->assertSee('solo el próximo cobro');
+        $this->actingAs($this->family)->get('/app/pagos')->assertOk()->assertSee('Solo en el próximo cobro');
+
+        Carbon::setTestNow('2027-01-05 08:00:00');
+        app(Billing::class)->runRenewals();
+        $item = PaymentItem::where('student_id', $this->kid->id)->where('kind', 'period')->firstOrFail();
+        $this->assertSame(4000, $item->amount_cents);
+        $this->assertStringContainsString('Amigo', $item->description);
+        // Usado: las siguientes cuotas vuelven a la tarifa.
+        $this->assertSame([5000, null], [$this->sub->refresh()->amount_cents, $this->sub->discount_id]);
+        $this->assertSame(1, AuditLog::where('action', 'student.discount')->where('details', 'like', 'Usado%')->count());
+
+        Carbon::setTestNow('2027-02-05 08:00:00');
+        app(Billing::class)->runRenewals();
+        $this->assertSame(5000, PaymentItem::where('student_id', $this->kid->id)->where('kind', 'period')->latest('id')->first()->amount_cents);
+    }
+
+    public function test_discounts_can_be_chosen_in_a_new_signup(): void
+    {
+        $once = Discount::create(['name' => 'Bienvenida', 'amount_cents' => 1000, 'duration' => 'once']);
+        $forever = Discount::create(['name' => 'Hermanos', 'percent' => 10, 'duration' => 'forever']);
+        $this->actingAs($this->admin)->get('/admin/alumnos/nuevo')->assertOk()->assertSee('Bienvenida (−10 €) · solo el próximo cobro')->assertSee('Hermanos (−10 %) · todas las cuotas');
+        $alta = fn (string $email, ?int $discount) => $this->actingAs($this->admin)->post('/admin/alumnos', [
+            'email' => $email, 'name' => 'Cuenta Nueva', 'first_name' => 'Hija', 'last_name' => 'Nueva', 'birthdate' => '2016-01-01',
+            'modality' => 'clasico', 'weekly' => 1, 'period' => 'mensual', 'cobro' => 'enmano', 'method' => 'efectivo', 'discount_id' => $discount,
+        ])->assertRedirect();
+
+        // 10 de diciembre: quedan 4 de las 5 semanas. De una sola vez en euros: se resta entero del primer pago.
+        $alta('una@example.com', $once->id);
+        $s = Student::whereHas('guardian', fn ($q) => $q->where('email', 'una@example.com'))->firstOrFail();
+        $pay = Payment::where('user_id', $s->guardian_id)->firstOrFail();
+        $this->assertSame([3000, 'paid'], [$pay->amount_cents, $pay->status]);
+        // Ya se ha usado en el primer pago: la cuota queda en la tarifa.
+        $this->assertSame([5000, null], [$s->subscription->amount_cents, $s->subscription->discount_id]);
+        $this->assertSame(1, $once->refresh()->times_used);
+        $this->assertSame(1, AuditLog::where('action', 'student.discount')->where('student_id', $s->id)->where('details', 'like', '%en el alta')->count());
+
+        // Recurrente: se prorratea con la cuota y se queda puesto.
+        $alta('siempre@example.com', $forever->id);
+        $s2 = Student::whereHas('guardian', fn ($q) => $q->where('email', 'siempre@example.com'))->firstOrFail();
+        $this->assertSame(3600, Payment::where('user_id', $s2->guardian_id)->firstOrFail()->amount_cents);
+        $this->assertSame([4500, $forever->id], [$s2->subscription->amount_cents, $s2->subscription->discount_id]);
+
+        // Uno eliminado ya no se puede elegir.
+        $forever->delete();
+        $this->actingAs($this->admin)->post('/admin/alumnos', ['email' => 'no@example.com', 'first_name' => 'A', 'last_name' => 'B', 'modality' => 'clasico', 'weekly' => 1, 'period' => 'mensual', 'discount_id' => $forever->id])
+            ->assertSessionHasErrors('discount_id');
+    }
+
+    public function test_student_list_shows_those_enrolled_unless_asked(): void
+    {
+        $gone = Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Bartolo', 'last_name' => 'Pérez', 'modality' => 'clasico', 'status' => 'cancelled', 'cancel_reason' => 'precio']);
+        $trial = Student::create(['guardian_id' => $this->family->id, 'first_name' => 'Candela', 'last_name' => 'Pérez', 'modality' => 'clasico', 'status' => 'trial']);
+
+        $this->actingAs($this->admin)->get('/admin/alumnos')->assertOk()->assertSee('Lucía')->assertSee('Candela')->assertDontSee('Bartolo')->assertSee('En alta');
+        $this->actingAs($this->admin)->get('/admin/alumnos?estado=todos')->assertOk()->assertSee('Lucía')->assertSee('Bartolo');
+        $this->actingAs($this->admin)->get('/admin/alumnos?estado=cancelled')->assertOk()->assertSee('Bartolo')->assertDontSee('Candela');
+        $this->actingAs($this->admin)->get('/admin/alumnos?motivo=precio')->assertOk()->assertSee('Bartolo');
+        // Al buscar, avisa de que hay coincidencias entre las bajas en vez de esconderlas.
+        $this->actingAs($this->admin)->get('/admin/alumnos?q=Bartolo')->assertOk()->assertSee('1 coincidencia entre los que están de baja')->assertSee('Ver también las bajas');
+        $this->actingAs($this->admin)->get('/admin/alumnos?q=Bartolo&estado=todos')->assertOk()->assertSee('Bartolo Pérez');
     }
 
     public function test_levels_keep_working_from_their_dialogs(): void

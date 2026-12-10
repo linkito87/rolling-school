@@ -81,7 +81,7 @@ class ImportTest extends TestCase
         $this->assertSame(0, Student::count(), 'La revisión no guarda nada');
 
         $this->actingAs($this->admin)->post('/admin/alumnos/importar/confirmar', ['id' => $m[1]])
-            ->assertRedirect('/admin/alumnos?etiqueta=Importado')->assertSessionHas('import_skipped');
+            ->assertRedirect('/admin/alumnos?estado=todos&etiqueta=Importado')->assertSessionHas('import_skipped');
 
         $this->assertSame(2, Student::count());
         $this->assertSame(1, User::where('email', 'familia@example.com')->count());

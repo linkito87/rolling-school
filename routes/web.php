@@ -7,6 +7,7 @@ use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\TermsController;
+use App\Http\Controllers\WelcomeController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -63,6 +64,8 @@ Route::middleware('auth')->prefix('cuenta')->group(function () {
 Route::middleware('auth')->prefix('app')->group(function () {
     Route::get('/condiciones', [TermsController::class, 'appForm']);
     Route::post('/condiciones', [TermsController::class, 'appAccept']);
+    Route::get('/bienvenida', [WelcomeController::class, 'show']);
+    Route::post('/bienvenida/{step}', [WelcomeController::class, 'advance'])->whereAlpha('step');
 });
 Route::middleware(['auth', 'terms'])->prefix('app')->group(function () {
     Route::get('/', [MemberController::class, 'home']);
@@ -73,6 +76,11 @@ Route::middleware(['auth', 'terms'])->prefix('app')->group(function () {
     Route::post('/recuperar/{absence}', [MemberController::class, 'recover'])->whereNumber('absence');
     Route::post('/recuperar/{absence}/anular', [MemberController::class, 'unrecover'])->whereNumber('absence');
     Route::get('/pagos', [MemberController::class, 'payments']);
+    Route::get('/pago/{student}', [MemberController::class, 'planForm'])->whereNumber('student');
+    Route::post('/pago/{student}', [MemberController::class, 'plan'])->whereNumber('student');
+    Route::get('/baja/{student}', [MemberController::class, 'leaveForm'])->whereNumber('student');
+    Route::post('/baja/{student}', [MemberController::class, 'leave'])->whereNumber('student')->middleware('throttle:10,1');
+    Route::post('/baja/{student}/anular', [MemberController::class, 'stay'])->whereNumber('student')->middleware('throttle:10,1');
     Route::get('/recibo/{payment}', [MemberController::class, 'receipt'])->whereNumber('payment');
     Route::get('/perfil', [MemberController::class, 'profile']);
     // Cambios en la cuenta: piden código (o passkey) si no se ha confirmado en los últimos minutos.

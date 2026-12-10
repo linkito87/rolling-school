@@ -21,15 +21,23 @@ class TrashController extends Controller
 
     public function index()
     {
-        $row = fn ($id, string $name, ?string $detail, $when, string $confirm, ?string $href = null) => compact('id', 'name', 'detail', 'when', 'confirm', 'href');
+        $row = fn ($id, string $name, ?string $detail, $when, string $confirm, ?string $href = null, ?string $purge = null) => compact('id', 'name', 'detail', 'when', 'confirm', 'href', 'purge');
+        // Solo las clases se pueden eliminar para siempre: se dice antes qué se borra con ellas.
+        $purge = function (ClassGroup $g): string {
+            $days = $g->sessions_count;
+
+            return ($days ? 'Se borra la clase con '.($days === 1 ? 'su día con registro' : 'sus '.$days.' días con registro').' (asistencia y ausencias de esos días).' : 'Se borra la clase; no tiene ningún día con registro.')
+                .' No se puede deshacer ni recuperar. No se envía ningún email.';
+        };
 
         $sections = [
             'alumnos' => ['Alumnos', 'Vuelven al listado tal como estaban: de baja. Si vuelven a clase, reactívalos después desde su ficha.',
                 Student::onlyTrashed()->with('guardian')->latest('deleted_at')->limit(self::LIMIT)->get()->map(fn (Student $s) => $row($s->id, $s->fullName(),
                     $s->guardian?->email, $s->deleted_at, 'Vuelve al listado de alumnos, de baja. No se le cobra nada ni se envía ningún email.'))],
-            'clases' => ['Clases', 'Vuelven a los horarios, sin alumnos.',
-                ClassGroup::onlyTrashed()->with('level')->latest('deleted_at')->limit(self::LIMIT)->get()->map(fn (ClassGroup $g) => $row($g->id, $g->label(),
-                    $g->active ? null : 'Desactivada', $g->deleted_at, 'Vuelve a los horarios, sin alumnos. No se envía ningún email.'))],
+            'clases' => ['Clases', 'Al recuperarlas vuelven a Clases y al calendario, sin alumnos. Son lo único que se puede eliminar para siempre.',
+                ClassGroup::onlyTrashed()->with('level')->withCount('sessions')->latest('deleted_at')->limit(self::LIMIT)->get()->map(fn (ClassGroup $g) => $row($g->id, $g->label(),
+                    implode(' · ', array_filter([$g->active ? null : 'Desactivada', $g->sessions_count ? $g->sessions_count.' '.($g->sessions_count === 1 ? 'día con registro' : 'días con registro') : 'Sin registros'])),
+                    $g->deleted_at, 'Vuelve a Clases y al calendario, sin alumnos. No se envía ningún email.', null, $purge($g)))],
             'festivos' => ['Festivos', 'Solo los que aún no han pasado. Al recuperarlos, esos días vuelven a quedarse sin clase.',
                 Holiday::onlyTrashed()->where('ends_on', '>=', today()->toDateString())->latest('deleted_at')->limit(self::LIMIT)->get()->map(fn (Holiday $h) => $row($h->id, $h->name,
                     $h->label(), $h->deleted_at, 'Esos días vuelven a quedarse sin clase. Si alguien tenía reservada una recuperación o una prueba, se le avisa por email.'))],
@@ -97,5 +105,13 @@ class TrashController extends Controller
                 return redirect('/admin/pagos/'.$p->id)->with('ok', 'Pago reabierto: vuelve a estar pendiente de cobro. No se ha cobrado ni enviado ningún email.');
         }
         abort(404);
+    }
+
+    /** Elimina para siempre una clase de la Papelera, con todos sus días. Es lo único que no se puede recuperar. */
+    public function purge(Request $request, int $id, Calendar $calendar)
+    {
+        [$ok, $msg] = $calendar->purgeGroup(ClassGroup::onlyTrashed()->findOrFail($id), $request->user());
+
+        return back()->with($ok ? 'ok' : 'error', $msg);
     }
 }

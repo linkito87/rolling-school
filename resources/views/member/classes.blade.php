@@ -5,7 +5,7 @@
 @section('content')
 <div class="pagehead">
   <h1 class="h1">Clases</h1>
-  <p>Las próximas cinco semanas. Si no puedes ir a una, avisa y la recuperas otro día.</p>
+  <p>Las próximas clases. Si no puedes ir a una, avisa y la recuperas otro día.</p>
 </div>
 
 @include('member._kidtabs')
@@ -37,53 +37,15 @@
       </div>
     @endif
 
-    @php $month = null; @endphp
+    @php $month = null; $first = array_slice($a['sessions'], 0, 8); $rest = array_slice($a['sessions'], 8); @endphp
     <div class="sessions">
-      @forelse ($a['sessions'] as $x)
+      @forelse ($first as $x)
         @php $m = fmt_month($x['date']); @endphp
         @if ($m !== $month)
           @php $month = $m; @endphp
           <h3 class="month">{{ $m }}</h3>
         @endif
-        @php
-          $off = $x['kind'] === 'regular' && ($x['absence'] || $x['session']?->cancelled);
-          $session = $x['session'] ?? $x['group']->sessionOn($x['date']);
-          $changeable = $agendaSvc->isChangeable($session);
-        @endphp
-        <div class="sess {{ $off ? 'is-off' : '' }}">
-          @include('member._datebadge', ['date' => $x['date']])
-          <div class="next__main">
-            <strong>{{ $x['group']->time() }}</strong>
-            {{-- En sus clases fijas basta el sitio; en una recuperación o una prueba se dice además de qué clase se trata. --}}
-            @if ($x['kind'] !== 'regular' || ! $x['group']->location)<small>{{ modality_label($x['group']->modality) }}, {{ mb_strtolower($x['group']->level?->name ?? 'Todos los niveles') }}</small>@endif
-            @if ($x['group']->location)<small>{{ $x['group']->location }}</small>@endif
-            @if ($x['session']?->cancelled && $x['session']->cancel_reason)<small class="sess__why">{{ $x['session']->holiday_id ? $x['session']->cancel_reason : 'Motivo: '.$x['session']->cancel_reason }}</small>@endif
-          </div>
-          <div class="sess__actions">
-            @if ($x['session']?->cancelled)
-              <span class="tag tag--ko">{{ $x['session']->holiday_id ? 'Festivo' : 'Sin clase' }}</span>
-            @elseif ($x['kind'] === 'trial')
-              <span class="tag tag--trial">Prueba</span>
-            @elseif ($x['kind'] === 'recovery')
-              <span class="tag tag--recovery">Recuperación</span>
-              @if ($changeable)
-                <form method="post" action="/app/recuperar/{{ $x['absence']->id }}/anular" data-confirm-title="¿Anular esta recuperación?" data-confirm="Podrás elegir otra clase para recuperar." data-confirm-ok="Anular recuperación">@csrf<button class="link small" type="submit">Anular</button></form>
-              @endif
-            @elseif ($x['absence'])
-              <span class="tag">Avisado</span>
-              @if ($changeable && ! $x['absence']->recovery_session_id)
-                <form method="post" action="/app/ausencias/{{ $x['absence']->id }}/deshacer">@csrf<button class="link small" type="submit">Sí que iré</button></form>
-              @endif
-            @elseif ($changeable && $a['used'] < $limit)
-              <form method="post" action="/app/clases/{{ $s->id }}/cancelar" data-confirm-title="{{ $s->is_self ? '¿No irás' : '¿'.$s->first_name.' no irá' }} el {{ mb_strtolower(DAY_NAMES[$x['date']->dayOfWeekIso]) }} {{ fmt_day($x['date']) }}?" data-confirm="{{ $s->is_self ? 'Podrás' : 'Podrá' }} recuperarla en otra clase con plazas durante un mes. No se envía ningún email." data-confirm-ok="Sí, avisar" data-confirm-tone="neutral">
-                @csrf
-                <input type="hidden" name="group" value="{{ $x['group']->id }}">
-                <input type="hidden" name="date" value="{{ $x['date']->toDateString() }}">
-                <button class="btn btn--ghost btn--sm" type="submit">No puedo ir</button>
-              </form>
-            @endif
-          </div>
-        </div>
+        @include('member._sess')
       @empty
         <div class="empty">
           @if ($s->status === 'trial')
@@ -94,6 +56,31 @@
         </div>
       @endforelse
     </div>
+    @if ($rest)
+      <details class="moreless">
+        <summary>Ver {{ count($rest) }} {{ count($rest) === 1 ? 'clase más' : 'clases más' }}, hasta el {{ fmt_date($a['until']) }}</summary>
+        <div class="sessions">
+          @foreach ($rest as $x)
+            @php $m = fmt_month($x['date']); @endphp
+            @if ($m !== $month)
+              @php $month = $m; @endphp
+              <h3 class="month">{{ $m }}</h3>
+            @endif
+            @include('member._sess')
+          @endforeach
+        </div>
+      </details>
+    @endif
+    @if ($s->status === 'active' && $a['sessions'])
+      @php $sub = $s->subscription; @endphp
+      @if ($sub?->ends_on)
+        <p class="legal">Se ven las clases hasta el {{ fmt_date($a['until']) }}, el último día antes de la baja.</p>
+      @elseif ($sub?->isPaused())
+        <p class="legal">La cuota está en pausa hasta {{ fmt_month($sub->paused_until ?? $sub->next_charge_on) }}: mientras tanto no hay clases. Al reanudarla aparecen las siguientes.</p>
+      @else
+        <p class="legal">Se ven las clases hasta el {{ fmt_date($a['until']) }}: lo que está pagado y un mes más. Con cada cuota aparecen las siguientes.</p>
+      @endif
+    @endif
   </section>
 @empty
   <div class="empty"><p>No tienes alumnos inscritos.</p></div>

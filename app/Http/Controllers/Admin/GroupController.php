@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Broadcast;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Level;
@@ -10,12 +11,14 @@ use App\Models\Student;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Services\Billing;
+use App\Services\Broadcaster;
 use App\Services\Calendar;
 use App\Services\Enrollment;
 use App\Support\Audit;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
 class GroupController extends Controller
@@ -51,6 +54,7 @@ class GroupController extends Controller
                     'ids' => $set->pluck('id')->all(), 'first' => $set->first(), 'level' => $set->first()->level,
                     'time' => $set->first()->time(), 'days' => $set->groupBy('weekday'),
                     'booked' => $set->sum('active_students_count'), 'capacity' => $set->sum('capacity'), 'waiting' => $set->sum('waitlist_count'),
+                    'fixed' => (int) $set->sum('students_count'), 'daylist' => $this->dayList($set->pluck('weekday')->map(fn ($d) => (int) $d)->unique()->all()),
                     'monitors' => $set->map(fn (ClassGroup $g) => $g->monitor?->displayName())->filter()->unique()->values(),
                     'locations' => $set->pluck('location')->filter()->unique()->values(),
                     'order' => sprintf('%05d %s', $set->first()->level?->position ?? 99999, substr($set->first()->starts_at, 0, 5)),
@@ -161,7 +165,7 @@ class GroupController extends Controller
      * Días, hora y nivel de una clase del listado (las que comparten modalidad, nivel y hora).
      * Marcar un día nuevo crea esa clase; desmarcar uno la manda a la Papelera, si no tiene alumnos.
      */
-    public function slot(Request $request)
+    public function slot(Request $request, Broadcaster $broadcaster)
     {
         $data = $request->validate([
             'ids' => 'required|array|min:1', 'ids.*' => 'integer',
@@ -182,6 +186,8 @@ class GroupController extends Controller
         $first = $groups->first();
         $removed = [];
         $changed = false;
+        $moved = collect(); // clases a las que les cambia la hora
+        $was = substr($first->starts_at, 0, 5).' a '.substr($first->ends_at, 0, 5);
         foreach ($groups as $g) {
             if (! in_array((int) $g->weekday, $days, true)) {
                 $removed[] = (int) $g->weekday;
@@ -190,10 +196,15 @@ class GroupController extends Controller
 
                 continue;
             }
+            $timeChanged = substr($g->starts_at, 0, 5) !== $data['starts_at'] || substr($g->ends_at, 0, 5) !== $data['ends_at'];
             $g->fill(['starts_at' => $data['starts_at'], 'ends_at' => $data['ends_at'], 'level_id' => $data['level_id'] ?? null]);
-            if ($g->isDirty()) {
+            if ($timeChanged || (int) $g->getOriginal('level_id') !== (int) $g->level_id) {
                 $g->save();
                 $changed = true;
+                if ($timeChanged) {
+                    $moved->push($g);
+                    Audit::log('group.time', $g->load('level')->label(), 'Antes, de '.$was);
+                }
             }
         }
         $added = [];
@@ -213,28 +224,108 @@ class GroupController extends Controller
             $changed ? 'Hora y nivel guardados.' : null,
         ]);
 
-        return redirect('/admin/clases')->with('ok', ($parts ? implode(' ', $parts) : 'No había nada que cambiar.').' No se ha enviado ningún email.');
+        $done = $parts ? implode(' ', $parts) : 'No había nada que cambiar.';
+        if ($request->boolean('notify')) {
+            if ($moved->isEmpty()) {
+                return redirect('/admin/clases')->with('ok', $done.' No ha cambiado la hora, así que no hay nada que avisar. No se ha enviado ningún email.');
+            }
+            $days = $this->dayList($moved->pluck('weekday')->map(fn ($d) => (int) $d)->all());
+            $name = modality_label($first->modality).' · '.(Level::find($data['level_id'] ?? 0)?->name ?? 'Todos los niveles');
+            $draft = $this->scheduleDraft($broadcaster, $moved, $name, 'Antes: '.$days.', de '.$was.'.', 'Ahora: '.$days.', de '.$data['starts_at'].' a '.$data['ends_at'].'.', $request->user());
+
+            return $draft
+                ? redirect('/admin/avisos/'.$draft->id)->with('ok', $done.' Hemos preparado el aviso para '.$draft->total.' '.($draft->total === 1 ? 'cuenta' : 'cuentas').': revísalo y envíalo. Todavía no se ha enviado nada.')
+                : redirect('/admin/clases')->with('ok', $done.' Esos días no tienen alumnos activos: no hay a quién avisar. No se ha enviado ningún email.');
+        }
+
+        return redirect('/admin/clases')->with('ok', $done.' No se ha enviado ningún email.');
     }
 
-    public function update(Request $request, ClassGroup $group)
+    /**
+     * Borrador de aviso de cambio de horario para las cuentas con alumnos activos en esas clases.
+     * No envía nada: lo revisa y lo envía una persona desde Avisos. Devuelve null si no hay a quién avisar.
+     */
+    private function scheduleDraft(Broadcaster $broadcaster, Collection $groups, string $name, string $before, string $after, ?User $by): ?Broadcast
     {
-        $group->update($this->validated($request));
+        $accounts = Student::where('status', 'active')->whereHas('groups', fn ($q) => $q->whereIn('class_groups.id', $groups->pluck('id')))->pluck('guardian_id')->unique();
+        $users = User::whereIn('id', $accounts)->orderBy('name')->get();
+        if ($users->isEmpty()) {
+            return null;
+        }
+        $body = implode("\n", [
+            'Hola: cambia el horario de la clase de '.$name.'.',
+            $before,
+            $after,
+            'El cambio vale desde la próxima clase y en tu app ya se ve el horario nuevo.',
+            'Si no te encaja, responde a este email y buscamos otra clase.',
+        ]);
 
-        return redirect('/admin/clases/'.$group->id.'?tab=datos')->with('ok', 'Clase guardada.');
+        return $broadcaster->draft('notice', 'Cambio de horario: '.$name, $body, $users, 'Clase: '.$name, $by);
     }
 
-    public function destroy(ClassGroup $group)
+    public function update(Request $request, ClassGroup $group, Broadcaster $broadcaster)
+    {
+        $when = fn (ClassGroup $g) => mb_strtolower(DAY_NAMES[$g->weekday]).', de '.substr($g->starts_at, 0, 5).' a '.substr($g->ends_at, 0, 5).($g->location ? ' · '.$g->location : '');
+        $before = $when($group);
+        $group->update($this->validated($request));
+        $after = $when($group);
+        if ($before !== $after) {
+            Audit::log('group.time', $group->load('level')->label(), 'Antes: '.$before);
+        }
+        $back = redirect('/admin/clases/'.$group->id.'?tab=datos');
+        if (! $request->boolean('notify')) {
+            return $back->with('ok', 'Clase guardada. No se ha enviado ningún email.');
+        }
+        if ($before === $after) {
+            return $back->with('ok', 'Clase guardada. No han cambiado el día, la hora ni el lugar, así que no hay nada que avisar. No se ha enviado ningún email.');
+        }
+        $name = modality_label($group->modality).' · '.($group->level?->name ?? 'Todos los niveles');
+        $draft = $this->scheduleDraft($broadcaster, collect([$group]), $name, 'Antes: '.$before.'.', 'Ahora: '.$after.'.', $request->user());
+
+        return $draft
+            ? redirect('/admin/avisos/'.$draft->id)->with('ok', 'Clase guardada. Hemos preparado el aviso para '.$draft->total.' '.($draft->total === 1 ? 'cuenta' : 'cuentas').': revísalo y envíalo. Todavía no se ha enviado nada.')
+            : $back->with('ok', 'Clase guardada. No tiene alumnos activos: no hay a quién avisar. No se ha enviado ningún email.');
+    }
+
+    public function destroy(Request $request, ClassGroup $group, Calendar $calendar)
     {
         if ($group->students()->exists()) {
-            return back()->with('error', 'Esta clase tiene alumnos: cámbialos de grupo o desactívala.');
+            return back()->with('error', 'Esta clase tiene alumnos: pásalos antes a otra clase (o desactívala si es solo por un tiempo).');
         }
-        $group->delete();
-        Audit::log('group.remove', $group->label());
+        $released = $calendar->removeGroup($group, $request->user());
 
-        return redirect('/admin/clases')->with('ok', 'Clase eliminada.');
+        return redirect('/admin/clases')->with('ok', 'Clase eliminada: '.$group->label().'. Está en la Papelera. '.$this->releasedNote($released));
     }
 
-    /** Cancela una fecha concreta con un motivo: se avisa a los apuntados. */
+    /** Elimina desde el listado una clase entera: todos los días que comparten modalidad, nivel y hora. */
+    public function destroyRow(Request $request, Calendar $calendar)
+    {
+        $data = $request->validate(['ids' => 'required|array|min:1', 'ids.*' => 'integer']);
+        $groups = ClassGroup::with('level')->withCount('students')->whereKey($data['ids'])->orderBy('weekday')->get();
+        abort_if($groups->isEmpty(), 404);
+        $busy = $groups->filter(fn (ClassGroup $g) => $g->students_count);
+        if ($busy->isNotEmpty()) {
+            return back()->with('error', 'No se puede eliminar: '.$busy->map(fn ($g) => 'el '.mb_strtolower(DAY_NAMES[$g->weekday]))->join(', ', ' y ')
+                .' '.($busy->count() === 1 ? 'tiene' : 'tienen').' alumnos. Abre '.($busy->count() === 1 ? 'ese día' : 'esos días').' y pásalos antes a otra clase.');
+        }
+        $first = $groups->first();
+        $released = 0;
+        foreach ($groups as $g) {
+            $released += $calendar->removeGroup($g, $request->user());
+        }
+        $what = modality_label($first->modality).' · '.($first->level?->name ?? 'Todos los niveles').', '
+            .$this->dayList($groups->pluck('weekday')->map(fn ($d) => (int) $d)->all()).' de '.substr($first->starts_at, 0, 5).' a '.substr($first->ends_at, 0, 5);
+
+        return redirect('/admin/clases')->with('ok', 'Clase eliminada: '.$what.'. Está en la Papelera, donde puedes recuperarla o eliminarla para siempre. '.$this->releasedNote($released));
+    }
+
+    private function releasedNote(int $released): string
+    {
+        return $released
+            ? 'Se '.($released === 1 ? 'ha liberado 1 reserva (recuperación o prueba) y se ha avisado por email a esa familia.' : 'han liberado '.$released.' reservas (recuperaciones o pruebas) y se ha avisado por email a esas familias.')
+            : 'No se ha enviado ningún email.';
+    }
+
     public function cancelSession(Request $request, ClassGroup $group, string $date, Calendar $calendar)
     {
         $data = $request->validate(['reason' => 'required|string|min:4|max:250']);

@@ -284,6 +284,13 @@ body.pwa--app .facts + .lockbox, body.pwa--app .facts + [data-stripe] { margin-t
 body.pwa--app .pe { margin-bottom: .9rem; }
 body.pwa--app .center .legal { margin: .6rem auto 0; max-width: 34ch; }
 
+/* ---------- Lista larga de clases: las siguientes, plegadas ---------- */
+body.pwa--app .moreless { margin-top: .6rem; }
+body.pwa--app .moreless > summary { list-style: none; cursor: pointer; padding: .8rem 1rem; border: 1px dashed #CFCCC2; border-radius: 16px; text-align: center; font-weight: 600; color: var(--f-ink); }
+body.pwa--app .moreless > summary::-webkit-details-marker { display: none; }
+body.pwa--app .moreless[open] > summary { display: none; }
+body.pwa--app .sessions + .legal, body.pwa--app .moreless + .legal { margin-top: .7rem; }
+
 /* ---------- Forma de pago y baja ---------- */
 body.pwa--app .planopts { display: grid; gap: .55rem; margin-bottom: 1rem; }
 body.pwa--app .planopt { display: flex; gap: .8rem; align-items: flex-start; padding: .95rem 1rem; border: 1.5px solid var(--f-line); border-radius: 16px; background: var(--f-card); cursor: pointer; }

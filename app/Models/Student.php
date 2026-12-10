@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Proration;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -146,21 +147,54 @@ class Student extends Model
         return $this->absences()->where('by_school', false)->whereBetween('created_at', [$date->copy()->startOfMonth(), $date->copy()->endOfMonth()])->count();
     }
 
-    /** Próximas clases (fijas y recuperaciones reservadas) en los próximos $days días. */
-    public function upcomingSessions(int $days = 28): array
+    /**
+     * Hasta qué día ve la familia sus clases (y puede avisar de que no va): lo que tiene pagado y un mes más,
+     * sin pasar del fin de temporada (30 de septiembre) ni de su baja. Nunca menos de tres semanas, salvo por la baja.
+     */
+    public function classHorizon(): Carbon
+    {
+        $sub = $this->subscription;
+        $paid = $sub?->current_period_end && $sub->current_period_end->gte(today()) ? $sub->current_period_end->copy() : today();
+        $to = $paid->addMonthNoOverflow()->endOfMonth()->startOfDay();
+        $season = Proration::blockEnd(today(), 12);
+        $to = $to->gt($season) ? $season : $to;
+        $min = today()->addDays(21);
+        $to = $to->lt($min) ? $min : $to;
+
+        return $sub?->ends_on && $sub->ends_on->lt($to) ? $sub->ends_on->copy()->startOfDay() : $to;
+    }
+
+    /** Próximas clases (fijas y recuperaciones reservadas) en los próximos $days días, o hasta $until. Nunca más allá de su baja. */
+    public function upcomingSessions(int $days = 28, ?Carbon $until = null): array
     {
         $from = today();
-        $to = today()->addDays($days);
+        $to = $until ? $until->copy() : today()->addDays($days);
+        $leaves = $this->subscription?->ends_on;
+        if ($leaves && $leaves->lt($to)) {
+            $to = $leaves->copy();
+        }
         $out = [];
-        if ($this->status === 'active') {
-            foreach ($this->groups()->with('level')->where('active', true)->get() as $group) {
+        if ($this->status === 'active' && $to->gte($from)) {
+            $groups = $this->groups()->with('level')->where('active', true)->get();
+            // Una consulta por tabla, no una por día: el horizonte puede ser de meses.
+            $sessions = ClassSession::whereIn('class_group_id', $groups->pluck('id'))->whereBetween('date', [$from->toDateString(), $to->toDateString()])->get()
+                ->keyBy(fn (ClassSession $s) => $s->class_group_id.'|'.$s->date->toDateString());
+            $holidays = Holiday::where('starts_on', '<=', $to->toDateString())->where('ends_on', '>=', $from->toDateString())->get();
+            $absences = $this->absences()->whereIn('class_session_id', $sessions->pluck('id'))->get()->keyBy('class_session_id');
+            foreach ($groups as $group) {
                 foreach ($group->datesBetween($from, $to) as $date) {
                     if ($this->isPausedOn($date)) {
                         continue;
                     }
-                    $session = ClassSession::findFor($group->id, $date);
+                    $key = $date->toDateString();
+                    $session = $sessions[$group->id.'|'.$key] ?? null;
+                    // En un festivo la clase se crea (ya cancelada) para que se vea en todas partes.
+                    if (! $session && $holidays->contains(fn (Holiday $h) => $h->starts_on->toDateString() <= $key && $h->ends_on->toDateString() >= $key)) {
+                        $session = $group->sessionOn($date);
+                    }
+                    $session?->setRelation('group', $group);
                     $out[] = ['group' => $group, 'date' => $date, 'session' => $session, 'kind' => 'regular',
-                        'absence' => $session ? $this->absences()->where('class_session_id', $session->id)->first() : null];
+                        'absence' => $session ? ($absences[$session->id] ?? null) : null];
                 }
             }
         }

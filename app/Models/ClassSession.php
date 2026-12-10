@@ -76,7 +76,8 @@ class ClassSession extends Model
     public function occupied(): int
     {
         $regular = $this->group->activeStudents()->count() - $this->absences()->count();
-        $trials = Student::where('trial_session_id', $this->id)->count();
+        // Un día sin registro todavía no puede tener pruebas ni recuperaciones reservadas.
+        $trials = $this->exists ? Student::where('trial_session_id', $this->id)->count() : 0;
 
         return max(0, $regular) + $this->recoveries()->count() + $trials;
     }

@@ -20,7 +20,7 @@ class AuditLog extends Model
         'session.cancel' => 'Cancela una clase', 'session.restore' => 'Reactiva una clase',
         'group.disable' => 'Desactiva una clase', 'group.enable' => 'Activa una clase',
         'holiday.add' => 'Añade festivo', 'holiday.remove' => 'Quita festivo',
-        'level.remove' => 'Elimina un nivel', 'group.create' => 'Crea una clase', 'group.remove' => 'Elimina una clase', 'student.remove' => 'Elimina un alumno',
+        'level.remove' => 'Elimina un nivel', 'group.create' => 'Crea una clase', 'group.remove' => 'Elimina una clase', 'group.purge' => 'Elimina una clase para siempre', 'group.time' => 'Cambia el horario de una clase', 'student.remove' => 'Elimina un alumno',
         'team.remove' => 'Quita del equipo', 'import' => 'Importa alumnos',
         'student.groups' => 'Cambia de clase', 'student.level' => 'Cambia de nivel', 'student.bulk' => 'Acción en bloque',
         'student.trial' => 'Clase de prueba', 'student.sub' => 'Cambia la suscripción', 'student.reactivate' => 'Reactiva al alumno',

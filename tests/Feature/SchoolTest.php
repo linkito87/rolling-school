@@ -238,8 +238,12 @@ class SchoolTest extends TestCase
         $this->assertNotEmpty($options);
         $this->assertTrue(collect($options)->every(fn ($s) => $s->class_group_id === $other->id));
 
-        $this->actingAs($user)->post('/app/recuperar/'.$absence->id, ['session' => $options[0]->id])->assertRedirect('/app/clases');
-        $this->assertSame($options[0]->id, $absence->refresh()->recovery_session_id);
+        // Las opciones no crean registros: el del día elegido se crea al reservar.
+        $this->assertFalse($options[0]->exists);
+        $slot = $options[0]->class_group_id.'|'.$options[0]->date->toDateString();
+        $this->actingAs($user)->post('/app/recuperar/'.$absence->id, ['slot' => $slot])->assertRedirect('/app/clases');
+        $this->assertSame([$other->id, $options[0]->date->toDateString()], [$absence->refresh()->recoverySession->class_group_id, $absence->recoverySession->date->toDateString()]);
+        $this->actingAs($user)->post('/app/recuperar/'.$absence->id, ['slot' => $other->id.'|2026-12-17'])->assertNotFound(); // un jueves: ese día no hay esa clase
 
         // La plaza ya está cogida: otro alumno no puede reservarla
         [$u2, $s2] = [User::create(['email' => 'b@example.com']), null];

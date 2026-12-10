@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Models\Absence;
+use App\Models\Attendance;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Holiday;
 use App\Models\Student;
 use App\Models\User;
+use App\Models\WaitlistEntry;
 use App\Support\Audit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -127,11 +129,7 @@ class Calendar
             ]);
         }
         // Las reservas futuras en esa clase (recuperaciones y pruebas) se liberan.
-        $future = ClassSession::where('class_group_id', $group->id)->where('date', '>=', today()->toDateString())->get();
-        foreach ($future as $session) {
-            $session->setRelation('group', $group);
-            $this->notifyReleased($this->release($session), $session, $reason);
-        }
+        $this->releaseFuture($group, $reason);
         Audit::log('group.disable', $group->label(), $reason, $by->id);
 
         return $students->count();
@@ -141,6 +139,90 @@ class Calendar
     {
         $group->update(['active' => true, 'inactive_reason' => null]);
         Audit::log('group.enable', $group->label(), null, $by->id);
+    }
+
+    /* ---------------- Eliminar una clase semanal ---------------- */
+
+    /**
+     * Manda la clase a la Papelera: deja de verse en el calendario y en las apps. Las recuperaciones y pruebas
+     * reservadas en sus días futuros se liberan y se avisa a esas familias. Devuelve cuántas reservas se han liberado.
+     */
+    public function removeGroup(ClassGroup $group, User $by): int
+    {
+        $group->loadMissing('level');
+        $released = $this->releaseFuture($group, 'Esta clase deja de impartirse');
+        $group->delete();
+        Audit::log('group.remove', $group->label(), $released ? $released.' '.($released === 1 ? 'reserva liberada' : 'reservas liberadas') : null, $by->id);
+
+        return $released;
+    }
+
+    /**
+     * Lo que se borraría al eliminar la clase para siempre.
+     *
+     * @return array{days:int, attendances:int, students:int, pending:int, pending_until:?Carbon}
+     */
+    public function purgeSummary(ClassGroup $group): array
+    {
+        $ids = ClassSession::where('class_group_id', $group->id)->pluck('id');
+        $pending = Absence::whereIn('class_session_id', $ids)->whereNull('recovery_session_id')->whereDate('recover_until', '>=', today());
+        $until = (clone $pending)->max('recover_until');
+
+        return [
+            'days' => $ids->count(), 'attendances' => Attendance::whereIn('class_session_id', $ids)->count(),
+            'students' => $group->students()->count(), 'pending' => (clone $pending)->count(), 'pending_until' => $until ? Carbon::parse($until) : null,
+        ];
+    }
+
+    /**
+     * Elimina para siempre una clase que está en la Papelera, con todos sus días (asistencia y ausencias de esos días).
+     * No se hace si alguna familia aún puede recuperar una clase suya: no se le quita lo que se le debe.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    public function purgeGroup(ClassGroup $group, User $by): array
+    {
+        $group->loadMissing('level');
+        $sum = $this->purgeSummary($group);
+        if ($sum['students']) {
+            return [false, 'Esta clase todavía tiene alumnos: recupérala, pásalos a otra clase y vuelve a eliminarla.'];
+        }
+        if ($sum['pending']) {
+            return [false, 'Todavía hay '.$sum['pending'].' '.($sum['pending'] === 1 ? 'clase de este horario que una familia puede recuperar' : 'clases de este horario que las familias pueden recuperar')
+                .' hasta el '.fmt_date($sum['pending_until']).'. Hasta entonces se queda en la Papelera, donde no molesta.'];
+        }
+        $label = $group->label();
+        $this->releaseFuture($group, 'Esta clase deja de impartirse');
+        DB::transaction(function () use ($group) {
+            $ids = ClassSession::where('class_group_id', $group->id)->pluck('id');
+            Student::whereIn('trial_session_id', $ids)->update(['trial_session_id' => null]);
+            // Quien recuperó aquí una clase de otro horario ya la disfrutó: no vuelve a tenerla pendiente.
+            Absence::whereIn('recovery_session_id', $ids)->whereDate('recover_until', '>=', today())->update(['recover_until' => today()->subDay()->toDateString()]);
+            Absence::whereIn('recovery_session_id', $ids)->update(['recovery_session_id' => null]);
+            Absence::whereIn('class_session_id', $ids)->delete();
+            Attendance::whereIn('class_session_id', $ids)->delete();
+            ClassSession::whereIn('id', $ids)->delete();
+            WaitlistEntry::withTrashed()->where('class_group_id', $group->id)->forceDelete();
+            $group->students()->detach();
+            $group->forceDelete();
+        });
+        Audit::log('group.purge', $label, $sum['days'] ? $sum['days'].' '.($sum['days'] === 1 ? 'día con registro' : 'días con registro') : 'Sin registros', $by->id);
+
+        return [true, 'Clase eliminada para siempre: '.$label.($sum['days'] ? ', con sus '.$sum['days'].' '.($sum['days'] === 1 ? 'día' : 'días').' con registro' : '').'. No se ha enviado ningún email.'];
+    }
+
+    /** Libera (y avisa) las recuperaciones y pruebas reservadas en los días futuros de la clase. */
+    private function releaseFuture(ClassGroup $group, string $reason): int
+    {
+        $n = 0;
+        foreach (ClassSession::where('class_group_id', $group->id)->where('date', '>=', today()->toDateString())->get() as $session) {
+            $session->setRelation('group', $group);
+            $released = $this->release($session);
+            $this->notifyReleased($released, $session, $reason);
+            $n += count($released);
+        }
+
+        return $n;
     }
 
     /* ---------------- Internos ---------------- */

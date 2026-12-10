@@ -19,6 +19,12 @@ class Agenda
         return now()->lt($session->startsAt()->subHours(config('school.cancel_notice_hours')));
     }
 
+    /** Lo mismo para una clase y una fecha, sin necesidad de que exista el registro de ese día. */
+    public function isChangeableAt(ClassGroup $group, Carbon $date): bool
+    {
+        return now()->lt(Carbon::parse($date->toDateString().' '.$group->starts_at)->subHours(config('school.cancel_notice_hours')));
+    }
+
     /** @return array{0: bool, 1: string} */
     public function cancel(Student $student, ClassSession $session): array
     {
@@ -60,7 +66,12 @@ class Agenda
         return [true, '¡Genial! Te esperamos en clase.'];
     }
 
-    /** Clases en las que el alumno puede recuperar, hasta $until. @return ClassSession[] */
+    /**
+     * Clases en las que el alumno puede recuperar, hasta $until. Las fechas en las que aún no ha pasado nada
+     * no tienen registro: se devuelven sin guardar y el registro se crea al reservar.
+     *
+     * @return ClassSession[]
+     */
     public function recoveryOptions(Student $student, Carbon $until, ?string $modality = null): array
     {
         $own = $student->groups()->pluck('class_groups.id')->all();
@@ -71,9 +82,9 @@ class Agenda
         $out = [];
         foreach ($groups as $group) {
             foreach ($group->datesBetween(today(), $until) as $date) {
-                $session = $group->sessionOn($date);
+                $session = ClassSession::findFor($group->id, $date) ?? new ClassSession(['class_group_id' => $group->id, 'date' => $date]);
                 $session->setRelation('group', $group);
-                if ($session->cancelled || in_array($session->id, $taken, true) || ! $this->isChangeable($session) || $session->freeSpots() < 1) {
+                if ($session->cancelled || ($session->exists && in_array($session->id, $taken, true)) || ! $this->isChangeable($session) || $session->freeSpots() < 1) {
                     continue;
                 }
                 $out[] = $session;
@@ -86,6 +97,10 @@ class Agenda
 
     public function bookRecovery(Absence $absence, ClassSession $session): array
     {
+        // Una opción de recoveryOptions() puede venir sin registro: se crea (o se encuentra) ahora.
+        if (! $session->exists) {
+            $session = ClassGroup::findOrFail($session->class_group_id)->sessionOn($session->date);
+        }
         $student = $absence->student;
         if (! $absence->isOpen()) {
             return [false, 'Esta recuperación ya está usada o ha caducado.'];

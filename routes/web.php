@@ -141,6 +141,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/clases/nueva', [Admin\GroupController::class, 'create']);
     Route::post('/clases', [Admin\GroupController::class, 'store']);
     Route::post('/clases/horario', [Admin\GroupController::class, 'slot']);
+    Route::post('/clases/eliminar', [Admin\GroupController::class, 'destroyRow']);
     Route::get('/clases/{group}', [Admin\GroupController::class, 'edit'])->whereNumber('group');
     Route::post('/clases/{group}', [Admin\GroupController::class, 'update'])->whereNumber('group');
     Route::post('/clases/{group}/eliminar', [Admin\GroupController::class, 'destroy'])->whereNumber('group');
@@ -177,6 +178,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/informes/recibos.pdf', [Admin\ReportController::class, 'receipts']);
     Route::get('/papelera', [Admin\TrashController::class, 'index']);
     Route::post('/papelera/{type}/{id}/restaurar', [Admin\TrashController::class, 'restore'])->whereAlpha('type')->whereNumber('id');
+    Route::post('/papelera/clases/{id}/para-siempre', [Admin\TrashController::class, 'purge'])->whereNumber('id');
     Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
     Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
     Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);

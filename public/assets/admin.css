@@ -860,8 +860,10 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .sheet form > p:first-child { margin-bottom: 14px; }
 /* Papelera: las mismas columnas en todas las tarjetas */
 .adm .table--trash { table-layout: fixed; }
-.adm .table--trash th:nth-child(1) { width: 34%; } .adm .table--trash th:nth-child(3) { width: 170px; } .adm .table--trash th:nth-child(4) { width: 130px; }
+.adm .table--trash th:nth-child(1) { width: 34%; } .adm .table--trash th:nth-child(3) { width: 170px; } .adm .table--trash th:nth-child(4) { width: 160px; }
 .adm .table--trash td { overflow: hidden; text-overflow: ellipsis; }
+.adm .table--trash td.crud__act { overflow: visible; }
+.adm .table--trash.has-purge th:nth-child(1) { width: 28%; } .adm .table--trash.has-purge th:nth-child(4) { width: 370px; }
 /* Informes */
 .adm .table tfoot th { padding: 10px 12px; border-top: 2px solid var(--a-line-strong); background: var(--a-sunk); font: 600 13.5px var(--a-ui); color: var(--a-ink); text-align: left; }
 .adm .table tfoot th.num { text-align: right; }
@@ -912,7 +914,7 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 
 /* ---------- Clases: días de la semana de cada clase ---------- */
 .adm .days { display: flex; gap: 4px; flex-wrap: nowrap; }
-.adm .days__d { display: grid; justify-items: center; align-content: center; gap: 1px; width: 40px; height: 40px; border: 1px dashed var(--a-line-strong); border-radius: 8px; color: #B6BBC4; text-decoration: none; font: 500 12px/1.1 var(--a-ui); }
+.adm .days__d { display: grid; justify-items: center; align-content: center; gap: 1px; width: 38px; height: 38px; border: 1px dashed var(--a-line-strong); border-radius: 8px; color: #B6BBC4; text-decoration: none; font: 500 12px/1.1 var(--a-ui); }
 .adm .days__d b { font-weight: 600; }
 .adm .days__d small { display: block; font-size: 11px; font-variant-numeric: tabular-nums; color: inherit; opacity: .8; }
 .adm .days__d.is-on { border: 1px solid var(--a-ink); background: var(--a-ink); color: #fff; }
@@ -953,4 +955,10 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
   .adm .crud .table .t-name { min-width: 0; }
   .adm .bulkbar { bottom: 8px; }
   .adm .bulkbar__act .small { display: none; }
+  /* Papelera: la tabla se desliza en vez de aplastar el nombre. */
+  .adm .table--trash { min-width: 620px; }
+  .adm .table--trash.has-purge { min-width: 900px; }
+  /* Diálogos con tres botones: «Cancelar» y el secundario arriba, el principal debajo a todo el ancho. */
+  .sheet__foot { flex-wrap: wrap; }
+  .sheet__foot .btn { flex: 1 1 auto; justify-content: center; }
 }

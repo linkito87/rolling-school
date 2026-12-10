@@ -14,5 +14,13 @@
     <label class="field"><span>Sala / pista <small>opcional</small></span><input type="text" name="location" value="{{ old('location', $group->location) }}" maxlength="80"></label>
   </div>
   @if ($monitors->isEmpty())<p class="small muted">Para asignar monitores, añádelos primero en <a href="/admin/equipo">Equipo</a>.</p>@endif
-  <div class="sf__save"><button class="btn btn--sm" type="submit">@icon('check') Guardar clase</button></div>
+  @if ($group->exists)
+    <div class="sf__save">
+      <button class="btn btn--sm" type="submit" name="notify" value="0">@icon('check') Guardar</button>
+      <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="1">@icon('mail') Guardar y avisar por email</button>
+    </div>
+    <p class="small muted">Si cambias el día, la hora o el lugar, «Guardar y avisar» prepara el aviso para las familias con alumnos activos en esta clase: lo revisas y lo envías tú. Con «Guardar» no se envía nada.</p>
+  @else
+    <div class="sf__save"><button class="btn btn--sm" type="submit">@icon('check') Guardar clase</button></div>
+  @endif
 </form>

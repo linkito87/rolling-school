@@ -22,7 +22,7 @@
       @php $month = $m; @endphp
       <h3 class="month">{{ $m }}</h3>
     @endif
-    <button class="opt" type="submit" name="session" value="{{ $o->id }}">
+    <button class="opt" type="submit" name="slot" value="{{ $o->class_group_id }}|{{ $o->date->toDateString() }}">
       @include('member._datebadge', ['date' => $o->date])
       <span class="next__main">
         <strong>{{ $o->group->time() }}</strong>

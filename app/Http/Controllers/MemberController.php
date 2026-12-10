@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Absence;
-use App\Models\ClassSession;
+use App\Models\ClassGroup;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Services\Agenda;
@@ -12,6 +12,7 @@ use App\Services\TeamNotifier;
 use App\Support\Audit;
 use App\Support\Welcome;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -79,7 +80,8 @@ class MemberController extends Controller
         $agenda = [];
         foreach ($students as $s) {
             $agenda[$s->id] = [
-                'sessions' => $s->upcomingSessions(35),
+                'sessions' => $s->upcomingSessions(until: $s->classHorizon()),
+                'until' => $s->classHorizon(),
                 'credits' => $s->openAbsences(),
                 'used' => $s->absencesInMonth(now()),
             ];
@@ -91,8 +93,17 @@ class MemberController extends Controller
     public function cancel(Request $request, int $student)
     {
         $student = $this->ownStudent($student);
-        $session = $student->groups()->findOrFail((int) $request->input('group'))->sessionOn((string) $request->input('date'));
-        [$ok, $msg] = $this->agenda->cancel($student, $session);
+        $group = $student->groups()->findOrFail((int) $request->input('group'));
+        // Solo un día real de esa clase y dentro de lo que la familia ve en su app.
+        try {
+            $date = Carbon::parse((string) $request->input('date'))->startOfDay();
+        } catch (Throwable $e) {
+            abort(404);
+        }
+        if ($date->dayOfWeekIso !== (int) $group->weekday || $date->lt(today()) || $date->gt($student->classHorizon())) {
+            return back()->with('error', 'Esa clase todavía no se puede avisar: solo las que ves en tu lista.');
+        }
+        [$ok, $msg] = $this->agenda->cancel($student, $group->sessionOn($date));
 
         return back()->with($ok ? 'ok' : 'error', $msg);
     }
@@ -123,8 +134,16 @@ class MemberController extends Controller
     public function recover(Request $request, Absence $absence)
     {
         $absence = $this->ownAbsence($absence);
-        $session = ClassSession::with('group')->findOrFail((int) $request->input('session'));
-        [$ok, $msg] = $this->agenda->bookRecovery($absence, $session);
+        // La clase elegida llega como «clase|fecha»: el registro de ese día se crea ahora, al reservar.
+        [$groupId, $day] = array_pad(explode('|', (string) $request->input('slot'), 2), 2, '');
+        $group = ClassGroup::where('active', true)->findOrFail((int) $groupId);
+        try {
+            $date = Carbon::parse($day)->startOfDay();
+        } catch (Throwable $e) {
+            abort(404);
+        }
+        abort_unless($day !== '' && $date->dayOfWeekIso === (int) $group->weekday && $date->gte(today()), 404);
+        [$ok, $msg] = $this->agenda->bookRecovery($absence, $group->sessionOn($date));
 
         return $ok ? redirect('/app/clases')->with('ok', $msg) : back()->with('error', $msg);
     }

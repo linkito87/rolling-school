@@ -241,7 +241,7 @@
 /* ---------- PWA (alumno y monitor) ---------- */
 .pwa { background: var(--cream); min-height: 100dvh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .pwa__top { background: var(--black); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: calc(.55rem + env(safe-area-inset-top)) 1rem .55rem; position: sticky; top: 0; z-index: 30; }
-.pwa__top .brand__logo { height: 40px; }
+.pwa__top .brand__logo { height: 46px; }
 .pwa__me { display: flex; align-items: center; gap: .9rem; }
 .pwa__link { background: none; border: 0; color: #e8dfd2; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: .95rem; text-decoration: none; cursor: pointer; padding: 0; }
 .pwa__link:hover { color: var(--amber); }

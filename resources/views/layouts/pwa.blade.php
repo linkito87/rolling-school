@@ -43,7 +43,7 @@ $icons = [
 </div>
 @endif
 <header class="pwa__top">
-  <a class="brand" href="/{{ $pwa }}"><img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">{{ $pwa === 'monitor' ? 'Monitor' : 'Escuela' }}</span></a>
+  <a class="brand" href="/{{ $pwa }}"><img class="brand__logo" src="{{ rd_asset('logo-school.svg') }}" alt="Rolling School" width="164" height="110">@if ($pwa === 'monitor')<span class="brand__tag">Monitor</span>@endif</a>
   <div class="pwa__me">
     @if ($u->isAdmin())<a href="/admin" class="pwa__link">Admin</a>@endif
     @if ($pwa === 'app' && $u->isMonitor())<a href="/monitor" class="pwa__link">Monitor</a>@endif

@@ -91,6 +91,7 @@ La usa el monitor en la pista, con el móvil en una mano. Mismo tema claro y mis
 
 - CSP estricta: **nada de `<script>` en línea**. El JS va en `public/assets/*.js` y se carga con `rd_asset()`; los datos pasan por atributos `data-*`.
 - Estilos del admin en `public/assets/admin.css` (prefijo `.adm`), de la web y la base de las apps en `school.css` (`.pwa`) y el tema claro de las dos apps en `light.css` (todo bajo `body.pwa--light`; lo propio de la app de monitores, al final, bajo `body.pwa--monitor`).
+- Logo: `logo-school.svg` (blanco, para fondos oscuros) en la web, las apps, el admin y la pantalla de acceso privado, sin etiqueta «Escuela» al lado (la app de monitores conserva «Monitor»). En emails y recibos en PDF, `logo-school-mail.png` (el mismo, con margen) sobre la cabecera negra, sin el literal «Rolling School».
 - Emails: `App\Mail\Notice`. Con `SCHOOL_TEST_MODE=true` se desvían al superadmin (`App\Support\TestMode`).
 - Condiciones: `App\Support\Terms`. La casilla no se puede marcar sin abrir antes `/condiciones` (`partials/terms`).
 - Importación: `App\Services\StudentImporter` (plantilla y admin) y `php artisan school:import-berrly`. Nunca envía emails.

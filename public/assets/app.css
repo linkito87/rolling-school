@@ -338,9 +338,9 @@ input[disabled] { background: var(--cream); color: var(--muted); }
 .receipt__discount { color: var(--ok); }
 
 /* ---------- Logotipo ---------- */
-.brand__logo { display: block; height: 50px; width: auto; }
-.brand__logo--lg { height: 76px; }
-.brand__logo--xl { height: 120px; }
+.brand__logo { display: block; height: 58px; width: auto; }
+.brand__logo--lg { height: 92px; }
+.brand__logo--xl { height: 150px; }
 .brand__logo--dark { filter: invert(1); height: 46px; } /* el logo es blanco: se invierte sobre fondo claro */
 .top__in { min-height: 72px; }
 @media (min-width: 900px) { .buy__panel { top: 92px; } }

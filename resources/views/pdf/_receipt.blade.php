@@ -1,4 +1,4 @@
-  <div class="head"><h1>Rolling <span>School</span></h1></div>
+  <div class="head"><img src="{{ public_path('assets/logo-school-mail.png') }}" width="124" height="88" alt="Rolling School"></div>
   <table class="meta"><tr>
     <td>
       <div class="label">Emisor</div>

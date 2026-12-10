@@ -18,7 +18,7 @@
 <header class="top">
   <div class="wrap top__in">
     <a class="brand" href="/" aria-label="Rolling School · Inicio">
-      <img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span>
+      <img class="brand__logo" src="{{ rd_asset('logo-school.svg') }}" alt="Rolling School" width="164" height="110">
     </a>
     <nav class="top__nav" aria-label="Principal">
       <a href="/#precios" class="hide-sm">Precios</a>
@@ -41,7 +41,7 @@
 <footer class="foot">
   <div class="wrap foot__in">
     <div>
-      <div class="brand brand--foot"><img class="brand__logo brand__logo--lg" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"></div>
+      <div class="brand brand--foot"><img class="brand__logo brand__logo--lg" src="{{ rd_asset('logo-school.svg') }}" alt="Rolling School" width="164" height="110"></div>
       <p>{{ $biz['address'] ?? '' }}</p>
       <p><a href="tel:{{ preg_replace('/\s+/', '', $biz['phone'] ?? '') }}">{{ $biz['phone'] ?? '' }}</a> · <a href="mailto:{{ $biz['email'] ?? '' }}">{{ $biz['email'] ?? '' }}</a></p>
     </div>

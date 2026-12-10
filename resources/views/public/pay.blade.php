@@ -56,6 +56,7 @@
           <div class="pe" data-element></div>
           <div class="form-error" data-error role="alert" hidden></div>
           <button type="button" class="btn btn--lg btn--block" data-submit disabled><span class="spinner"></span><span class="btn__label">Pagar {{ money($payment->amount_cents) }}</span></button>
+          <button type="button" class="btn btn--ghost btn--block" data-retry hidden>Volver a intentarlo</button>
           <p class="legal">Guardaremos la tarjeta de forma segura en Stripe para cobrar las siguientes cuotas el día {{ config('school.billing_day') }}. Puedes cambiarla cuando quieras desde tu app.</p>
         </div>
       @else

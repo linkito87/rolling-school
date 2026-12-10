@@ -72,6 +72,18 @@ class SchoolTest extends TestCase
         $this->assertSame('2026-09-30', Proration::blockEnd(Carbon::parse('2026-09-20'), 12)->toDateString());
     }
 
+    /* ---------- Marca ---------- */
+
+    public function test_pages_and_emails_carry_the_school_logo(): void
+    {
+        $this->get('/inscripcion')->assertOk()->assertSee('logo-school.svg', false)->assertDontSee('brand__tag', false);
+        $html = (new Notice('Hola', ['Un texto']))->render();
+        $this->assertStringContainsString('/assets/logo-school-mail.png', $html);
+        $this->assertStringNotContainsString('Rolling <span', $html);
+        $this->assertFileExists(public_path('assets/logo-school-mail.png'));
+        $this->assertFileExists(public_path('assets/logo-school.svg'));
+    }
+
     /* ---------- Inscripción pública ---------- */
 
     public function test_public_signup_creates_family_and_signup_payment(): void

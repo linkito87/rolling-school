@@ -11,7 +11,7 @@
 </head>
 <body class="lock">
 <main class="lock__main">
-  <div class="brand"><img class="brand__logo brand__logo--xl" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span></div>
+  <div class="brand"><img class="brand__logo brand__logo--xl" src="{{ rd_asset('logo-school.svg') }}" alt="Rolling School" width="164" height="110"></div>
   <div class="card lock__card">
     <h1 class="h2">Estamos preparando la pista</h1>
     <p class="muted">Esta web todavía no está abierta al público. Introduce la contraseña de acceso para verla.</p>

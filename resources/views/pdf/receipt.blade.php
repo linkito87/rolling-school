@@ -3,9 +3,8 @@
 <style>
   @page { margin: 36px 42px; }
   body { font-family: DejaVu Sans, Arial, sans-serif; color: #292828; font-size: 12px; }
-  .head { background: #0A0000; color: #fff; padding: 18px 22px; border-radius: 10px; }
-  .head h1 { margin: 0; font-size: 22px; letter-spacing: 2px; text-transform: uppercase; }
-  .head span { color: #F2A900; }
+  .head { background: #0A0000; color: #fff; padding: 4px 12px; border-radius: 10px; }
+  .head img { display: block; }
   .meta { width: 100%; margin: 22px 0; }
   .meta td { vertical-align: top; width: 50%; }
   .label { color: #6b6258; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }

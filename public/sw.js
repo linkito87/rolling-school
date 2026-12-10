@@ -1,7 +1,7 @@
 /* Rolling School — service worker: caché de recursos estáticos y página sin conexión.
    Las páginas siempre se piden a la red (datos al día); si no hay red, se muestra la última copia. */
-var VERSION = 'rs-v2';
-var STATIC = ['/assets/app.css', '/assets/school.css', '/assets/app.js', '/assets/monitor.js', '/assets/logo.svg',
+var VERSION = 'rs-v3';
+var STATIC = ['/assets/app.css', '/assets/school.css', '/assets/app.js', '/assets/monitor.js', '/assets/logo-school.svg',
   '/assets/fonts/antonio-latin-700-normal.woff2', '/assets/fonts/barlow-condensed-latin-500-normal.woff2', '/assets/fonts/barlow-condensed-latin-700-normal.woff2'];
 
 self.addEventListener('install', function (e) {

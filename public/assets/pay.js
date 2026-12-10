@@ -30,7 +30,12 @@
       if (j.email) { opts.defaultValues = { billingDetails: { email: j.email, name: j.name || '' } }; }
       elements.create('payment', opts).mount(mount);
       busy(false);
-    }).catch(function (e) { showErr(e.message); btn.hidden = true; });
+    }).catch(function (e) {
+      // Sin formulario de tarjeta no hay nada que pagar: se quita el hueco y se ofrece reintentar.
+      showErr(e.message); btn.hidden = true; mount.hidden = true;
+      var retry = box.querySelector('[data-retry]');
+      if (retry) { retry.hidden = false; retry.addEventListener('click', function () { location.reload(); }); }
+    });
   };
 
   btn.addEventListener('click', function () {

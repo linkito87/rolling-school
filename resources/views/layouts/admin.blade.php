@@ -23,7 +23,7 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
 </head>
 <body class="adm {{ $bodyClass ?? '' }}">
 <aside class="adm__side">
-  <a class="brand" href="/admin"><img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span></a>
+  <a class="brand" href="/admin"><img class="brand__logo" src="{{ rd_asset('logo-school.svg') }}" alt="Rolling School" width="164" height="110"></a>
   @if (\App\Support\TestMode::on())<div class="testbar" role="status">Modo test</div>@endif
   <form class="adm__search" method="get" action="/admin/buscar" role="search" data-search>
     <input type="search" name="q" value="{{ $path === '/admin/buscar' ? request('q') : '' }}" placeholder="Buscar…" aria-label="Buscar alumnos, cuentas, pagos y clases" autocomplete="off" aria-expanded="false" aria-controls="sbox">

@@ -41,7 +41,7 @@
 .adm__me a:hover, .adm__me .link:hover { color: #fff; text-decoration: underline; }
 
 /* ---------- Contenido ---------- */
-.adm__main { padding: 28px 32px 48px; max-width: 1320px; width: 100%; }
+.adm__main { padding: 28px 32px 48px; width: 100%; min-width: 0; }
 .adm__head { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 20px; min-height: 40px; }
 .adm .h1 { font: 700 30px/1.1 var(--a-brand); text-transform: none; letter-spacing: 0; color: var(--a-ink); margin: 0; }
 .adm .h2 { font: 700 22px/1.2 var(--a-brand); text-transform: none; letter-spacing: 0; color: var(--a-ink); }
@@ -563,7 +563,7 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 @media (max-width: 900px) { .adm .tcard__form { border-left: 0; padding-left: 0; } }
 
 /* ---------- Nueva alta ---------- */
-.adm .alta { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; max-width: 1120px; }
+.adm .alta { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 @media (max-width: 1100px) { .adm .alta { grid-template-columns: 1fr; } }
 .adm .alta__sec { padding: 20px 22px 6px; }
 .adm .alta__h { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
@@ -664,8 +664,6 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .sf__wide { grid-column: 1 / -1; }
 .adm .sf__doc { display: grid; grid-template-columns: 120px 1fr; gap: 8px; }
 .adm .sf__help { margin: -6px 0 14px; }
-.adm .sf__form { max-width: 880px; }
-.adm .sf__form + .adm__danger, .adm .sf__panel > .adm__danger { max-width: 880px; }
 .adm .sf__bar { display: flex; justify-content: flex-end; margin: 0 0 8px; }
 .adm .sf__pay { padding: 18px 0 0; overflow: hidden; }
 .adm .sf__pay > .sf__cardhead, .adm .sf__pay > p { padding: 0 20px; }

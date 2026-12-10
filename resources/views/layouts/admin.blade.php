@@ -24,6 +24,11 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
 <aside class="adm__side">
   <a class="brand" href="/admin"><img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span></a>
   @if (\App\Support\TestMode::on())<div class="testbar" role="status">Modo test</div>@endif
+  <form class="adm__search" method="get" action="/admin/buscar" role="search" data-search>
+    <input type="search" name="q" value="{{ $path === '/admin/buscar' ? request('q') : '' }}" placeholder="Buscar…" aria-label="Buscar alumnos, cuentas, pagos y clases" autocomplete="off" aria-expanded="false" aria-controls="sbox">
+    <kbd aria-hidden="true">/</kbd>
+    <div class="sbox" id="sbox" data-search-out hidden></div>
+  </form>
   <nav class="adm__nav" aria-label="Administración">
     @foreach ($nav as $href => $label)
       @if ($href === '/admin/equipo')<div class="adm__navsep"></div>@endif
@@ -42,6 +47,7 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
   @yield('content')
 </main>
 <script src="{{ rd_asset('app.js') }}" defer></script>
+<script src="{{ rd_asset('search.js') }}" defer></script>
 @foreach (($scripts ?? []) as $s)<script src="{{ rd_asset($s) }}" defer></script>@endforeach
 </body>
 </html>

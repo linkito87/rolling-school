@@ -802,3 +802,43 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .table--pick td:first-child, .adm .table--pick th:first-child { padding-left: 14px; }
 .adm .sheet p.small + p.small { margin-top: 8px; }
 .adm .sf__kv.mt-s { margin-top: 14px; }
+
+/* Buscador de la barra lateral */
+.adm__search { position: relative; margin: -8px 0 -8px; }
+.adm .adm__search input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file]) { width: 100%; height: 36px; padding: 0 34px 0 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 9px; background: rgba(255,255,255,.07); color: #fff; font: 400 14px var(--a-ui); box-shadow: none; }
+.adm .adm__search input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file])::placeholder { color: rgba(255,255,255,.55); }
+.adm .adm__search input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file]):hover:not(:focus) { border-color: rgba(255,255,255,.3); }
+.adm .adm__search input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]):not([type=file]):focus { border-color: var(--a-amber); background: rgba(255,255,255,.1); outline: 0; box-shadow: 0 0 0 3px rgba(242,169,0,.25); }
+.adm__search kbd { position: absolute; right: 8px; top: 8px; min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.7); font: 600 11px/1 var(--a-ui); pointer-events: none; }
+.adm__search input:focus + kbd, .adm__search input:not(:placeholder-shown) + kbd { display: none; }
+.sbox { position: absolute; left: 0; top: 42px; z-index: 30; width: 380px; max-width: calc(100vw - 24px); max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; border-radius: 12px; background: var(--a-surface); color: var(--a-text); border: 1px solid var(--a-line); box-shadow: 0 18px 50px rgba(16,24,40,.28); }
+.sbox[hidden] { display: none; }
+.sbox__group { margin: 8px 10px 4px; font: 600 11.5px/1 var(--a-ui); text-transform: uppercase; letter-spacing: .05em; color: var(--a-muted); }
+.sbox__empty { margin: 10px; color: var(--a-muted); font-size: 14px; }
+.adm .sbox a { display: block; padding: 7px 10px; border-radius: 8px; color: var(--a-ink); text-decoration: none; }
+.adm .sbox a:hover, .adm .sbox a.is-active { background: var(--a-amber-soft); }
+.sbox a strong { display: block; font: 600 14px/1.3 var(--a-ui); }
+.sbox a small { display: block; font-size: 12.5px; color: var(--a-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm .sbox a.sbox__all { margin-top: 4px; border-top: 1px solid var(--a-line); border-radius: 0 0 8px 8px; font: 600 13px/1.3 var(--a-ui); text-align: center; }
+@media (max-width: 860px) { .adm__search { flex: 1 1 100%; order: 3; margin: 0; } }
+
+/* Historial (línea de tiempo) */
+.adm .tl { list-style: none; margin: 0; padding: 0; }
+.adm .tl__item { display: grid; grid-template-columns: 96px 14px minmax(0, 1fr); gap: 0 12px; align-items: start; padding: 9px 0; position: relative; }
+.adm .tl__item::before { content: ""; position: absolute; left: 114px; top: 0; bottom: 0; width: 2px; background: var(--a-line); }
+.adm .tl__item:first-child::before { top: 16px; }
+.adm .tl__item:last-child::before { bottom: calc(100% - 16px); }
+.adm .tl__when { font: 500 13px/1.35 var(--a-ui); color: var(--a-ink); text-align: right; white-space: nowrap; }
+.adm .tl__when small { display: block; font-weight: 400; color: var(--a-muted); }
+.adm .tl__dot { position: relative; z-index: 1; width: 10px; height: 10px; margin: 5px 2px 0; border-radius: 50%; background: var(--a-surface); border: 2px solid var(--a-line-strong); }
+.adm .tl__item--pago .tl__dot { border-color: var(--a-ok); }
+.adm .tl__item--cambio .tl__dot { border-color: var(--a-amber); }
+.adm .tl__item--ausencia .tl__dot { border-color: var(--a-ko); }
+.adm .tl__item--alta .tl__dot { border-color: var(--a-ink); background: var(--a-ink); }
+.adm .tl__body { min-width: 0; overflow-wrap: anywhere; }
+.adm .tl__body strong { font-weight: 600; color: var(--a-ink); }
+.adm .tl__body small { display: block; color: var(--a-muted); font-size: 12.5px; }
+.adm .tl__kind { margin-right: 6px; vertical-align: 1px; }
+@media (max-width: 600px) { .adm .tl__item { grid-template-columns: 72px 14px minmax(0, 1fr); gap: 0 8px; } .adm .tl__item::before { left: 86px; } }
+
+.adm .adm__search input::-webkit-search-cancel-button { filter: invert(1); }

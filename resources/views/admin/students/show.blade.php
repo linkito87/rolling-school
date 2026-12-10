@@ -4,7 +4,7 @@
 $sub = $student->subscription;
 $own = $student->groups->pluck('id')->all();
 $acc = $student->guardian;
-$tabs = ['clases' => 'Clases', 'pagos' => 'Cuota y pagos', 'datos' => 'Datos', 'acceso' => 'Acceso a la app'];
+$tabs = ['clases' => 'Clases', 'pagos' => 'Cuota y pagos', 'datos' => 'Datos', 'acceso' => 'Acceso a la app', 'historial' => 'Historial'];
 $tab = array_key_exists((string) request('tab'), $tabs) ? request('tab') : 'clases';
 $open = $payments->filter(fn ($p) => $p->isOpen());
 $termsV = \App\Support\Terms::version();
@@ -364,6 +364,15 @@ $termsV = \App\Support\Terms::version();
         </section>
       </div>
     </div>
+  </section>
+
+  {{-- ================= Historial ================= --}}
+  <section class="sf__panel" data-panel="historial" role="tabpanel" @if ($tab !== 'historial') hidden @endif>
+    <section class="card">
+      <div class="sf__cardhead"><h2 class="h3">Historial</h2><span class="muted small">{{ $timeline->count() }} {{ $timeline->count() === 1 ? 'apunte' : 'apuntes' }}</span></div>
+      <p class="small muted sf__help">Todo lo que le ha pasado, de lo más reciente a lo más antiguo: cambios de clase y de cuota, pagos, ausencias y los emails enviados a su cuenta. La asistencia de cada día está en la pestaña Clases.</p>
+      @include('admin.partials.timeline', ['events' => $timeline])
+    </section>
   </section>
 </div>
 

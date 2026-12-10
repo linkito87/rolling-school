@@ -15,6 +15,7 @@ use App\Services\Billing;
 use App\Services\Broadcaster;
 use App\Services\Enrollment;
 use App\Services\Proration;
+use App\Services\Timeline;
 use App\Support\Audit;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
@@ -341,6 +342,7 @@ class StudentController extends Controller
             'groups' => $groups, 'trialDates' => $trialDates, 'levels' => Level::ordered(), 'prices' => Price::matrix(),
             'attendances' => $student->attendances()->with('session.group')->limit(30)->get(),
             'absences' => $student->absences()->with('session.group', 'recoverySession.group')->limit(20)->get(),
+            'timeline' => Timeline::for($student),
         ]);
     }
 
@@ -362,6 +364,7 @@ class StudentController extends Controller
     {
         if (! $request->filled('slot')) {
             $student->update(['trial_session_id' => null]);
+            Audit::student($student, 'student.trial', 'Quitada');
 
             return back()->with('ok', 'Clase de prueba quitada.');
         }
@@ -372,6 +375,7 @@ class StudentController extends Controller
             return back()->with('error', 'Ese día no hay clase ('.($session->cancel_reason ?: 'clase desactivada').'). Elige otra fecha.');
         }
         $student->update(['trial_session_id' => $session->id]);
+        Audit::student($student, 'student.trial', $session->label());
         if ($request->boolean('notify')) {
             $this->billing->notify($student->guardian, 'Tu clase de prueba', [
                 'Hemos reservado la clase de prueba de '.$student->first_name.':',
@@ -423,6 +427,7 @@ class StudentController extends Controller
             'weekly' => $data['weekly'], 'period' => $data['period'], 'amount_cents' => $amount, 'status' => $data['status'],
             'next_charge_on' => $data['next_charge_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null, 'billing_mode' => $data['billing_mode'],
         ]);
+        Audit::student($student, 'student.sub', $sub->planLabel().' · '.money($sub->amount_cents).' · '.$sub->statusLabel());
 
         return back()->with('ok', 'Suscripción actualizada.');
     }
@@ -446,7 +451,7 @@ class StudentController extends Controller
             $this->billing->cancel($student);
         }
         $student->delete();
-        Audit::log('student.remove', $student->fullName());
+        Audit::student($student, 'student.remove');
 
         return redirect('/admin/alumnos')->with('ok', $student->fullName().' eliminado. Sus pagos y su asistencia se conservan.');
     }
@@ -456,6 +461,7 @@ class StudentController extends Controller
         $sub = $student->subscription;
         $student->update(['status' => $student->groups()->exists() ? 'active' : 'trial']);
         $sub?->update(['status' => 'active', 'ends_on' => null, 'next_charge_on' => $sub->next_charge_on ?? $this->billing->chargeDateAfter(today()->endOfMonth())]);
+        Audit::student($student, 'student.reactivate');
 
         return back()->with('ok', 'Alumno reactivado. Próximo cobro: '.fmt_date($sub?->refresh()->next_charge_on).'.');
     }

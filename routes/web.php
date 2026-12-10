@@ -92,6 +92,7 @@ Route::middleware(['auth', 'role:monitor'])->prefix('monitor')->group(function (
 /* Administración */
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/', [Admin\DashboardController::class, 'index']);
+    Route::get('/buscar', [Admin\SearchController::class, 'index']);
     Route::post('/cobros/ejecutar', [Admin\DashboardController::class, 'runBilling'])->middleware('throttle:5,1');
 
     Route::get('/alumnos', [Admin\StudentController::class, 'index']);

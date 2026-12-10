@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Mail\Notice;
 use App\Models\ClassGroup;
+use App\Models\MailLog;
 use App\Models\Passkey;
 use App\Models\User;
 use App\Services\LoginService;
@@ -20,7 +21,8 @@ class UserController extends Controller
     {
         $user->load('students.subscription', 'students.level', 'passkeys');
 
-        return view('admin.users.show', ['title' => $user->displayName(), 'person' => $user, 'payments' => $user->payments()->with('items')->get()]);
+        return view('admin.users.show', ['title' => $user->displayName(), 'person' => $user, 'payments' => $user->payments()->with('items')->get(),
+            'mails' => MailLog::where('user_id', $user->id)->latest('id')->limit(30)->get()]);
     }
 
     public function update(Request $request, User $user)

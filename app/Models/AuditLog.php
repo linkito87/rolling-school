@@ -23,6 +23,7 @@ class AuditLog extends Model
         'level.remove' => 'Elimina un nivel', 'group.remove' => 'Elimina una clase', 'student.remove' => 'Elimina un alumno',
         'team.remove' => 'Quita del equipo', 'import' => 'Importa alumnos',
         'student.groups' => 'Cambia de clase', 'student.level' => 'Cambia de nivel', 'student.bulk' => 'Acción en bloque',
+        'student.trial' => 'Clase de prueba', 'student.sub' => 'Cambia la suscripción', 'student.reactivate' => 'Reactiva al alumno',
         'broadcast.send' => 'Envía un aviso', 'broadcast.remove' => 'Descarta un aviso',
     ];
 

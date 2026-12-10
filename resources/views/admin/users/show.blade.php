@@ -87,4 +87,20 @@
     </table></div>
   @endif
 </section>
+
+<section class="card sf__pay">
+  <div class="sf__cardhead"><h2 class="h3">Emails enviados</h2><span class="muted small">Los últimos {{ $mails->count() }}</span></div>
+  @if ($mails->isEmpty())
+    <p class="muted">Todavía no hay emails apuntados para esta cuenta.</p>
+  @else
+    <div class="tablewrap"><table class="table">
+      <thead><tr><th>Fecha</th><th>Asunto</th><th>Tipo</th></tr></thead>
+      <tbody>
+        @foreach ($mails as $m)
+          <tr><td class="t-nowrap">{{ fmt_date($m->created_at, true) }}</td><td>{{ $m->subject }}</td><td><span class="tag">{{ \App\Models\MailLog::KINDS[$m->kind] ?? 'Email' }}</span>@if ($m->test)<small>Modo test: no llegó a la familia</small>@endif</td></tr>
+        @endforeach
+      </tbody>
+    </table></div>
+  @endif
+</section>
 @endsection

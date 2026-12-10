@@ -11,11 +11,11 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
 <div class="adm__head">
   <h1 class="h1">Alumnos</h1>
   <div class="actions">
-    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Excel de alumnos</a>
-    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Excel de cuentas</a>
-    <a class="btn btn--ghost" href="/admin/alumnos/revisar">Revisar datos</a>
-    <a class="btn btn--ghost" href="/admin/alumnos/importar">Importar</a>
-    <a class="btn" href="/admin/alumnos/nuevo">Nueva alta</a>
+    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">@icon('download') Excel de alumnos</a>
+    <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">@icon('download') Excel de cuentas</a>
+    <a class="btn btn--ghost" href="/admin/alumnos/revisar">@icon('list-check') Revisar datos</a>
+    <a class="btn btn--ghost" href="/admin/alumnos/importar">@icon('upload') Importar</a>
+    <a class="btn" href="/admin/alumnos/nuevo">@icon('plus') Nueva alta</a>
   </div>
 </div>
 
@@ -87,8 +87,8 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
   @endif
   <label class="filters__date">Alta desde <input type="date" name="desde" value="{{ request('desde') }}" data-autosubmit></label>
   <div class="filters__end">
-    @if (count(request()->except('page')))<a class="btn btn--ghost" href="/admin/alumnos">Quitar filtros</a>@endif
-    <button class="btn" type="submit">Buscar</button>
+    @if (count(request()->except('page')))<a class="btn btn--ghost" href="/admin/alumnos">@icon('x') Quitar filtros</a>@endif
+    <button class="btn" type="submit">@icon('search') Buscar</button>
   </div>
 </form>
 @if (session('import_skipped'))
@@ -143,11 +143,11 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
       <button type="button" class="link" data-bulk-none>Desmarcar</button>
     </div>
     <div class="bulkbar__act">
-      <button type="button" class="btn btn--sm" data-dialog="dlg-bulk-clase">Asignar clase y nivel</button>
-      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-etiqueta">Etiqueta</button>
-      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-descuento">Descuento</button>
-      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-tarjeta">Pedir tarjeta</button>
-      <button type="submit" class="btn btn--sm btn--ghost" name="action" value="aviso" formnovalidate>Escribir aviso</button>
+      <button type="button" class="btn btn--sm" data-dialog="dlg-bulk-clase">@icon('arrow-right') Asignar clase y nivel</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-etiqueta">@icon('tag') Etiqueta</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-descuento">@icon('percent') Descuento</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-tarjeta">@icon('card') Pedir tarjeta</button>
+      <button type="submit" class="btn btn--sm btn--ghost" name="action" value="aviso" formnovalidate>@icon('megaphone') Escribir aviso</button>
     </div>
   </div>
 
@@ -164,7 +164,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
     <p class="small muted">No se envía ningún email. Si quieres avisarles, usa después «Escribir aviso».</p>
     <div class="sheet__actions mt-s">
       <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
-      <button class="btn" type="submit" name="action" value="clase">Asignar</button>
+      <button class="btn" type="submit" name="action" value="clase">@icon('arrow-right') Asignar</button>
     </div>
   </dialog>
 
@@ -179,7 +179,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
     <p class="small muted">Las etiquetas son solo para el equipo: sirven para filtrar el listado y para enviar avisos a un grupo.</p>
     <div class="sheet__actions mt-s">
       <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
-      <button class="btn" type="submit" name="action" value="etiqueta">Aplicar</button>
+      <button class="btn" type="submit" name="action" value="etiqueta">@icon('check') Aplicar</button>
     </div>
   </dialog>
 
@@ -199,7 +199,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
       <p class="small muted">No se envía ningún email.</p>
       <div class="sheet__actions mt-s">
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
-        <button class="btn" type="submit" name="action" value="descuento">Aplicar</button>
+        <button class="btn" type="submit" name="action" value="descuento">@icon('check') Aplicar</button>
       </div>
     @endif
   </dialog>
@@ -213,7 +213,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
     <p class="small muted">Todavía no se envía nada: primero verás la lista de cuentas y el texto, y lo envías tú desde ahí.</p>
     <div class="sheet__actions mt-s">
       <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
-      <button class="btn" type="submit" name="action" value="tarjeta">Preparar aviso</button>
+      <button class="btn" type="submit" name="action" value="tarjeta">@icon('megaphone') Preparar aviso</button>
     </div>
   </dialog>
 </form>

@@ -13,7 +13,7 @@
     <label class="switch"><input type="checkbox" name="receipt" value="1" checked> Enviar el recibo a <strong data-cash-out="email"></strong></label>
     <div class="sheet__actions mt-s">
       <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
-      <button type="submit" class="btn">Marcar como cobrado</button>
+      <button type="submit" class="btn">@icon('check') Marcar como cobrado</button>
     </div>
   </form>
 </dialog>

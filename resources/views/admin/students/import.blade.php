@@ -21,7 +21,7 @@
         <span class="small muted">Hasta 1.000 alumnos y 5 MB</span>
         <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
       </label>
-      <button class="btn">Revisar</button>
+      <button class="btn">@icon('eye') Revisar</button>
     </form>
     <ul class="imp__notes small">
       <li>No se envía ningún email ni aviso a nadie.</li>
@@ -34,7 +34,7 @@
   <section class="card">
     <h2 class="h3">Plantilla</h2>
     <p class="small muted">Trae dos filas de ejemplo y una hoja «Instrucciones». Las columnas en amarillo son obligatorias.</p>
-    <a class="btn btn--ghost" href="/admin/alumnos/importar/plantilla.xlsx">Descargar plantilla</a>
+    <a class="btn btn--ghost" href="/admin/alumnos/importar/plantilla.xlsx">@icon('download') Descargar plantilla</a>
     <details class="imp__cols">
       <summary>Ver las columnas</summary>
       <dl>

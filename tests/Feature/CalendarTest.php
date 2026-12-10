@@ -7,6 +7,7 @@ use App\Models\Absence;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
 use App\Models\Holiday;
+use App\Models\Level;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Models\Subscription;
@@ -144,10 +145,52 @@ class CalendarTest extends TestCase
         $this->actingAs($this->admin)->post('/admin/clases/'.$this->monday->id.'/disponibilidad')->assertSessionHas('ok');
         $this->assertTrue($this->monday->refresh()->active);
         $this->assertNull($this->monday->inactive_reason);
-        $this->actingAs($this->admin)->get('/admin/calendario')->assertRedirect('/admin/clases?vista=mes');
-        foreach (['semana', 'mes', 'lista'] as $v) {
-            $this->actingAs($this->admin)->get('/admin/clases?vista='.$v)->assertOk()->assertSee('Festivos y vacaciones');
+        // Clases y Calendario son dos pantallas: los festivos y las cancelaciones, en Calendario.
+        foreach (['semana', 'mes'] as $v) {
+            $this->actingAs($this->admin)->get('/admin/calendario?vista='.$v)->assertOk()->assertSee('Festivos y vacaciones')->assertSee('Cancelar una clase');
+            $this->actingAs($this->admin)->get('/admin/clases?vista='.$v.'&fecha=2026-12-14')->assertRedirect('/admin/calendario?vista='.$v.'&fecha=2026-12-14');
         }
+        $this->actingAs($this->admin)->get('/admin/clases')->assertOk()->assertDontSee('Festivos y vacaciones')->assertSee('Días y hora');
+        $this->actingAs($this->admin)->get('/admin/clases/nueva')->assertRedirect('/admin/clases?nueva=1');
+    }
+
+    public function test_a_class_is_created_on_several_days_and_days_are_edited_from_the_list(): void
+    {
+        $level = Level::create(['name' => 'Avanzado plus', 'position' => 50]);
+        $this->actingAs($this->admin)->post('/admin/clases', ['modality' => 'linea', 'level_id' => $level->id, 'days' => [2, 4],
+            'starts_at' => '20:00', 'ends_at' => '21:00', 'capacity' => 8])
+            ->assertRedirect('/admin/clases')->assertSessionHas('ok', fn ($m) => str_contains($m, 'martes y jueves de 20:00 a 21:00'));
+        $made = ClassGroup::where('level_id', $level->id)->orderBy('weekday')->get();
+        $this->assertSame([2, 4], $made->pluck('weekday')->map(fn ($d) => (int) $d)->all());
+        $this->assertSame(8, (int) $made[0]->capacity);
+
+        // Repetir los mismos días no duplica nada; sin días, no se crea.
+        $this->actingAs($this->admin)->post('/admin/clases', ['modality' => 'linea', 'level_id' => $level->id, 'days' => [2],
+            'starts_at' => '20:00', 'ends_at' => '21:00', 'capacity' => 8])->assertSessionHas('error');
+        $this->actingAs($this->admin)->post('/admin/clases', ['modality' => 'linea', 'days' => [], 'starts_at' => '20:00', 'ends_at' => '21:00', 'capacity' => 8])
+            ->assertSessionHasErrors('days');
+        $this->assertSame(2, ClassGroup::where('level_id', $level->id)->count());
+
+        // El listado las junta en una fila con sus días.
+        $this->actingAs($this->admin)->get('/admin/clases')->assertOk()->assertSee('Avanzado plus')->assertSee('/admin/clases/'.$made[0]->id, false)->assertSee('/admin/clases/'.$made[1]->id, false);
+
+        // Un día con alumnos no se puede quitar desde el listado.
+        $this->student('noa@example.com', $made[0]);
+        $ids = $made->pluck('id')->all();
+        $this->actingAs($this->admin)->post('/admin/clases/horario', ['ids' => $ids, 'days' => [4, 6], 'starts_at' => '20:00', 'ends_at' => '21:00', 'level_id' => $level->id])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'el martes'));
+        $this->assertSame(2, ClassGroup::where('level_id', $level->id)->count());
+
+        // Añadir el sábado, quitar el jueves (sin alumnos) y mover la hora.
+        $this->actingAs($this->admin)->post('/admin/clases/horario', ['ids' => $ids, 'days' => [2, 6], 'starts_at' => '20:15', 'ends_at' => '21:15', 'level_id' => $level->id])
+            ->assertRedirect('/admin/clases')->assertSessionHas('ok', fn ($m) => str_contains($m, 'Añadido: sábado') && str_contains($m, 'Quitado: jueves') && str_contains($m, 'No se ha enviado ningún email'));
+        $now = ClassGroup::where('level_id', $level->id)->orderBy('weekday')->get();
+        $this->assertSame([2, 6], $now->pluck('weekday')->map(fn ($d) => (int) $d)->all());
+        $this->assertSame('20:15', substr($now[0]->starts_at, 0, 5));
+        $this->assertSame('20:15', substr($now[1]->starts_at, 0, 5));
+        $this->assertSame(8, (int) $now[1]->capacity);
+        $this->assertTrue(ClassGroup::onlyTrashed()->whereKey($made[1]->id)->exists()); // en la Papelera
+        Mail::assertNothingSent();
     }
 
     public function test_money_numbers_for_month_and_season(): void

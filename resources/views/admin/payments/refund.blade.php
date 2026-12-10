@@ -18,7 +18,7 @@
       <small class="cfg__help">Como mucho {{ money($payment->refundable()) }}.</small></label>
     <label class="field"><span>Motivo</span><textarea name="reason" rows="3" required minlength="4" maxlength="250" placeholder="p. ej. Baja por lesión: se devuelve la parte de febrero">{{ old('reason') }}</textarea>
       <small class="cfg__help">Se envía en el email de la devolución y queda en el registro.</small></label>
-    <button class="btn btn--danger" type="submit">Devolver</button>
+    <button class="btn btn--danger" type="submit">@icon('undo') Devolver</button>
   </form>
   <aside class="card">
     <h2 class="h3">Qué pasa al devolver</h2>

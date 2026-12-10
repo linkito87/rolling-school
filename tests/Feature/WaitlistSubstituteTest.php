@@ -61,7 +61,7 @@ class WaitlistSubstituteTest extends TestCase
 
         $this->actingAs($this->admin)->get($url.'?tab=espera')->assertOk()->assertSee('Lista de espera')->assertSee('Lucía Pérez')->assertSee('Carla Ruiz')
             ->assertSee('Todavía no es alumno')->assertSee('Hay 1 plaza libre')->assertSee('Dar la plaza');
-        $this->actingAs($this->admin)->get('/admin/clases?vista=lista')->assertOk()->assertSee('2 en espera');
+        $this->actingAs($this->admin)->get('/admin/clases')->assertOk()->assertSee('2 en espera');
 
         // Hay plaza y gente esperando: sale en el Resumen.
         $alert = collect(Alerts::all())->firstWhere('key', 'waitlist');
@@ -121,7 +121,7 @@ class WaitlistSubstituteTest extends TestCase
         $this->actingAs($this->other)->get('/monitor/clase/'.$this->group->id.'/'.$monday)->assertOk()->assertSee('Hoy sustituyes a Laura');
 
         $this->actingAs($this->admin)->get('/admin/clases/'.$this->group->id.'?tab=fechas')->assertOk()->assertSee('Sustituye a Laura')->assertSee('Cambiar sustituto');
-        $this->actingAs($this->admin)->get('/admin/clases?vista=semana&fecha='.$monday)->assertOk()->assertSee('Dani (sust.)');
+        $this->actingAs($this->admin)->get('/admin/calendario?fecha='.$monday)->assertOk()->assertSee('Dani (sust.)');
 
         // Quitar el sustituto: vuelve la habitual, sin email.
         $this->actingAs($this->admin)->post($url, ['substitute_id' => ''])->assertSessionHas('ok', fn ($m) => str_contains($m, 'monitor habitual') && str_contains($m, 'No se ha enviado ningún email'));

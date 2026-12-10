@@ -10,11 +10,11 @@ $tooMany = $totals['numbered'] > \App\Http\Controllers\Admin\ReportController::P
 <div class="adm__head">
   <div><p class="eyebrow">Informes</p><h1 class="h1">Ingresos · {{ $label }}</h1></div>
   <div class="actions">
-    <a class="btn btn--ghost" href="/admin/informes?{{ $qs }}&export=xlsx">Excel del periodo</a>
+    <a class="btn btn--ghost" href="/admin/informes?{{ $qs }}&export=xlsx">@icon('download') Excel del periodo</a>
     @if ($totals['numbered'] && ! $tooMany)
-      <a class="btn" href="/admin/informes/recibos.pdf?{{ $qs }}">Todos los recibos en PDF ({{ $totals['numbered'] }})</a>
+      <a class="btn" href="/admin/informes/recibos.pdf?{{ $qs }}">@icon('download') Todos los recibos en PDF ({{ $totals['numbered'] }})</a>
     @else
-      <span class="btn" aria-disabled="true" title="{{ $tooMany ? 'Demasiados recibos para un solo PDF: elige un trimestre o un mes.' : 'No hay recibos en este periodo.' }}">Todos los recibos en PDF</span>
+      <span class="btn" aria-disabled="true" title="{{ $tooMany ? 'Demasiados recibos para un solo PDF: elige un trimestre o un mes.' : 'No hay recibos en este periodo.' }}">@icon('download') Todos los recibos en PDF</span>
     @endif
   </div>
 </div>
@@ -28,7 +28,7 @@ $tooMany = $totals['numbered'] > \App\Http\Controllers\Admin\ReportController::P
     <optgroup label="Un mes">@foreach ($monthNames as $k => $v)<option value="{{ $k }}" @selected($period === $k)>{{ $v }}</option>@endforeach</optgroup>
   </select>
   <span class="small muted">Del {{ fmt_date($from) }} al {{ fmt_date($to) }}, por fecha de pago. Es lo que le pasas a la gestoría.</span>
-  <div class="filters__end"><button class="btn" type="submit">Ver</button></div>
+  <div class="filters__end"><button class="btn" type="submit">@icon('eye') Ver</button></div>
 </form>
 
 <dl class="sf__facts">

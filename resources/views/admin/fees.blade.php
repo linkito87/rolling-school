@@ -4,8 +4,8 @@
 <div class="adm__head">
   <h1 class="h1">Cuotas</h1>
   <div class="actions">
-    <a class="btn btn--ghost" href="/admin/cuotas?export=xlsx">Excel de cuotas</a>
-    <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Cobrar ahora todas las cuotas vencidas y reintentar las rechazadas?" data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn" type="submit">Cobrar vencidas ahora</button></form>
+    <a class="btn btn--ghost" href="/admin/cuotas?export=xlsx">@icon('download') Excel de cuotas</a>
+    <form method="post" action="/admin/cobros/ejecutar" data-confirm="¿Cobrar ahora todas las cuotas vencidas y reintentar las rechazadas?" data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn" type="submit">@icon('euro') Cobrar vencidas ahora</button></form>
   </div>
 </div>
 
@@ -51,11 +51,11 @@
       </div>
       <div class="feerow__act">
         @if ($p->user->hasCard())
-          <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar" data-confirm="¿Cobrar {{ money($p->amount_cents) }} a la tarjeta {{ $p->user->cardLabel() }}?" data-confirm-ok="Cobrar" data-confirm-tone="neutral">@csrf<button class="btn btn--sm" type="submit">Cobrar</button></form>
+          <form method="post" action="/admin/pagos/{{ $p->id }}/cobrar" data-confirm="¿Cobrar {{ money($p->amount_cents) }} a la tarjeta {{ $p->user->cardLabel() }}?" data-confirm-ok="Cobrar" data-confirm-tone="neutral">@csrf<button class="btn btn--sm" type="submit">@icon('euro') Cobrar</button></form>
         @endif
-        <form method="post" action="/admin/pagos/{{ $p->id }}/reenviar">@csrf<button class="btn btn--sm btn--ghost" type="submit">Reenviar enlace</button></form>
-        <button type="button" class="btn btn--sm btn--ghost" data-cash="/admin/pagos/{{ $p->id }}/pagado" data-cash-amount="{{ money($p->amount_cents) }}" data-cash-email="{{ $p->user->email }}">Pagado en mano</button>
-        @if ($p->status === 'failed')<form method="post" action="/admin/pagos/{{ $p->id }}/pendiente">@csrf<button class="btn btn--sm btn--ghost" type="submit" title="Deja de reintentar con la tarjeta">Dejar pendiente</button></form>@endif
+        <form method="post" action="/admin/pagos/{{ $p->id }}/reenviar">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('mail') Reenviar enlace</button></form>
+        <button type="button" class="btn btn--sm btn--ghost" data-cash="/admin/pagos/{{ $p->id }}/pagado" data-cash-amount="{{ money($p->amount_cents) }}" data-cash-email="{{ $p->user->email }}">@icon('euro') Pagado en mano</button>
+        @if ($p->status === 'failed')<form method="post" action="/admin/pagos/{{ $p->id }}/pendiente">@csrf<button class="btn btn--sm btn--ghost" type="submit" title="Deja de reintentar con la tarjeta">@icon('clock') Dejar pendiente</button></form>@endif
       </div>
     </div>
   @empty
@@ -74,7 +74,7 @@ $nocardAccounts = $nocard->pluck('student.guardian_id')->unique()->count();
     <div><h2 class="h3">Próximo cobro · {{ fmt_date($next) }} <span class="tag">{{ money((int) $upcoming->sum('amount_cents')) }}</span></h2>
       <p class="small muted">Lo que pasará ese día con cada cuota. Arregla antes las que van a fallar.</p></div>
     @if ($nocardAccounts)
-      <form method="post" action="/admin/cuotas/aviso-tarjeta">@csrf<button class="btn btn--sm" type="submit">Preparar aviso a {{ $nocardAccounts }} {{ $nocardAccounts === 1 ? 'cuenta' : 'cuentas' }} sin tarjeta</button></form>
+      <form method="post" action="/admin/cuotas/aviso-tarjeta">@csrf<button class="btn btn--sm" type="submit">@icon('megaphone') Preparar aviso a {{ $nocardAccounts }} {{ $nocardAccounts === 1 ? 'cuenta' : 'cuentas' }} sin tarjeta</button></form>
     @endif
   </div>
   <dl class="sf__facts sf__facts--in">

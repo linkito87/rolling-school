@@ -4,8 +4,8 @@
 <div class="adm__head">
   <h1 class="h1">Resumen</h1>
   <div class="actions">
-    <a class="btn btn--sm" href="/admin/alumnos/nuevo">+ Nueva alta</a>
-    <a class="btn btn--sm btn--ghost" href="/admin/clases/nueva">+ Nueva clase</a>
+    <a class="btn btn--sm" href="/admin/alumnos/nuevo">@icon('plus') Nueva alta</a>
+    <a class="btn btn--sm btn--ghost" href="/admin/clases/nueva">@icon('plus') Nueva clase</a>
   </div>
 </div>
 
@@ -94,7 +94,7 @@
         @foreach ($trialsToAssign as $s)
           <div class="sf__line">
             <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ modality_label($s->modality) }}{{ $s->age() !== null ? ' · '.$s->age().' años' : '' }} · inscrito el {{ fmt_date($s->created_at) }}</small></div>
-            <a class="btn btn--sm" href="/admin/alumnos/{{ $s->id }}?tab=clases#prueba">Asignar prueba</a>
+            <a class="btn btn--sm" href="/admin/alumnos/{{ $s->id }}?tab=clases#prueba">@icon('arrow-right') Asignar prueba</a>
           </div>
         @endforeach
       @endif
@@ -103,7 +103,7 @@
         @foreach ($trialsDone as $s)
           <div class="sf__line">
             <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>Prueba el {{ $s->trialSession->label() }} · {{ modality_label($s->modality) }}</small></div>
-            <a class="btn btn--sm btn--ghost" href="/admin/alumnos/{{ $s->id }}?tab=clases#grupos">Asignar clase</a>
+            <a class="btn btn--sm btn--ghost" href="/admin/alumnos/{{ $s->id }}?tab=clases#grupos">@icon('arrow-right') Asignar clase</a>
           </div>
         @endforeach
       @endif
@@ -132,13 +132,13 @@
 
   <div>
     <section class="card">
-      <div class="sf__cardhead"><h2 class="h3">Hoy · {{ DAY_NAMES[today()->dayOfWeekIso] }} {{ today()->day }}</h2><a class="small" href="/admin/clases">Calendario</a></div>
+      <div class="sf__cardhead"><h2 class="h3">Hoy · {{ DAY_NAMES[today()->dayOfWeekIso] }} {{ today()->day }}</h2><a class="small" href="/admin/calendario">Calendario</a></div>
       @if ($holiday)
         <p class="muted">Festivo: <strong>{{ $holiday->name }}</strong>. No hay clases.</p>
       @else
         @forelse ($today as $g)
           @php $sess = $todaySessions->get($g->id); @endphp
-          <a class="gcard gcard--{{ $g->modality }} {{ $sess?->cancelled ? 'is-off' : '' }}" href="/admin/clases?vista=semana&amp;fecha={{ today()->toDateString() }}">
+          <a class="gcard gcard--{{ $g->modality }} {{ $sess?->cancelled ? 'is-off' : '' }}" href="/admin/calendario?fecha={{ today()->toDateString() }}">
             <strong>{{ $g->time() }} · {{ $g->level?->name ?? 'Todos' }}</strong>
             <small>@if ($sess?->cancelled)Cancelada{{ $sess->cancel_reason ? ': '.$sess->cancel_reason : '' }}@else{{ $g->active_students_count }}/{{ $g->capacity }} alumnos · {{ modality_label($g->modality) }}{{ $g->monitor ? ' · '.$g->monitor->displayName() : '' }}@endif</small>
           </a>
@@ -163,7 +163,7 @@
     <section class="card">
       <h2 class="h3">Cobros automáticos</h2>
       <p class="small muted">Se hacen solos cada día a las 9:00: cobran las cuotas cuyo día ha llegado y reintentan las rechazadas cada {{ config('school.retry_after_days') }} días. El próximo cobro general es el {{ fmt_date($nextBilling) }}.</p>
-      <form method="post" action="/admin/cobros/ejecutar" data-confirm-title="¿Cobrar ahora?" data-confirm="Se cobrarán con tarjeta las cuotas cuyo día ya ha llegado. A quien no tenga tarjeta o se la rechacen le llegará un email con el enlace de pago." data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">Ejecutar cobros ahora</button></form>
+      <form method="post" action="/admin/cobros/ejecutar" data-confirm-title="¿Cobrar ahora?" data-confirm="Se cobrarán con tarjeta las cuotas cuyo día ya ha llegado. A quien no tenga tarjeta o se la rechacen le llegará un email con el enlace de pago." data-confirm-ok="Cobrar ahora" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('euro') Ejecutar cobros ahora</button></form>
     </section>
   </div>
 </div>

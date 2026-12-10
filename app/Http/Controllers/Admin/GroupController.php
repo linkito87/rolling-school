@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
-use App\Models\Holiday;
 use App\Models\Level;
 use App\Models\Student;
 use App\Models\User;
@@ -13,7 +12,6 @@ use App\Models\WaitlistEntry;
 use App\Services\Billing;
 use App\Services\Calendar;
 use App\Services\Enrollment;
-use App\Services\Schedule;
 use App\Support\Audit;
 use App\Support\Xlsx;
 use Illuminate\Http\Request;
@@ -22,35 +20,48 @@ use Illuminate\Validation\Rule;
 
 class GroupController extends Controller
 {
+    /**
+     * Clases de la semana: por modalidad y nivel, con los días en que se dan. Cada día es una clase con su
+     * lista de alumnos; aquí se ven juntas las que comparten modalidad, nivel y hora.
+     */
     public function index(Request $request)
     {
-        $groups = ClassGroup::with('level', 'monitor')->withCount('activeStudents', 'waitlist')
-            ->when($request->query('modalidad'), fn ($q, $v) => $q->where('modality', $v))
-            ->orderBy('weekday')->orderBy('starts_at')->get();
+        // El calendario (semana y mes) vivía aquí: los enlaces antiguos siguen funcionando.
+        if (in_array($request->query('vista'), ['semana', 'mes'], true)) {
+            return redirect('/admin/calendario?'.http_build_query($request->only('vista', 'fecha', 'modalidad')));
+        }
+        $groups = ClassGroup::with('level', 'monitor')->withCount('activeStudents', 'students', 'waitlist')
+            ->orderBy('starts_at')->orderBy('weekday')->get();
         if ($request->query('export') === 'xlsx') {
-            return Xlsx::download('clases', ['day' => 'Día', 'time' => 'Horario', 'modality' => 'Modalidad', 'level' => 'Nivel',
+            return Xlsx::download('clases', ['modality' => 'Modalidad', 'level' => 'Nivel', 'day' => 'Día', 'time' => 'Horario',
                 'monitor' => 'Monitor', 'location' => 'Lugar', 'students' => 'Alumnos activos', 'capacity' => 'Aforo', 'active' => 'Activa'],
-                $groups->map(fn (ClassGroup $g) => [
-                    'day' => DAY_NAMES[$g->weekday], 'time' => $g->time(), 'modality' => modality_label($g->modality), 'level' => $g->level?->name ?? 'Todos',
+                $groups->sortBy(fn (ClassGroup $g) => [$g->modality, $g->level?->position ?? 999, $g->weekday, $g->starts_at])->map(fn (ClassGroup $g) => [
+                    'modality' => modality_label($g->modality), 'level' => $g->level?->name ?? 'Todos', 'day' => DAY_NAMES[$g->weekday], 'time' => $g->time(),
                     'monitor' => $g->monitor?->displayName(), 'location' => $g->location, 'students' => $g->active_students_count,
                     'capacity' => $g->capacity, 'active' => (bool) $g->active,
                 ]));
         }
 
-        $view = in_array($request->query('vista'), ['semana', 'mes', 'lista'], true) ? $request->query('vista') : 'semana';
-        $date = rescue(fn () => Carbon::parse((string) $request->query('fecha', today()->toDateString())), today(), false)->startOfDay();
-        $schedule = app(Schedule::class);
-        $modality = $request->query('modalidad') ?: null;
+        $levels = Level::ordered();
+        $modalities = [];
+        foreach (config('school.modalities') as $key => $label) {
+            $rows = $groups->where('modality', $key)
+                ->groupBy(fn (ClassGroup $g) => ($g->level_id ?? 0).'|'.substr($g->starts_at, 0, 5).'|'.substr($g->ends_at, 0, 5))
+                ->map(fn ($set) => [
+                    'ids' => $set->pluck('id')->all(), 'first' => $set->first(), 'level' => $set->first()->level,
+                    'time' => $set->first()->time(), 'days' => $set->groupBy('weekday'),
+                    'booked' => $set->sum('active_students_count'), 'capacity' => $set->sum('capacity'), 'waiting' => $set->sum('waitlist_count'),
+                    'monitors' => $set->map(fn (ClassGroup $g) => $g->monitor?->displayName())->filter()->unique()->values(),
+                    'locations' => $set->pluck('location')->filter()->unique()->values(),
+                    'order' => sprintf('%05d %s', $set->first()->level?->position ?? 99999, substr($set->first()->starts_at, 0, 5)),
+                ])->sortBy('order')->values();
+            $modalities[$key] = ['label' => $label, 'rows' => $rows, 'classes' => $groups->where('modality', $key)->count(),
+                'students' => $groups->where('modality', $key)->sum('active_students_count')];
+        }
 
         return view('admin.groups.index', [
-            'title' => 'Clases', 'view' => $view, 'date' => $date, 'groups' => $groups, 'byDay' => $groups->groupBy('weekday'),
-            'week' => $view === 'semana' ? $schedule->week($date, $modality) : null,
-            'month' => $view === 'mes' ? $schedule->month($date, $modality) : null,
-            'upcomingHolidays' => Holiday::where('ends_on', '>=', today()->toDateString())->orderBy('starts_on')->get(),
-            'cancelled' => ClassSession::where('cancelled', true)->whereNull('holiday_id')->where('date', '>=', today()->toDateString())
-                ->with('group.level')->orderBy('date')->limit(20)->get(),
-            'inactive' => ClassGroup::where('active', false)->with('level')->withCount('activeStudents')->orderBy('weekday')->get(),
-            'levels' => Level::ordered(), 'monitors' => User::whereIn('role', ['monitor', 'admin'])->orderBy('name')->get(),
+            'title' => 'Clases', 'modalities' => $modalities, 'total' => $groups->count(),
+            'levels' => $levels, 'monitors' => User::whereIn('role', ['monitor', 'admin'])->orderBy('name')->get(),
         ]);
     }
 
@@ -76,9 +87,10 @@ class GroupController extends Controller
         ]);
     }
 
+    /** El alta es un diálogo del listado: este enlace lo abre. */
     public function create()
     {
-        return $this->form(new ClassGroup(['capacity' => 15, 'active' => true, 'weekday' => 1, 'starts_at' => '18:00', 'ends_at' => '19:00', 'modality' => 'clasico']));
+        return redirect('/admin/clases?nueva=1');
     }
 
     public function edit(ClassGroup $group)
@@ -86,26 +98,122 @@ class GroupController extends Controller
         return $this->form($group);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $severalDays = false): array
     {
-        $data = $request->validate([
+        return $request->validate([
             'modality' => ['required', Rule::in(array_keys(config('school.modalities')))],
-            'level_id' => 'nullable|exists:levels,id', 'weekday' => 'required|integer|between:1,7',
+            'level_id' => 'nullable|exists:levels,id',
             'starts_at' => 'required|date_format:H:i', 'ends_at' => 'required|date_format:H:i|after:starts_at',
             'capacity' => 'required|integer|min:1|max:200', 'monitor_id' => 'nullable|exists:users,id', 'location' => 'nullable|string|max:80',
-        ]);
-
-        return $data;
+        ] + ($severalDays
+            ? ['days' => 'required|array|min:1', 'days.*' => 'integer|between:1,7']
+            : ['weekday' => 'required|integer|between:1,7']),
+            ['days.required' => 'Marca al menos un día de la semana.', 'ends_at.after' => 'La clase tiene que terminar después de empezar.']);
     }
 
+    /** Días en texto: «lunes», «lunes y miércoles», «lunes, miércoles y viernes». */
+    private function dayList(array $days): string
+    {
+        sort($days);
+
+        return collect($days)->map(fn ($d) => mb_strtolower(DAY_NAMES[$d]))->join(', ', ' y ');
+    }
+
+    /** Alta. Desde el listado se marcan varios días: cada día es una clase con su propia lista de alumnos. */
     public function store(Request $request)
     {
-        $group = ClassGroup::create($this->validated($request) + ['active' => true]);
-        if ($request->filled('back')) {
-            return redirect(safe_next($request->input('back'), '/admin/clases'))->with('ok', 'Clase creada: '.$group->label().'.');
+        if (! $request->has('days')) {
+            $group = ClassGroup::create($this->validated($request) + ['active' => true]);
+            if ($request->filled('back')) {
+                return redirect(safe_next($request->input('back'), '/admin/clases'))->with('ok', 'Clase creada: '.$group->label().'.');
+            }
+
+            return redirect('/admin/clases/'.$group->id)->with('ok', 'Clase creada.');
         }
 
-        return redirect('/admin/clases/'.$group->id)->with('ok', 'Clase creada.');
+        $data = $this->validated($request, true);
+        $days = array_values(array_unique(array_map('intval', $data['days'])));
+        unset($data['days']);
+        $made = [];
+        $already = [];
+        foreach ($days as $day) {
+            $same = ClassGroup::where('modality', $data['modality'])->where('weekday', $day)->get()
+                ->first(fn (ClassGroup $g) => substr($g->starts_at, 0, 5) === $data['starts_at'] && (int) $g->level_id === (int) ($data['level_id'] ?? 0));
+            if ($same) {
+                $already[] = $day;
+
+                continue;
+            }
+            $group = ClassGroup::create($data + ['weekday' => $day, 'active' => true]);
+            Audit::log('group.create', $group->label());
+            $made[] = $day;
+        }
+        if (! $made) {
+            return back()->withInput()->with('error', 'Esa clase ya existe los '.$this->dayList($already).' a esa hora.');
+        }
+        $what = modality_label($data['modality']).' · '.(Level::find($data['level_id'] ?? 0)?->name ?? 'Todos los niveles');
+
+        return redirect('/admin/clases')->with('ok', 'Clase creada: '.$what.', '.$this->dayList($made).' de '.$data['starts_at'].' a '.$data['ends_at'].'.'
+            .($already ? ' Los '.$this->dayList($already).' ya existía.' : '').' Ahora puedes abrir cada día para añadir alumnos.');
+    }
+
+    /**
+     * Días, hora y nivel de una clase del listado (las que comparten modalidad, nivel y hora).
+     * Marcar un día nuevo crea esa clase; desmarcar uno la manda a la Papelera, si no tiene alumnos.
+     */
+    public function slot(Request $request)
+    {
+        $data = $request->validate([
+            'ids' => 'required|array|min:1', 'ids.*' => 'integer',
+            'days' => 'required|array|min:1', 'days.*' => 'integer|between:1,7',
+            'starts_at' => 'required|date_format:H:i', 'ends_at' => 'required|date_format:H:i|after:starts_at',
+            'level_id' => 'nullable|exists:levels,id',
+        ], ['days.required' => 'Marca al menos un día de la semana.', 'ends_at.after' => 'La clase tiene que terminar después de empezar.']);
+        $groups = ClassGroup::with('level')->withCount('students')->whereKey($data['ids'])->orderBy('weekday')->get();
+        abort_if($groups->isEmpty() || $groups->pluck('modality')->unique()->count() > 1, 404);
+        $days = array_values(array_unique(array_map('intval', $data['days'])));
+
+        $busy = $groups->filter(fn (ClassGroup $g) => ! in_array((int) $g->weekday, $days, true) && $g->students_count);
+        if ($busy->isNotEmpty()) {
+            return back()->with('error', 'No se puede quitar '.$busy->map(fn ($g) => 'el '.mb_strtolower(DAY_NAMES[$g->weekday]))->join(', ', ' ni ')
+                .': tiene alumnos. Abre ese día y cambia antes a sus alumnos de clase.');
+        }
+
+        $first = $groups->first();
+        $removed = [];
+        $changed = false;
+        foreach ($groups as $g) {
+            if (! in_array((int) $g->weekday, $days, true)) {
+                $removed[] = (int) $g->weekday;
+                Audit::log('group.remove', $g->label());
+                $g->delete();
+
+                continue;
+            }
+            $g->fill(['starts_at' => $data['starts_at'], 'ends_at' => $data['ends_at'], 'level_id' => $data['level_id'] ?? null]);
+            if ($g->isDirty()) {
+                $g->save();
+                $changed = true;
+            }
+        }
+        $added = [];
+        foreach (array_diff($days, $groups->pluck('weekday')->map(fn ($d) => (int) $d)->all()) as $day) {
+            $new = ClassGroup::create([
+                'modality' => $first->modality, 'level_id' => $data['level_id'] ?? null, 'weekday' => $day,
+                'starts_at' => $data['starts_at'], 'ends_at' => $data['ends_at'], 'capacity' => $first->capacity,
+                'monitor_id' => $first->monitor_id, 'location' => $first->location, 'active' => true,
+            ]);
+            Audit::log('group.create', $new->load('level')->label());
+            $added[] = $day;
+        }
+
+        $parts = array_filter([
+            $added ? 'Añadido: '.$this->dayList($added).'.' : null,
+            $removed ? 'Quitado: '.$this->dayList($removed).' (está en la Papelera).' : null,
+            $changed ? 'Hora y nivel guardados.' : null,
+        ]);
+
+        return redirect('/admin/clases')->with('ok', ($parts ? implode(' ', $parts) : 'No había nada que cambiar.').' No se ha enviado ningún email.');
     }
 
     public function update(Request $request, ClassGroup $group)

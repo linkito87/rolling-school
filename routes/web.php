@@ -132,6 +132,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/clases', [Admin\GroupController::class, 'index']);
     Route::get('/clases/nueva', [Admin\GroupController::class, 'create']);
     Route::post('/clases', [Admin\GroupController::class, 'store']);
+    Route::post('/clases/horario', [Admin\GroupController::class, 'slot']);
     Route::get('/clases/{group}', [Admin\GroupController::class, 'edit'])->whereNumber('group');
     Route::post('/clases/{group}', [Admin\GroupController::class, 'update'])->whereNumber('group');
     Route::post('/clases/{group}/eliminar', [Admin\GroupController::class, 'destroy'])->whereNumber('group');

@@ -11,7 +11,7 @@
       <div class="tcard__file">
         <span class="tcard__ico" aria-hidden="true">PDF</span>
         <div><strong>{{ $terms['name'] }}</strong><small>Subido el {{ \Illuminate\Support\Carbon::parse($terms['uploaded_at'])->format('d/m/Y H:i') }}@if ($termsPending) · {{ $termsPending }} {{ $termsPending === 1 ? 'cuenta activa aún no las ha' : 'cuentas activas aún no las han' }} aceptado @else · Aceptadas por todas las cuentas activas @endif</small></div>
-        <a class="btn btn--ghost btn--sm" href="/condiciones" target="_blank" rel="noopener">Ver</a>
+        <a class="btn btn--ghost btn--sm" href="/condiciones" target="_blank" rel="noopener">@icon('eye') Ver</a>
       </div>
     @else
       <p class="tcard__empty">Todavía no has subido las condiciones. Mientras tanto, en la inscripción online se enlaza el aviso legal de la web y en la app no se piden.</p>
@@ -28,7 +28,7 @@
       <label class="switch"><input type="checkbox" name="reaccept" value="1" checked> Pedir que todas las familias las vuelvan a aceptar</label>
       <p class="small muted">Desmárcalo si solo corriges una errata.</p>
     @endif
-    <button class="btn btn--sm mt-s" type="submit">Subir PDF</button>
+    <button class="btn btn--sm mt-s" type="submit">@icon('upload') Subir PDF</button>
   </form>
 </section>
 
@@ -52,7 +52,7 @@
           </tbody>
         </table></div>
       @endforeach
-      <button class="btn btn--sm mt-s" type="submit">Guardar tarifas</button>
+      <button class="btn btn--sm mt-s" type="submit">@icon('check') Guardar tarifas</button>
     </form>
   </section>
 
@@ -60,7 +60,7 @@
 <section class="card crud">
   <div class="crud__head">
     <div><h2 class="h3">Descuentos <span class="tag">{{ $discounts->count() }}</span></h2><p class="small muted">Tipos de descuento sobre la cuota. No se aplican solos: se ponen en la ficha de cada alumno o marcando varios en Alumnos.</p></div>
-    <button type="button" class="btn btn--sm" data-dialog="dlg-add-discount">+ Añadir descuento</button>
+    <button type="button" class="btn btn--sm" data-dialog="dlg-add-discount">@icon('plus') Añadir descuento</button>
   </div>
   <div class="tablewrap"><table class="table">
     <thead><tr><th>Nombre</th><th>Descuento</th><th>Alumnos</th><th></th></tr></thead>
@@ -71,8 +71,8 @@
           <td>{{ $d->valueLabel() }}</td>
           <td>@if ($d->subscriptions_count)<a href="/admin/alumnos?descuento={{ $d->id }}">{{ $d->subscriptions_count }} {{ $d->subscriptions_count === 1 ? 'alumno' : 'alumnos' }}</a>@else<span class="muted">Ninguno</span>@endif</td>
           <td class="t-right crud__act">
-            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">Editar</button>
-            <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar" data-confirm-title="¿Eliminar el descuento «{{ $d->name }}»?" data-confirm="{{ $d->subscriptions_count ? ($d->subscriptions_count === 1 ? 'El alumno que lo tiene conserva' : 'Los '.$d->subscriptions_count.' alumnos que lo tienen conservan').' su cuota rebajada hasta que se la cambies. ' : '' }}Ya no se podrá elegir para nadie más. Se puede recuperar desde la Papelera." data-confirm-ok="Eliminar descuento">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
+            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">@icon('pencil') Editar</button>
+            <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar" data-confirm-title="¿Eliminar el descuento «{{ $d->name }}»?" data-confirm="{{ $d->subscriptions_count ? ($d->subscriptions_count === 1 ? 'El alumno que lo tiene conserva' : 'Los '.$d->subscriptions_count.' alumnos que lo tienen conservan').' su cuota rebajada hasta que se la cambies. ' : '' }}Ya no se podrá elegir para nadie más. Se puede recuperar desde la Papelera." data-confirm-ok="Eliminar descuento">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">@icon('trash') Eliminar</button></form>
           </td>
         </tr>
       @empty
@@ -85,7 +85,7 @@
 <section class="card crud">
   <div class="crud__head">
     <div><h2 class="h3">Niveles <span class="tag">{{ $levels->count() }}</span></h2><p class="small muted">Se eligen en cada alumno y en cada clase. El orden es el de las listas.</p></div>
-    <button type="button" class="btn btn--sm" data-dialog="dlg-add-level">+ Añadir nivel</button>
+    <button type="button" class="btn btn--sm" data-dialog="dlg-add-level">@icon('plus') Añadir nivel</button>
   </div>
   <div class="tablewrap"><table class="table">
     <thead><tr><th>Orden</th><th>Nombre</th><th>Alumnos</th><th>Clases</th><th></th></tr></thead>
@@ -97,8 +97,8 @@
           <td>@if ($levelStudents[$l->id] ?? 0)<a href="/admin/alumnos?nivel={{ $l->id }}">{{ $levelStudents[$l->id] }}</a>@else<span class="muted">0</span>@endif</td>
           <td>@if ($levelGroups[$l->id] ?? 0){{ $levelGroups[$l->id] }}@else<span class="muted">0</span>@endif</td>
           <td class="t-right crud__act">
-            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-level-{{ $l->id }}">Editar</button>
-            <form method="post" action="/admin/ajustes/niveles/{{ $l->id }}/eliminar" data-confirm-title="¿Eliminar el nivel «{{ $l->name }}»?" data-confirm="Los alumnos y clases con este nivel lo conservan en su historial, pero no se podrá elegir para nuevas altas. Se puede recuperar desde la Papelera." data-confirm-ok="Eliminar nivel">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
+            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-level-{{ $l->id }}">@icon('pencil') Editar</button>
+            <form method="post" action="/admin/ajustes/niveles/{{ $l->id }}/eliminar" data-confirm-title="¿Eliminar el nivel «{{ $l->name }}»?" data-confirm="Los alumnos y clases con este nivel lo conservan en su historial, pero no se podrá elegir para nuevas altas. Se puede recuperar desde la Papelera." data-confirm-ok="Eliminar nivel">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">@icon('trash') Eliminar</button></form>
           </td>
         </tr>
       @empty
@@ -125,7 +125,7 @@
     <p class="small muted">{{ $d ? 'Las cuotas de quienes ya lo tienen no cambian; el valor nuevo vale para quien lo reciba a partir de ahora.' : 'Después aplícalo desde la ficha del alumno (Cuota y pagos) o marcando varios en Alumnos.' }}</p>
     <div class="sheet__actions mt-s">
       <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
-      <button class="btn" type="submit">{{ $d ? 'Guardar' : 'Añadir descuento' }}</button>
+      <button class="btn" type="submit">@icon($d ? 'check' : 'plus') {{ $d ? 'Guardar' : 'Añadir descuento' }}</button>
     </div>
   </form>
 </dialog>
@@ -142,7 +142,7 @@
     <p class="small muted">Se añade al final de la lista. Luego puedes cambiarle el orden.</p>
     <div class="sheet__actions mt-s">
       <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
-      <button class="btn" type="submit">Añadir nivel</button>
+      <button class="btn" type="submit">@icon('plus') Añadir nivel</button>
     </div>
   </form>
 </dialog>
@@ -161,7 +161,7 @@
     <p class="small muted">El nombre cambia en todos los alumnos y clases que lo tienen.</p>
     <div class="sheet__actions mt-s">
       <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
-      <button class="btn" type="submit">Guardar</button>
+      <button class="btn" type="submit">@icon('check') Guardar</button>
     </div>
   </form>
 </dialog>

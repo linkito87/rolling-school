@@ -40,7 +40,7 @@
       <button type="button" class="link" data-bulk-none>Desmarcar</button>
     </div>
     <div class="bulkbar__act">
-      <span class="small">No se envía ningún email.</span> <button type="submit" class="btn btn--sm">Corregir los marcados</button>
+      <span class="small">No se envía ningún email.</span> <button type="submit" class="btn btn--sm">@icon('check') Corregir los marcados</button>
     </div>
   </div>
 </form>
@@ -53,7 +53,7 @@
   <section class="card crud" id="nacimiento">
     <div class="crud__head">
       <div><h2 class="h3">Sin fecha de nacimiento <span class="tag">{{ $noBirth->count() }}</span></h2><p class="small muted">Sin ella no sabemos si es menor (y hace falta para el seguro). Rellena las que sepas y guarda; las que dejes vacías se quedan como están.</p></div>
-      <button class="btn btn--sm" type="submit">Guardar fechas</button>
+      <button class="btn btn--sm" type="submit">@icon('check') Guardar fechas</button>
     </div>
     <div class="tablewrap"><table class="table">
       <thead><tr><th>Alumno</th><th>Cuenta</th><th>Estado</th><th>Fecha de nacimiento</th></tr></thead>
@@ -77,7 +77,7 @@
 <section class="card crud" id="niveles">
   <div class="crud__head">
     <div><h2 class="h3">Niveles <span class="tag">{{ $stale->count() + ($noLevel ? 1 : 0) }}</span></h2><p class="small muted">Alumnos sin nivel, y clases o alumnos que siguen con un nivel que ya eliminaste: cámbiales el nivel o recupera el nivel desde la Papelera.</p></div>
-    @if ($stale->isNotEmpty())<a class="btn btn--sm btn--ghost" href="/admin/papelera">Abrir la Papelera</a>@endif
+    @if ($stale->isNotEmpty())<a class="btn btn--sm btn--ghost" href="/admin/papelera">@icon('eye') Abrir la Papelera</a>@endif
   </div>
   <div class="tablewrap"><table class="table">
     <thead><tr><th>Qué</th><th>Detalle</th><th></th></tr></thead>
@@ -86,14 +86,14 @@
         <tr>
           <td class="t-name"><strong>{{ $noLevel }} {{ $noLevel === 1 ? 'alumno activo sin nivel' : 'alumnos activos sin nivel' }}</strong></td>
           <td class="muted">Márcalos en el listado y usa «Asignar clase y nivel».</td>
-          <td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="/admin/alumnos?estado=active&nivel=none">Ver en Alumnos</a></td>
+          <td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="/admin/alumnos?estado=active&nivel=none">@icon('eye') Ver en Alumnos</a></td>
         </tr>
       @endif
       @foreach ($stale as $r)
         <tr>
           <td class="t-name"><strong>{{ $r['name'] }}</strong><small>{{ $r['what'] }}</small></td>
           <td>Tiene el nivel eliminado «{{ $r['level']->name }}»</td>
-          <td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="{{ $r['href'] }}">Cambiar nivel</a></td>
+          <td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="{{ $r['href'] }}">@icon('pencil') Cambiar nivel</a></td>
         </tr>
       @endforeach
     </tbody>

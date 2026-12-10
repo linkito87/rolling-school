@@ -47,7 +47,7 @@ class Alerts
         $free = ClassGroup::where('active', true)->has('waitlist')->withCount('activeStudents', 'waitlist')->get()
             ->filter(fn ($g) => $g->active_students_count < $g->capacity);
         $add('info', 'waitlist', 'Plazas libres con gente en lista de espera', (int) $free->sum('waitlist_count'),
-            $free->count() === 1 ? '/admin/clases/'.$free->first()->id.'?tab=espera' : '/admin/clases?vista=lista',
+            $free->count() === 1 ? '/admin/clases/'.$free->first()->id.'?tab=espera' : '/admin/clases',
             $free->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->take(4)->implode(' · ').($free->count() > 4 ? '…' : ''));
         $add('info', 'review', 'Datos por revisar', DataReviewController::pending(), '/admin/alumnos/revisar',
             'Nombres en mayúsculas, alumnos sin fecha de nacimiento o niveles eliminados que siguen en uso.');

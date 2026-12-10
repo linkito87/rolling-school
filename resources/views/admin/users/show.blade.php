@@ -12,8 +12,8 @@
   </div>
   @unless ($person->isStaff())
   <div class="sf__actions">
-    <form method="post" action="/admin/titulares/{{ $person->id }}/enlace" data-confirm-title="¿Enviar enlace de acceso?" data-confirm="Le llegará a {{ $person->email }} un botón para entrar en la app sin código. Sirve una vez y caduca en 48 horas." data-confirm-ok="Enviar enlace" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--sm" type="submit">Enviar enlace de acceso</button></form>
-    <form method="post" action="/admin/titulares/{{ $person->id }}/ver">@csrf<button class="btn btn--sm" type="submit">Ver su app</button></form>
+    <form method="post" action="/admin/titulares/{{ $person->id }}/enlace" data-confirm-title="¿Enviar enlace de acceso?" data-confirm="Le llegará a {{ $person->email }} un botón para entrar en la app sin código. Sirve una vez y caduca en 48 horas." data-confirm-ok="Enviar enlace" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--sm" type="submit">@icon('mail') Enviar enlace de acceso</button></form>
+    <form method="post" action="/admin/titulares/{{ $person->id }}/ver">@csrf<button class="btn btn--sm" type="submit">@icon('phone') Ver su app</button></form>
   </div>
   @endunless
 </header>
@@ -21,7 +21,7 @@
 <div class="sf__cols">
   <div>
     <section class="card">
-      <div class="sf__cardhead"><h2 class="h3">Alumnos en esta cuenta</h2><a class="btn btn--sm btn--ghost" href="/admin/alumnos/nuevo?titular={{ $person->id }}">+ Añadir alumno</a></div>
+      <div class="sf__cardhead"><h2 class="h3">Alumnos en esta cuenta</h2><a class="btn btn--sm btn--ghost" href="/admin/alumnos/nuevo?titular={{ $person->id }}">@icon('plus') Añadir alumno</a></div>
       @forelse ($person->students as $s)
         <div class="sf__line">
           <div><a href="/admin/alumnos/{{ $s->id }}"><strong>{{ $s->fullName() }}</strong></a><small>{{ modality_label($s->modality) }} · {{ $s->level?->name ?? 'Sin nivel' }}{{ $s->subscription ? ' · '.$s->subscription->planLabel().' · '.money($s->subscription->amount_cents) : '' }}</small></div>
@@ -42,7 +42,7 @@
       @forelse ($person->passkeys as $k)
         <div class="sf__line">
           <div><strong>{{ $k->name }}</strong><small>Creada el {{ fmt_date($k->created_at) }}{{ $k->last_used_at ? ' · último uso '.fmt_date($k->last_used_at) : ' · sin usar' }}</small></div>
-          <form method="post" action="/admin/titulares/{{ $person->id }}/passkeys/{{ $k->id }}/quitar" data-confirm-title="¿Quitar la passkey «{{ $k->name }}»?" data-confirm="Ya no podrá entrar con ella (p. ej. si ha perdido el móvil). Podrá seguir entrando con el código por email." data-confirm-ok="Quitar passkey">@csrf<button class="btn btn--sm btn--ghost" type="submit">Quitar</button></form>
+          <form method="post" action="/admin/titulares/{{ $person->id }}/passkeys/{{ $k->id }}/quitar" data-confirm-title="¿Quitar la passkey «{{ $k->name }}»?" data-confirm="Ya no podrá entrar con ella (p. ej. si ha perdido el móvil). Podrá seguir entrando con el código por email." data-confirm-ok="Quitar passkey">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('x') Quitar</button></form>
         </div>
       @empty
         <p class="muted small">No tiene passkeys. Se añaden desde la app, en Mi cuenta.</p>
@@ -61,7 +61,7 @@
         <label class="field"><span>NIF</span><input type="text" name="tax_id" value="{{ old('tax_id', $person->tax_id) }}" maxlength="20"></label>
         <label class="field"><span>Dirección</span><input type="text" name="address" value="{{ old('address', $person->address) }}" maxlength="190"></label>
       </div>
-      <button class="btn btn--sm" type="submit">Guardar cuenta</button>
+      <button class="btn btn--sm" type="submit">@icon('check') Guardar cuenta</button>
     </form>
   </section>
 </div>
@@ -80,7 +80,7 @@
           <td><a href="/admin/pagos/{{ $p->id }}">{{ $p->summary() }}</a></td>
           <td><span class="tag tag--{{ $p->status }}">{{ $p->statusLabel() }}</span></td>
           <td class="num"><strong>{{ money($p->amount_cents) }}</strong></td>
-          <td class="t-right">@if ($p->number)<a class="btn btn--sm btn--ghost" href="/admin/pagos/{{ $p->id }}/recibo" target="_blank">Recibo PDF</a>@endif</td>
+          <td class="t-right">@if ($p->number)<a class="btn btn--sm btn--ghost" href="/admin/pagos/{{ $p->id }}/recibo" target="_blank">@icon('download') Recibo PDF</a>@endif</td>
         </tr>
       @endforeach
       </tbody>

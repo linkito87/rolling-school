@@ -34,8 +34,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
   </div>
   @unless ($acc->isStaff())
   <div class="sf__actions">
-    <form method="post" action="/admin/titulares/{{ $acc->id }}/enlace" data-confirm-title="¿Enviar enlace de acceso?" data-confirm="Le llegará a {{ $acc->email }} un botón para entrar en la app sin código. Sirve una vez y caduca en 48 horas." data-confirm-ok="Enviar enlace" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--sm" type="submit">Enviar enlace de acceso</button></form>
-    <form method="post" action="/admin/titulares/{{ $acc->id }}/ver">@csrf<button class="btn btn--sm" type="submit">Ver su app</button></form>
+    <form method="post" action="/admin/titulares/{{ $acc->id }}/enlace" data-confirm-title="¿Enviar enlace de acceso?" data-confirm="Le llegará a {{ $acc->email }} un botón para entrar en la app sin código. Sirve una vez y caduca en 48 horas." data-confirm-ok="Enviar enlace" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--sm" type="submit">@icon('mail') Enviar enlace de acceso</button></form>
+    <form method="post" action="/admin/titulares/{{ $acc->id }}/ver">@csrf<button class="btn btn--sm" type="submit">@icon('phone') Ver su app</button></form>
   </div>
   @endunless
 </header>
@@ -84,8 +84,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
                 @endforeach
               </div>
               <div class="sf__save">
-                <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">Guardar</button>
-                <button class="btn btn--sm" type="submit" name="notify" value="1">Guardar y avisar por email</button>
+                <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">@icon('check') Guardar</button>
+                <button class="btn btn--sm" type="submit" name="notify" value="1">@icon('mail') Guardar y avisar por email</button>
               </div>
             </form>
             @if ($student->trialSession)
@@ -115,8 +115,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
             </div>
             @if ($student->status === 'trial' && $sub?->status !== 'active')<p class="small muted mt-s">Pasará a activo cuando su suscripción esté pagada.</p>@endif
             <div class="sf__save">
-              <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">Guardar</button>
-              <button class="btn btn--sm" type="submit" name="notify" value="1">Guardar y avisar por email</button>
+              <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">@icon('check') Guardar</button>
+              <button class="btn btn--sm" type="submit" name="notify" value="1">@icon('mail') Guardar y avisar por email</button>
             </div>
           </form>
         </section>
@@ -145,8 +145,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
                 @endforeach
               </div>
               <div class="sf__save">
-                <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">Guardar</button>
-                <button class="btn btn--sm" type="submit" name="notify" value="1">Guardar y avisar por email</button>
+                <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">@icon('check') Guardar</button>
+                <button class="btn btn--sm" type="submit" name="notify" value="1">@icon('mail') Guardar y avisar por email</button>
               </div>
             </form>
             @if ($student->trialSession)
@@ -204,13 +204,13 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
           <div class="sf__note">
             <p><strong>Cuota en pausa hasta {{ fmt_month($sub->paused_until ?? $sub->next_charge_on) }}.</strong> No se cobra y conserva su plaza. Mientras tanto no aparece en la lista de los monitores. Se reanuda sola: el siguiente cobro es el {{ fmt_date($sub->next_charge_on) }}.</p>
             <div class="actions">
-              <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-pause">Cambiar el mes</button>
-              <form method="post" action="/admin/alumnos/{{ $student->id }}/reanudar" data-confirm-title="¿Reanudar la cuota ahora?" data-confirm="Vuelve a estar activa y el siguiente cobro será el {{ fmt_date(\App\Services\Alerts::nextBillingDay()) }}. No se envía ningún email." data-confirm-ok="Reanudar" data-confirm-tone="neutral">@csrf<button class="btn btn--sm" type="submit">Reanudar ahora</button></form>
+              <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-pause">@icon('pencil') Cambiar el mes</button>
+              <form method="post" action="/admin/alumnos/{{ $student->id }}/reanudar" data-confirm-title="¿Reanudar la cuota ahora?" data-confirm="Vuelve a estar activa y el siguiente cobro será el {{ fmt_date(\App\Services\Alerts::nextBillingDay()) }}. No se envía ningún email." data-confirm-ok="Reanudar" data-confirm-tone="neutral">@csrf<button class="btn btn--sm" type="submit">@icon('play') Reanudar ahora</button></form>
             </div>
           </div>
         @elseif ($sub->status === 'active' && ! $sub->ends_on)
           <div class="actions sf__cardacts">
-            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-pause">Pausar cuota…</button>
+            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-pause">@icon('pause') Pausar cuota…</button>
             <span class="small muted">Para lesiones o meses fuera: no se cobra y conserva su plaza.</span>
           </div>
         @endif
@@ -230,7 +230,7 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
               <label class="field"><span>Descuento hasta <small>opcional</small></span><input type="date" name="discount_until" value="{{ $sub->discount_until?->toDateString() }}"></label>
             </div>
             <p class="small muted">Si cambias clases o periodo se aplica la tarifa vigente. El descuento se resta de la tarifa y vale desde la próxima cuota; lo ya cobrado no cambia. @if ($discounts->isEmpty())Los tipos de descuento se crean en <a href="/admin/ajustes">Tarifas y condiciones</a>.@endif No se envía ningún email.</p>
-            <button class="btn btn--sm" type="submit">Guardar suscripción</button>
+            <button class="btn btn--sm" type="submit">@icon('check') Guardar suscripción</button>
           </form>
         </details>
       </section>
@@ -253,11 +253,11 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
               <td>{{ $p->method ? ucfirst($p->method) : ($p->status === 'paid' || $p->status === 'refunded' ? 'Tarjeta' : '—') }}</td>
               <td class="t-right sf__payact">
                 @if ($p->isOpen())
-                  <button type="button" class="btn btn--sm" data-cash="/admin/pagos/{{ $p->id }}/pagado" data-cash-amount="{{ money($p->amount_cents) }}" data-cash-email="{{ $acc->email }}">Pagado en mano</button>
-                  <form method="post" action="/admin/pagos/{{ $p->id }}/reenviar" data-confirm-title="¿Reenviar el enlace de pago?" data-confirm="Le llegará a {{ $acc->email }} un email con el botón para pagar {{ money($p->amount_cents) }} con tarjeta." data-confirm-ok="Enviar email" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">Enviar enlace de pago</button></form>
-                  <button type="button" class="btn btn--sm btn--ghost" data-copy="{{ $p->payUrl() }}">Copiar enlace</button>
+                  <button type="button" class="btn btn--sm" data-cash="/admin/pagos/{{ $p->id }}/pagado" data-cash-amount="{{ money($p->amount_cents) }}" data-cash-email="{{ $acc->email }}">@icon('euro') Pagado en mano</button>
+                  <form method="post" action="/admin/pagos/{{ $p->id }}/reenviar" data-confirm-title="¿Reenviar el enlace de pago?" data-confirm="Le llegará a {{ $acc->email }} un email con el botón para pagar {{ money($p->amount_cents) }} con tarjeta." data-confirm-ok="Enviar email" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('mail') Enviar enlace de pago</button></form>
+                  <button type="button" class="btn btn--sm btn--ghost" data-copy="{{ $p->payUrl() }}">@icon('copy') Copiar enlace</button>
                 @elseif ($p->number)
-                  <a class="btn btn--sm btn--ghost" href="/admin/pagos/{{ $p->id }}/recibo" target="_blank">Recibo PDF</a>
+                  <a class="btn btn--sm btn--ghost" href="/admin/pagos/{{ $p->id }}/recibo" target="_blank">@icon('download') Recibo PDF</a>
                 @endif
               </td>
             </tr>
@@ -313,20 +313,20 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
         </div>
         <label class="switch"><input type="checkbox" name="image_consent" value="1" @checked($student->image_consent)> Autoriza el uso de imágenes de las clases</label>
       </section>
-      <div class="sf__bar"><button class="btn" type="submit">Guardar datos</button></div>
+      <div class="sf__bar"><button class="btn" type="submit">@icon('check') Guardar datos</button></div>
     </form>
 
     <section class="card adm__danger">
       <h2 class="h3">Baja</h2>
       @if ($student->status === 'cancelled')
         <p class="small muted">Está de baja{{ $student->cancelled_on ? ' desde el '.fmt_date($student->cancelled_on) : '' }}.@if ($student->leaveReason()) Motivo: {{ mb_strtolower($student->leaveReason()) }}{{ $student->cancel_note ? ' («'.$student->cancel_note.'»)' : '' }}.@endif Si vuelve, reactívalo y revisa su suscripción.</p>
-        <form method="post" action="/admin/alumnos/{{ $student->id }}/reactivar">@csrf<button class="btn btn--sm" type="submit">Reactivar alumno</button></form>
+        <form method="post" action="/admin/alumnos/{{ $student->id }}/reactivar">@csrf<button class="btn btn--sm" type="submit">@icon('undo') Reactivar alumno</button></form>
       @elseif ($sub?->ends_on)
         <p class="small muted">Baja programada para el {{ fmt_date($sub->ends_on) }}{{ $student->leaveReason() ? ' · '.mb_strtolower($student->leaveReason()) : '' }}. Hasta entonces sigue viniendo a clase y no se cobrarán más cuotas. Para anularla, borra la fecha en Cuota y pagos → Editar suscripción.</p>
-        <button type="button" class="btn btn--sm btn--danger btn--ghost" data-dialog="dlg-leave">Dar de baja ya…</button>
+        <button type="button" class="btn btn--sm btn--danger btn--ghost" data-dialog="dlg-leave">@icon('ban') Dar de baja ya…</button>
       @else
         <p class="small muted">Deja de cobrarse la cuota. Eliges cuándo y apuntas el motivo, que luego se ve en los informes.</p>
-        <button type="button" class="btn btn--sm btn--danger btn--ghost" data-dialog="dlg-leave">Dar de baja…</button>
+        <button type="button" class="btn btn--sm btn--danger btn--ghost" data-dialog="dlg-leave">@icon('ban') Dar de baja…</button>
       @endif
       <form method="post" action="/admin/alumnos/{{ $student->id }}/eliminar" class="mt-s" data-confirm-title="¿Eliminar a {{ $student->fullName() }}?" data-confirm="Desaparecerá de los listados y no se le cobrará más. Sus pagos, recibos y asistencia se conservan, y se puede recuperar desde la Papelera." data-confirm-ok="Eliminar alumno">@csrf<button class="link link--danger" type="submit">Eliminar alumno</button></form>
     </section>
@@ -347,7 +347,7 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
             <label class="field"><span>NIF en los recibos</span><input type="text" name="tax_id" value="{{ old('tax_id', $acc->tax_id) }}" maxlength="20"></label>
             <label class="field sf__wide"><span>Dirección</span><input type="text" name="address" value="{{ old('address', $acc->address) }}" maxlength="190"></label>
           </div>
-          <button class="btn btn--sm" type="submit">Guardar cuenta</button>
+          <button class="btn btn--sm" type="submit">@icon('check') Guardar cuenta</button>
         </form>
         <h3 class="sf__sub">Alumnos en esta cuenta</h3>
         <ul class="sf__list">
@@ -356,8 +356,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
           @endforeach
         </ul>
         <div class="actions mt-s">
-          <a class="btn btn--sm btn--ghost" href="/admin/alumnos/nuevo?titular={{ $acc->id }}">+ Añadir otro alumno a esta cuenta</a>
-          <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-move">Pasar a {{ $student->first_name }} a otra cuenta…</button>
+          <a class="btn btn--sm btn--ghost" href="/admin/alumnos/nuevo?titular={{ $acc->id }}">@icon('plus') Añadir otro alumno a esta cuenta</a>
+          <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-move">@icon('arrow-right') Pasar a {{ $student->first_name }} a otra cuenta…</button>
         </div>
       </section>
 
@@ -381,7 +381,7 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
           @forelse ($acc->passkeys as $k)
             <div class="sf__line">
               <div><strong>{{ $k->name }}</strong><small>Creada el {{ fmt_date($k->created_at) }}{{ $k->last_used_at ? ' · último uso '.fmt_date($k->last_used_at) : ' · sin usar' }}</small></div>
-              <form method="post" action="/admin/titulares/{{ $acc->id }}/passkeys/{{ $k->id }}/quitar" data-confirm-title="¿Quitar la passkey «{{ $k->name }}»?" data-confirm="Ya no podrá entrar con ella (p. ej. si ha perdido el móvil). Podrá seguir entrando con el código por email." data-confirm-ok="Quitar passkey">@csrf<button class="btn btn--sm btn--ghost" type="submit">Quitar</button></form>
+              <form method="post" action="/admin/titulares/{{ $acc->id }}/passkeys/{{ $k->id }}/quitar" data-confirm-title="¿Quitar la passkey «{{ $k->name }}»?" data-confirm="Ya no podrá entrar con ella (p. ej. si ha perdido el móvil). Podrá seguir entrando con el código por email." data-confirm-ok="Quitar passkey">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('x') Quitar</button></form>
             </div>
           @empty
             <p class="muted small">No tiene passkeys. Se añaden desde la app, en Mi cuenta, y sirven para entrar sin código.</p>
@@ -414,8 +414,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
     <label class="field"><span>Motivo <small>opcional, solo lo ves tú</small></span><input type="text" name="reason" maxlength="190" value="{{ $sub->pause_reason }}" placeholder="p. ej. Lesión de tobillo"></label>
     <p class="small muted">No se cobra ninguna cuota hasta ese mes y conserva su plaza en clase.@if ($sub->current_period_end?->isFuture()) Lo que ya tiene pagado (hasta el {{ fmt_date($sub->current_period_end) }}) sigue valiendo.@endif Mientras esté en pausa no aparece en la lista de los monitores. Se reanuda sola.</p>
     <div class="sheet__actions mt-s">
-      <button class="btn btn--ghost" type="submit" name="notify" value="0">Guardar</button>
-      <button class="btn" type="submit" name="notify" value="1">Guardar y avisar por email</button>
+      <button class="btn btn--ghost" type="submit" name="notify" value="0">@icon('check') Guardar</button>
+      <button class="btn" type="submit" name="notify" value="1">@icon('mail') Guardar y avisar por email</button>
     </div>
   </form>
 </dialog>
@@ -444,8 +444,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
     </div>
     <p class="small muted">El motivo solo lo ves tú. Sus pagos, recibos y asistencia se conservan, y puedes reactivarlo cuando quieras.</p>
     <div class="sheet__actions mt-s">
-      <button class="btn btn--ghost btn--danger" type="submit" name="notify" value="0">Dar de baja</button>
-      <button class="btn btn--danger" type="submit" name="notify" value="1">Dar de baja y avisar por email</button>
+      <button class="btn btn--ghost btn--danger" type="submit" name="notify" value="0">@icon('ban') Dar de baja</button>
+      <button class="btn btn--danger" type="submit" name="notify" value="1">@icon('mail') Dar de baja y avisar por email</button>
     </div>
   </form>
 </dialog>
@@ -466,8 +466,8 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
     <label class="switch"><input type="checkbox" name="is_self" value="1"> La cuenta nueva es del propio alumno</label>
     <p class="small muted mt-s">{{ $student->first_name }} deja de verse en la cuenta actual. Los pagos y recibos ya hechos se quedan en ella{{ $open->isNotEmpty() ? ', también los '.money($open->sum('amount_cents')).' pendientes' : '' }}. Las próximas cuotas se cobran a la cuenta nueva, con su tarjeta.</p>
     <div class="sheet__actions mt-s">
-      <button class="btn btn--ghost" type="submit" name="notify" value="0">Pasar</button>
-      <button class="btn" type="submit" name="notify" value="1">Pasar y enviar enlace de acceso</button>
+      <button class="btn btn--ghost" type="submit" name="notify" value="0">@icon('arrow-right') Pasar</button>
+      <button class="btn" type="submit" name="notify" value="1">@icon('arrow-right') Pasar y enviar enlace de acceso</button>
     </div>
   </form>
 </dialog>

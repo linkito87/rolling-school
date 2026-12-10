@@ -9,11 +9,11 @@
   <div class="actions">
     <span class="tag tag--{{ ['draft' => 'pending', 'sending' => 'trial', 'done' => 'ok'][$b->status] ?? '' }}">{{ $b->statusLabel() }}</span>
     @if ($draft)
-      <form method="post" action="/admin/avisos/{{ $b->id }}/descartar" data-confirm-title="¿Descartar este borrador?" data-confirm="No se ha enviado nada. Podrás recuperarlo desde la Papelera." data-confirm-ok="Descartar">@csrf<button class="btn btn--ghost btn--danger" type="submit">Descartar</button></form>
-      <form method="post" action="/admin/avisos/{{ $b->id }}/prueba">@csrf<button class="btn btn--ghost" type="submit" title="Te llega solo a ti">Enviarme una prueba</button></form>
-      <form method="post" action="/admin/avisos/{{ $b->id }}/enviar" data-confirm-title="¿Enviar a {{ $b->total }} {{ $b->total === 1 ? 'cuenta' : 'cuentas' }}?" data-confirm="Sale un email a cada cuenta de la lista. Una vez enviado no se puede deshacer.{{ \App\Support\TestMode::on() ? ' Estás en modo test: los emails no llegan a las familias.' : '' }}" data-confirm-ok="Enviar ahora" data-confirm-tone="neutral">@csrf<button class="btn" type="submit" @disabled($b->total === 0)>Enviar a {{ $b->total }} {{ $b->total === 1 ? 'cuenta' : 'cuentas' }}</button></form>
+      <form method="post" action="/admin/avisos/{{ $b->id }}/descartar" data-confirm-title="¿Descartar este borrador?" data-confirm="No se ha enviado nada. Podrás recuperarlo desde la Papelera." data-confirm-ok="Descartar">@csrf<button class="btn btn--ghost btn--danger" type="submit">@icon('trash') Descartar</button></form>
+      <form method="post" action="/admin/avisos/{{ $b->id }}/prueba">@csrf<button class="btn btn--ghost" type="submit" title="Te llega solo a ti">@icon('mail') Enviarme una prueba</button></form>
+      <form method="post" action="/admin/avisos/{{ $b->id }}/enviar" data-confirm-title="¿Enviar a {{ $b->total }} {{ $b->total === 1 ? 'cuenta' : 'cuentas' }}?" data-confirm="Sale un email a cada cuenta de la lista. Una vez enviado no se puede deshacer.{{ \App\Support\TestMode::on() ? ' Estás en modo test: los emails no llegan a las familias.' : '' }}" data-confirm-ok="Enviar ahora" data-confirm-tone="neutral">@csrf<button class="btn" type="submit" @disabled($b->total === 0)>@icon('mail') Enviar a {{ $b->total }} {{ $b->total === 1 ? 'cuenta' : 'cuentas' }}</button></form>
     @elseif ($b->status === 'done' && $b->failed)
-      <form method="post" action="/admin/avisos/{{ $b->id }}/reintentar">@csrf<button class="btn btn--ghost" type="submit">Reintentar los {{ $b->failed }} con error</button></form>
+      <form method="post" action="/admin/avisos/{{ $b->id }}/reintentar">@csrf<button class="btn btn--ghost" type="submit">@icon('repeat') Reintentar los {{ $b->failed }} con error</button></form>
     @endif
   </div>
 </div>
@@ -45,7 +45,7 @@
             <td>{{ $r->user?->students->where('status', '!=', 'cancelled')->map->first_name->implode(', ') ?: '—' }}</td>
             <td class="t-right crud__act">
               @if ($draft)
-                <form method="post" action="/admin/avisos/{{ $b->id }}/quitar/{{ $r->id }}">@csrf<button class="btn btn--sm btn--ghost" type="submit">Quitar</button></form>
+                <form method="post" action="/admin/avisos/{{ $b->id }}/quitar/{{ $r->id }}">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('x') Quitar</button></form>
               @else
                 <span class="tag tag--{{ ['sent' => 'ok', 'failed' => 'ko', 'pending' => 'pending', 'sending' => 'trial'][$r->status] ?? '' }}">{{ \App\Models\BroadcastRecipient::STATUSES[$r->status] ?? $r->status }}</span>@if ($r->error)<small title="{{ $r->error }}">{{ \Illuminate\Support\Str::limit($r->error, 50) }}</small>@elseif ($r->status === 'sent')<small>{{ fmt_date($r->sent_at, true) }}</small>@endif
               @endif

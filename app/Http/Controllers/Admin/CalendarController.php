@@ -4,18 +4,33 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassGroup;
+use App\Models\ClassSession;
 use App\Models\Holiday;
 use App\Services\Calendar;
+use App\Services\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
-/** Calendario: festivos, clases canceladas y clases desactivadas. */
+/** Calendario: qué hay cada día, festivos y clases canceladas un día concreto. */
 class CalendarController extends Controller
 {
-    /** El calendario vive ahora en Clases (vista mes). */
-    public function index()
+    /** Qué hay cada día (semana o mes), con los festivos y las clases canceladas. Las clases se crean en Clases. */
+    public function index(Request $request, Schedule $schedule)
     {
-        return redirect('/admin/clases?vista=mes');
+        $view = $request->query('vista') === 'mes' ? 'mes' : 'semana';
+        $date = rescue(fn () => Carbon::parse((string) $request->query('fecha', today()->toDateString())), today(), false)->startOfDay();
+        $modality = $request->query('modalidad') ?: null;
+
+        return view('admin.calendar', [
+            'title' => 'Calendario', 'view' => $view, 'date' => $date,
+            'week' => $view === 'semana' ? $schedule->week($date, $modality) : null,
+            'month' => $view === 'mes' ? $schedule->month($date, $modality) : null,
+            'upcomingHolidays' => Holiday::where('ends_on', '>=', today()->toDateString())->orderBy('starts_on')->get(),
+            'cancelled' => ClassSession::where('cancelled', true)->whereNull('holiday_id')->where('date', '>=', today()->toDateString())
+                ->with('group.level')->orderBy('date')->limit(20)->get(),
+            // Para «Cancelar una clase»: las clases activas, por día.
+            'groups' => ClassGroup::with('level')->where('active', true)->orderBy('weekday')->orderBy('starts_at')->get(),
+        ]);
     }
 
     public function storeHoliday(Request $request, Calendar $calendar)

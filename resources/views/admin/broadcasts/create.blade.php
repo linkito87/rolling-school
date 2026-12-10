@@ -48,7 +48,7 @@
         <li>Ves la lista exacta de cuentas y cómo queda el email.</li>
         <li>Puedes enviarte una prueba, y lo envías cuando quieras.</li>
       </ul>
-      <button class="btn btn--block" type="submit">Guardar borrador y revisar</button>
+      <button class="btn btn--block" type="submit">@icon('check') Guardar borrador y revisar</button>
     </div>
   </aside>
 </form>

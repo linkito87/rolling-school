@@ -10,7 +10,7 @@
 <form class="filters" method="get">
   <select name="semanas" data-autosubmit aria-label="Periodo">@foreach ([4, 8, 12] as $w)<option value="{{ $w }}" @selected($weeks === $w)>Últimas {{ $w }} semanas</option>@endforeach</select>
   <span class="small muted">Del {{ fmt_date($from) }} al {{ fmt_date($to) }}. Solo cuentan los días en que el monitor pasó lista: si no la pasó, no se sabe quién vino.</span>
-  <div class="filters__end"><button class="btn" type="submit">Ver</button></div>
+  <div class="filters__end"><button class="btn" type="submit">@icon('eye') Ver</button></div>
 </form>
 
 <dl class="sf__facts">

@@ -2,8 +2,9 @@
 $path = '/'.trim(request()->path(), '/');
 $user = auth()->user();
 $alertCount = \App\Services\Alerts::count();
-$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases y calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/informes' => 'Informes', '/admin/avisos' => 'Avisos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y condiciones', '/admin/papelera' => 'Papelera'];
+$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases', '/admin/calendario' => 'Calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/informes' => 'Informes', '/admin/avisos' => 'Avisos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y condiciones', '/admin/papelera' => 'Papelera'];
 if ($user->isSuperAdmin()) { $nav += ['/admin/configuracion' => 'Configuración', '/admin/actividad' => 'Actividad']; }
+$navIcons = ['/admin' => 'home', '/admin/alumnos' => 'users', '/admin/clases' => 'clock', '/admin/calendario' => 'calendar', '/admin/cuotas' => 'repeat', '/admin/pagos' => 'euro', '/admin/informes' => 'chart', '/admin/avisos' => 'megaphone', '/admin/equipo' => 'badge', '/admin/ajustes' => 'tag', '/admin/papelera' => 'trash', '/admin/configuracion' => 'sliders', '/admin/actividad' => 'activity'];
 $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_starts_with($path, $href) || ($href === '/admin/alumnos' && str_starts_with($path, '/admin/titulares')));
 @endphp
 <!doctype html>
@@ -32,7 +33,7 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
   <nav class="adm__nav" aria-label="Administración">
     @foreach ($nav as $href => $label)
       @if ($href === '/admin/equipo')<div class="adm__navsep"></div>@endif
-      <a href="{{ $href }}" {!! $isActive($href) ? 'aria-current="page"' : '' !!}>{{ $label }}@if ($href === '/admin' && $alertCount)<b class="navbadge" title="Avisos pendientes">{{ $alertCount }}</b>@endif</a>
+      <a href="{{ $href }}" {!! $isActive($href) ? 'aria-current="page"' : '' !!}>@icon($navIcons[$href] ?? 'check')<span>{{ $label }}</span>@if ($href === '/admin' && $alertCount)<b class="navbadge" title="Avisos pendientes">{{ $alertCount }}</b>@endif</a>
     @endforeach
   </nav>
   <div class="adm__me">

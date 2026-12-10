@@ -59,7 +59,7 @@
     @endforeach
     <div class="cfg__foot">
       <p>Si dejas un campo vacío, se usa el valor del servidor.</p>
-      <button class="btn" type="submit">Guardar cambios</button>
+      <button class="btn" type="submit">@icon('check') Guardar cambios</button>
     </div>
   </form>
 
@@ -68,7 +68,7 @@
       <div class="card">
         <h2 class="h3">Probar el envío</h2>
         <p>Guarda primero los cambios. Mandaremos un email a {{ auth()->user()->email }}.</p>
-        <form method="post" action="/admin/configuracion/correo/prueba">@csrf<button class="btn btn--ghost" type="submit">Enviar email de prueba</button></form>
+        <form method="post" action="/admin/configuracion/correo/prueba">@csrf<button class="btn btn--ghost" type="submit">@icon('mail') Enviar email de prueba</button></form>
       </div>
     @elseif ($tab === 'pagos')
       <div class="card">

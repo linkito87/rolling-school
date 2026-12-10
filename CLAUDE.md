@@ -30,6 +30,8 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 - **Correcciones de datos en bloque** (`/admin/alumnos/revisar`): se enseña antes cómo quedará, la persona marca y confirma, y queda en el historial. Nada se corrige solo.
 - **Descuentos, pausa y baja:** los descuentos se definen en Tarifas y se aplican a mano (ficha o en bloque), nunca solos; la cuota se pausa por meses enteros y conserva la plaza; toda baja lleva motivo (`Student::LEAVE_REASONS`).
 - **Móvil:** el admin se usa también en el teléfono. Los ajustes para pantallas estrechas van al final de `admin.css` (para que ganen a las reglas generales) y las tablas se deslizan dentro de `.tablewrap`.
+- **Clases y Calendario son dos pantallas.** En Clases (`admin/groups/index`) se define qué se imparte: una fila por modalidad, nivel y hora, con los días marcados (cada día es un `ClassGroup` con su lista de alumnos; alta y «Días y hora» en diálogo). En Calendario (`admin/calendar`) se ve cada día, se ponen festivos y se cancela una clase concreta. Desde el Calendario no se crean clases.
+- **Iconos:** un solo juego (`App\Support\Icons`), en línea con `@icon('nombre')` delante del texto del botón. Cada verbo lleva siempre el mismo: `plus` añadir/crear, `check` guardar, `mail` todo lo que envía un email, `pencil` editar, `trash` eliminar, `x` quitar, `download` Excel/PDF, `upload` importar, `eye` ver/abrir, `undo` recuperar/reactivar/devolver, `ban` dar de baja/desactivar, `euro` cobrar, `arrow-right` asignar/pasar, `megaphone` avisos. «Cancelar» (cerrar un diálogo) no lleva icono. Si hace falta uno nuevo, se añade a `Icons::PATHS`; nada de fuentes de iconos ni emojis.
 - **Estados** siempre con `.tag tag--{estado}`; importes con `money()`; fechas con `fmt_date()`.
 
 ## Vocabulario
@@ -39,7 +41,8 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 | Cuenta / Email de acceso (con el que se entra en la app) | Titular |
 | Persona de contacto (nombre, apellidos, teléfono) | Tutor, representante legal |
 | Mi cuenta | Tu acceso y passkeys |
-| Clases y calendario | Calendario (suelto), Grupos |
+| Clases (qué se imparte: modalidad, nivel, días y hora) | Grupos, Horarios |
+| Calendario (qué pasa cada día: festivos y cancelar una clase concreta) | Clases y calendario (son dos pantallas) |
 | Tarifas y condiciones | Ajustes |
 | Avisos (emails a familias) | Comunicaciones, newsletter |
 | Clase fija | Grupo |

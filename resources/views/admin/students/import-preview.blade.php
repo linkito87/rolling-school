@@ -22,7 +22,7 @@
   <form method="post" action="/admin/alumnos/importar/confirmar" data-confirm="Se crearán {{ $ok }} {{ $ok === 1 ? 'alumno' : 'alumnos' }} con sus cuentas y suscripciones. No se avisa a nadie." data-confirm-title="¿Importar ahora?" data-confirm-ok="Importar" data-confirm-tone="neutral">
     @csrf
     <input type="hidden" name="id" value="{{ $id }}">
-    <button class="btn">Importar {{ $ok }}</button>
+    <button class="btn">@icon('upload') Importar {{ $ok }}</button>
   </form>
   @endif
 </section>

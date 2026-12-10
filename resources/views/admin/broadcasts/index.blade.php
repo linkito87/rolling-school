@@ -3,7 +3,7 @@
 @section('content')
 <div class="adm__head">
   <h1 class="h1">Avisos</h1>
-  <div class="actions"><a class="btn" href="/admin/avisos/nuevo">Nuevo aviso</a></div>
+  <div class="actions"><a class="btn" href="/admin/avisos/nuevo">@icon('plus') Nuevo aviso</a></div>
 </div>
 
 <nav class="tabs" aria-label="Avisos">
@@ -26,7 +26,7 @@
           <td>{{ $b->audience }}<small>{{ $b->total }} {{ $b->total === 1 ? 'cuenta' : 'cuentas' }}</small></td>
           <td><span class="tag tag--{{ ['draft' => 'pending', 'sending' => 'trial', 'done' => 'ok'][$b->status] ?? '' }}">{{ $b->statusLabel() }}</span>@if ($b->status !== 'draft')<small>{{ $b->sent }} de {{ $b->total }}{{ $b->failed ? ' · '.$b->failed.' con error' : '' }}</small>@endif</td>
           <td>{{ $b->author?->displayName() ?? '—' }}</td>
-          <td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="/admin/avisos/{{ $b->id }}">{{ $b->status === 'draft' ? 'Revisar' : 'Ver' }}</a></td>
+          <td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="/admin/avisos/{{ $b->id }}">@icon('eye') {{ $b->status === 'draft' ? 'Revisar' : 'Ver' }}</a></td>
         </tr>
       @empty
         <tr><td colspan="6" class="muted">Todavía no has enviado ningún aviso.</td></tr>
@@ -40,8 +40,8 @@
   <input type="hidden" name="tab" value="emails">
   <input type="search" name="q" value="{{ $q }}" placeholder="Email o asunto…">
   <div class="filters__end">
-    @if ($q !== '')<a class="btn btn--ghost" href="/admin/avisos?tab=emails">Quitar filtros</a>@endif
-    <button class="btn" type="submit">Buscar</button>
+    @if ($q !== '')<a class="btn btn--ghost" href="/admin/avisos?tab=emails">@icon('x') Quitar filtros</a>@endif
+    <button class="btn" type="submit">@icon('search') Buscar</button>
   </div>
 </form>
 <section class="card crud">

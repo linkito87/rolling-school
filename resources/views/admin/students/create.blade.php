@@ -124,7 +124,7 @@ $cobro = old('cobro', 'tarjeta');
         <div class="alta__sum-total"><dt>Primer pago</dt><dd data-sum-out="total">—</dd></div>
       </dl>
       <p class="alta__sum-note" data-sum-out="next"></p>
-      <button class="btn btn--lg btn--block" type="submit">Dar de alta</button>
+      <button class="btn btn--lg btn--block" type="submit">@icon('plus') Dar de alta</button>
       <p class="alta__sum-note" data-sum-out="after"></p>
     </div>
   </aside>

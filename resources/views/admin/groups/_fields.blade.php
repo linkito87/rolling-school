@@ -14,5 +14,5 @@
     <label class="field"><span>Sala / pista <small>opcional</small></span><input type="text" name="location" value="{{ old('location', $group->location) }}" maxlength="80"></label>
   </div>
   @if ($monitors->isEmpty())<p class="small muted">Para asignar monitores, añádelos primero en <a href="/admin/equipo">Equipo</a>.</p>@endif
-  <div class="sf__save"><button class="btn btn--sm" type="submit">{{ $group->exists ? 'Guardar clase' : 'Crear clase' }}</button></div>
+  <div class="sf__save"><button class="btn btn--sm" type="submit">@icon('check') Guardar clase</button></div>
 </form>

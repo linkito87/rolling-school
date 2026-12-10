@@ -5,7 +5,7 @@
 
 <form class="filters" method="get" action="/admin/buscar">
   <input type="search" name="q" value="{{ $q }}" placeholder="Nombre, email, teléfono, documento o nº de recibo…" autofocus>
-  <div class="filters__end"><button class="btn" type="submit">Buscar</button></div>
+  <div class="filters__end"><button class="btn" type="submit">@icon('search') Buscar</button></div>
 </form>
 
 @if (mb_strlen($q) < 2)
@@ -20,7 +20,7 @@
       <div class="tablewrap"><table class="table">
         <tbody>
           @foreach ($g['items'] as $r)
-            <tr><td class="t-name"><a href="{{ $r['url'] }}"><strong>{{ $r['title'] }}</strong></a><small>{{ $r['sub'] }}</small></td><td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="{{ $r['url'] }}">Abrir</a></td></tr>
+            <tr><td class="t-name"><a href="{{ $r['url'] }}"><strong>{{ $r['title'] }}</strong></a><small>{{ $r['sub'] }}</small></td><td class="t-right crud__act"><a class="btn btn--sm btn--ghost" href="{{ $r['url'] }}">@icon('eye') Abrir</a></td></tr>
           @endforeach
         </tbody>
       </table></div>

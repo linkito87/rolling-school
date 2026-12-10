@@ -43,7 +43,7 @@ class DiscountPauseTest extends TestCase
 
     public function test_discount_types_are_managed_in_fees_page(): void
     {
-        $this->actingAs($this->admin)->get('/admin/ajustes')->assertOk()->assertSee('Descuentos')->assertSee('+ Añadir descuento')->assertSee('+ Añadir nivel');
+        $this->actingAs($this->admin)->get('/admin/ajustes')->assertOk()->assertSee('Descuentos')->assertSee('Añadir descuento')->assertSee('Añadir nivel');
         $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Hermanos', 'type' => 'percent', 'value' => 10])
             ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Hermanos (−10 %)'));
         $d = Discount::firstOrFail();

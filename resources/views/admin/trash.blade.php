@@ -25,7 +25,7 @@
             <td>{{ $r['detail'] ?: '—' }}</td>
             <td class="t-nowrap">{{ fmt_date($r['when'], true) }}</td>
             <td class="t-right crud__act">
-              <form method="post" action="/admin/papelera/{{ $type }}/{{ $r['id'] }}/restaurar" data-confirm-title="¿{{ $type === 'pagos' ? 'Reabrir este pago' : 'Recuperar «'.$r['name'].'»' }}?" data-confirm="{{ $r['confirm'] }}" data-confirm-ok="{{ $type === 'pagos' ? 'Reabrir' : 'Recuperar' }}" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">{{ $type === 'pagos' ? 'Reabrir' : 'Recuperar' }}</button></form>
+              <form method="post" action="/admin/papelera/{{ $type }}/{{ $r['id'] }}/restaurar" data-confirm-title="¿{{ $type === 'pagos' ? 'Reabrir este pago' : 'Recuperar «'.$r['name'].'»' }}?" data-confirm="{{ $r['confirm'] }}" data-confirm-ok="{{ $type === 'pagos' ? 'Reabrir' : 'Recuperar' }}" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">@icon('undo') {{ $type === 'pagos' ? 'Reabrir' : 'Recuperar' }}</button></form>
             </td>
           </tr>
         @endforeach

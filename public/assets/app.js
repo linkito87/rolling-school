@@ -139,16 +139,26 @@
     });
   });
 
+  // Un diálogo que debe abrirse al cargar (enlace directo o formulario devuelto con errores).
+  $$('dialog[data-autoopen]').forEach(function (d) {
+    if (!d.showModal || d.open) { return; }
+    d.showModal();
+    var first = d.querySelector('select, input:not([type=hidden]):not([type=radio]):not([type=checkbox]):not([disabled])'); if (first) { first.focus(); }
+  });
+
   /* ---------- Copiar al portapapeles ---------- */
   $$('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var label = b.textContent;
-      var done = function () { b.textContent = 'Copiado'; setTimeout(function () { b.textContent = label; }, 1600); };
+      // Solo se cambia el texto (el último nodo de texto), para no llevarse el icono del botón.
+      var node = b.lastChild && b.lastChild.nodeType === 3 ? b.lastChild : b.appendChild(document.createTextNode(''));
+      var label = node.nodeValue;
+      var say = function (t) { node.nodeValue = ' ' + t; };
+      var done = function () { say('Copiado'); setTimeout(function () { node.nodeValue = label; }, 1600); };
       var text = b.getAttribute('data-copy');
       var legacy = function () {
         var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
         document.body.appendChild(t); t.select();
-        try { document.execCommand('copy'); done(); } catch (e) { b.textContent = 'No se ha podido copiar'; }
+        try { document.execCommand('copy'); done(); } catch (e) { say('No se ha podido copiar'); }
         t.remove();
       };
       if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, legacy); } else { legacy(); }

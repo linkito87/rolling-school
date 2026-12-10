@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\PaymentItem;
+use App\Services\AttendanceStats;
 use App\Services\Billing;
 use App\Support\Xlsx;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -96,6 +97,14 @@ class ReportController extends Controller
             'totals' => ['collected' => $collected, 'refunded' => $refunded, 'net' => $collected - $refunded, 'count' => $payments->count(),
                 'numbered' => $payments->whereNotNull('number')->count()],
         ]);
+    }
+
+    /** Asistencia por clase y alumnos que faltan o han dejado de venir. */
+    public function attendance(Request $request)
+    {
+        $weeks = in_array((int) $request->query('semanas'), [4, 8, 12], true) ? (int) $request->query('semanas') : 8;
+
+        return view('admin.attendance', ['title' => 'Asistencia', 'weeks' => $weeks] + AttendanceStats::build($weeks));
     }
 
     private function excel($payments, $refunds, Carbon $from, Carbon $to)

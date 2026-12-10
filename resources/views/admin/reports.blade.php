@@ -19,6 +19,8 @@ $tooMany = $totals['numbered'] > \App\Http\Controllers\Admin\ReportController::P
   </div>
 </div>
 
+@include('admin.partials.report-tabs')
+
 <form class="filters" method="get">
   <select name="anio" data-autosubmit aria-label="Año">@foreach ($years as $y)<option value="{{ $y }}" @selected($y === $year)>{{ $y }}</option>@endforeach</select>
   <select name="periodo" data-autosubmit aria-label="Periodo">

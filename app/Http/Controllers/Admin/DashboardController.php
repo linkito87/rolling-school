@@ -12,6 +12,7 @@ use App\Models\Subscription;
 use App\Services\Alerts;
 use App\Services\Billing;
 use App\Services\Finance;
+use App\Services\Trends;
 use Illuminate\Support\Carbon;
 
 class DashboardController extends Controller
@@ -46,6 +47,7 @@ class DashboardController extends Controller
             'shown' => $shown,
             'forecast' => Finance::forecastMonth(today()->addMonthNoOverflow()),
             'season' => Finance::season(),
+            'trend' => Trends::joinsAndLeaves(), 'occupancy' => Trends::occupancy(),
         ]);
     }
 

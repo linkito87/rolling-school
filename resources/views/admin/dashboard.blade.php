@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+@extends('layouts.admin', ['scripts' => ['charts.js']])
 
 @section('content')
 <div class="adm__head">
@@ -57,6 +57,30 @@
     </dl>
   </div>
 </section>
+
+<div class="adm__grid">
+  <section class="card" aria-labelledby="tendencia">
+    <div class="sf__cardhead"><h2 class="h3" id="tendencia">Altas y bajas por mes</h2><span class="muted small">Últimos 12 meses</span></div>
+    @include('admin.partials.chart-joins')
+  </section>
+  <section class="card" aria-labelledby="ocupacion">
+    <div class="sf__cardhead"><h2 class="h3" id="ocupacion">Ocupación de las clases</h2><a class="small" href="/admin/informes/asistencia">Ver asistencia</a></div>
+    @if (! $occupancy)
+      <p class="muted">Todavía no hay clases.</p>
+    @else
+      <ul class="meters">
+        @foreach ($occupancy as $o)
+          @php $state = $o['n'] > $o['cap'] ? 'over' : ($o['n'] === $o['cap'] && $o['cap'] ? 'full' : 'ok'); @endphp
+          <li class="meters__row is-{{ $state }}">
+            <a class="meters__name" href="/admin/clases/{{ $o['id'] }}"><strong>{{ $o['label'] }}</strong><small>{{ $o['detail'] }}</small></a>
+            <span class="meters__bar" role="img" aria-label="{{ $o['n'] }} de {{ $o['cap'] }} plazas"><i style="width: {{ min(100, $o['pct']) }}%"></i></span>
+            <span class="meters__fig"><small>{{ $state === 'over' ? ($o['n'] - $o['cap']).' de más' : ($state === 'full' ? 'Completa' : ($o['cap'] - $o['n']).' libres') }}{{ $o['waiting'] ? ' · '.$o['waiting'].' en espera' : '' }}</small> <strong>{{ $o['n'] }}/{{ $o['cap'] }}</strong></span>
+          </li>
+        @endforeach
+      </ul>
+    @endif
+  </section>
+</div>
 
 <div class="adm__grid">
   <div>

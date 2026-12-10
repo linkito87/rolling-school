@@ -108,6 +108,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/alumnos/{student}/prueba', [Admin\StudentController::class, 'trial'])->whereNumber('student');
     Route::post('/alumnos/{student}/grupos', [Admin\StudentController::class, 'groups'])->whereNumber('student');
     Route::post('/alumnos/{student}/suscripcion', [Admin\StudentController::class, 'subscription'])->whereNumber('student');
+    Route::post('/alumnos/{student}/pausa', [Admin\StudentController::class, 'pause'])->whereNumber('student');
+    Route::post('/alumnos/{student}/reanudar', [Admin\StudentController::class, 'resume'])->whereNumber('student');
     Route::post('/alumnos/{student}/baja', [Admin\StudentController::class, 'cancel'])->whereNumber('student');
     Route::post('/alumnos/{student}/eliminar', [Admin\StudentController::class, 'destroy'])->whereNumber('student');
     Route::post('/titulares/{user}/enlace', [Admin\UserController::class, 'sendLink'])->whereNumber('user')->middleware('throttle:10,1');
@@ -156,6 +158,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
     Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);
     Route::post('/ajustes/condiciones', [Admin\SettingsController::class, 'terms']);
+    Route::post('/ajustes/descuentos', [Admin\SettingsController::class, 'saveDiscount']);
+    Route::post('/ajustes/descuentos/{discount}', [Admin\SettingsController::class, 'saveDiscount'])->whereNumber('discount');
+    Route::post('/ajustes/descuentos/{discount}/eliminar', [Admin\SettingsController::class, 'destroyDiscount'])->whereNumber('discount');
     Route::post('/ajustes/niveles/{level}/eliminar', [Admin\SettingsController::class, 'destroyLevel'])->whereNumber('level');
 
     Route::get('/cuotas', [Admin\FeeController::class, 'index']);

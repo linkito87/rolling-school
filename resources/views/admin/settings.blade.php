@@ -32,10 +32,9 @@
   </form>
 </section>
 
-<div class="adm__grid">
-  <section class="card">
-    <h2 class="h3">Tarifas</h2>
-    <p class="small muted">Importe de cada periodo. Se aplican a las nuevas inscripciones; los alumnos actuales mantienen su cuota (puedes cambiarla en su ficha). Matrícula: {{ money(config('school.enrollment_fee_cents')) }}.</p>
+<section class="card">
+  <h2 class="h3">Tarifas</h2>
+    <p class="small muted">Importe de cada periodo. Se aplican a las nuevas inscripciones; los alumnos actuales mantienen su cuota (puedes cambiarla en su ficha). Los descuentos se restan de esta tarifa. Matrícula: {{ money(config('school.enrollment_fee_cents')) }}.</p>
     <form method="post" action="/admin/ajustes/tarifas">
       @csrf
       @foreach (config('school.modalities') as $mk => $mv)
@@ -56,24 +55,115 @@
       <button class="btn btn--sm mt-s" type="submit">Guardar tarifas</button>
     </form>
   </section>
-  <section class="card">
-    <h2 class="h3">Niveles</h2>
-    <form method="post" action="/admin/ajustes/niveles">
-      @csrf
-      @foreach ($levels as $l)
-        <div class="row" style="margin-bottom:.4rem">
-          <input type="number" name="levels[{{ $l->id }}][position]" value="{{ $l->position }}" style="width:64px;flex:none" aria-label="Orden">
-          <input type="text" name="levels[{{ $l->id }}][name]" value="{{ $l->name }}" style="flex:1" aria-label="Nombre">
-          <button class="link link--danger" type="submit" form="del-level-{{ $l->id }}">Eliminar</button>
-        </div>
-      @endforeach
-      <label class="field mt-s"><span>Nuevo nivel</span><input type="text" name="new" maxlength="60" placeholder="p. ej. Competición"></label>
-      <button class="btn btn--sm" type="submit">Guardar niveles</button>
-    </form>
-    @foreach ($levels as $l)
-      <form method="post" action="/admin/ajustes/niveles/{{ $l->id }}/eliminar" id="del-level-{{ $l->id }}" hidden
-        data-confirm-title="¿Eliminar el nivel «{{ $l->name }}»?" data-confirm="Los alumnos y clases con este nivel lo conservan en su historial, pero no se podrá elegir para nuevas altas." data-confirm-ok="Eliminar nivel">@csrf</form>
-    @endforeach
-  </section>
+
+<div class="adm__grid adm__grid--half">
+<section class="card crud">
+  <div class="crud__head">
+    <div><h2 class="h3">Descuentos <span class="tag">{{ $discounts->count() }}</span></h2><p class="small muted">Tipos de descuento sobre la cuota. No se aplican solos: se ponen en la ficha de cada alumno o marcando varios en Alumnos.</p></div>
+    <button type="button" class="btn btn--sm" data-dialog="dlg-add-discount">+ Añadir descuento</button>
+  </div>
+  <div class="tablewrap"><table class="table">
+    <thead><tr><th>Nombre</th><th>Descuento</th><th>Alumnos</th><th></th></tr></thead>
+    <tbody>
+      @forelse ($discounts as $d)
+        <tr>
+          <td><strong>{{ $d->name }}</strong></td>
+          <td>{{ $d->valueLabel() }}</td>
+          <td>@if ($d->subscriptions_count)<a href="/admin/alumnos?descuento={{ $d->id }}">{{ $d->subscriptions_count }} {{ $d->subscriptions_count === 1 ? 'alumno' : 'alumnos' }}</a>@else<span class="muted">Ninguno</span>@endif</td>
+          <td class="t-right crud__act">
+            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">Editar</button>
+            <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar" data-confirm-title="¿Eliminar el descuento «{{ $d->name }}»?" data-confirm="{{ $d->subscriptions_count ? ($d->subscriptions_count === 1 ? 'El alumno que lo tiene conserva' : 'Los '.$d->subscriptions_count.' alumnos que lo tienen conservan').' su cuota rebajada hasta que se la cambies. ' : '' }}Ya no se podrá elegir para nadie más." data-confirm-ok="Eliminar descuento">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
+          </td>
+        </tr>
+      @empty
+        <tr><td colspan="4" class="muted">Todavía no hay descuentos. Crea, por ejemplo, «Hermanos» con un 10 %.</td></tr>
+      @endforelse
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card crud">
+  <div class="crud__head">
+    <div><h2 class="h3">Niveles <span class="tag">{{ $levels->count() }}</span></h2><p class="small muted">Se eligen en cada alumno y en cada clase. El orden es el de las listas.</p></div>
+    <button type="button" class="btn btn--sm" data-dialog="dlg-add-level">+ Añadir nivel</button>
+  </div>
+  <div class="tablewrap"><table class="table">
+    <thead><tr><th>Orden</th><th>Nombre</th><th>Alumnos</th><th>Clases</th><th></th></tr></thead>
+    <tbody>
+      @forelse ($levels as $l)
+        <tr>
+          <td class="muted">{{ $l->position }}</td>
+          <td><strong>{{ $l->name }}</strong></td>
+          <td>@if ($levelStudents[$l->id] ?? 0)<a href="/admin/alumnos?nivel={{ $l->id }}">{{ $levelStudents[$l->id] }}</a>@else<span class="muted">0</span>@endif</td>
+          <td>@if ($levelGroups[$l->id] ?? 0){{ $levelGroups[$l->id] }}@else<span class="muted">0</span>@endif</td>
+          <td class="t-right crud__act">
+            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-level-{{ $l->id }}">Editar</button>
+            <form method="post" action="/admin/ajustes/niveles/{{ $l->id }}/eliminar" data-confirm-title="¿Eliminar el nivel «{{ $l->name }}»?" data-confirm="Los alumnos y clases con este nivel lo conservan en su historial, pero no se podrá elegir para nuevas altas." data-confirm-ok="Eliminar nivel">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
+          </td>
+        </tr>
+      @empty
+        <tr><td colspan="5" class="muted">Todavía no hay niveles.</td></tr>
+      @endforelse
+    </tbody>
+  </table></div>
+</section>
 </div>
+
+@foreach (collect([null])->concat($discounts) as $d)
+<dialog class="sheet sheet--sm" id="{{ $d ? 'dlg-discount-'.$d->id : 'dlg-add-discount' }}" aria-labelledby="disc-{{ $d?->id ?? 'new' }}-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">Descuentos</p><h2 class="h3" id="disc-{{ $d?->id ?? 'new' }}-title">{{ $d ? 'Editar «'.$d->name.'»' : 'Añadir descuento' }}</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/ajustes/descuentos{{ $d ? '/'.$d->id : '' }}">
+    @csrf
+    <label class="field"><span>Nombre <small>como lo verá la familia en su recibo</small></span><input type="text" name="name" maxlength="60" value="{{ $d?->name }}" placeholder="p. ej. Hermanos" required></label>
+    <div class="sf__grid">
+      <label class="field"><span>Tipo</span><select name="type"><option value="percent" @selected(! $d || $d->percent !== null)>Porcentaje (%)</option><option value="amount" @selected($d && $d->percent === null)>Importe fijo (€)</option></select></label>
+      <label class="field"><span>Cuánto se descuenta</span><input type="number" name="value" step="0.01" min="0.01" max="1000" value="{{ $d ? ($d->percent !== null ? $d->percent : number_format($d->amount_cents / 100, 2, '.', '')) : '' }}" placeholder="10" required></label>
+    </div>
+    <p class="small muted">{{ $d ? 'Las cuotas de quienes ya lo tienen no cambian; el valor nuevo vale para quien lo reciba a partir de ahora.' : 'Después aplícalo desde la ficha del alumno (Cuota y pagos) o marcando varios en Alumnos.' }}</p>
+    <div class="sheet__actions mt-s">
+      <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
+      <button class="btn" type="submit">{{ $d ? 'Guardar' : 'Añadir descuento' }}</button>
+    </div>
+  </form>
+</dialog>
+@endforeach
+
+<dialog class="sheet sheet--sm" id="dlg-add-level" aria-labelledby="level-new-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">Niveles</p><h2 class="h3" id="level-new-title">Añadir nivel</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/ajustes/niveles">
+    @csrf
+    <label class="field"><span>Nombre</span><input type="text" name="new" maxlength="60" placeholder="p. ej. Competición" required></label>
+    <p class="small muted">Se añade al final de la lista. Luego puedes cambiarle el orden.</p>
+    <div class="sheet__actions mt-s">
+      <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
+      <button class="btn" type="submit">Añadir nivel</button>
+    </div>
+  </form>
+</dialog>
+@foreach ($levels as $l)
+<dialog class="sheet sheet--sm" id="dlg-level-{{ $l->id }}" aria-labelledby="level-{{ $l->id }}-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">Niveles</p><h2 class="h3" id="level-{{ $l->id }}-title">Editar «{{ $l->name }}»</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/ajustes/niveles">
+    @csrf
+    <div class="sf__grid">
+      <label class="field"><span>Nombre</span><input type="text" name="levels[{{ $l->id }}][name]" maxlength="60" value="{{ $l->name }}" required></label>
+      <label class="field"><span>Orden <small>el menor va primero</small></span><input type="number" name="levels[{{ $l->id }}][position]" value="{{ $l->position }}" min="0" max="999"></label>
+    </div>
+    <p class="small muted">El nombre cambia en todos los alumnos y clases que lo tienen.</p>
+    <div class="sheet__actions mt-s">
+      <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
+      <button class="btn" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+@endforeach
 @endsection

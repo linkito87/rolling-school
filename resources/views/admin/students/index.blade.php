@@ -27,6 +27,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
 <form class="filters" method="get">
   @if (request('orden'))<input type="hidden" name="orden" value="{{ $sort }}"><input type="hidden" name="dir" value="{{ $dir }}">@endif
   @if (request('nacimiento'))<input type="hidden" name="nacimiento" value="{{ request('nacimiento') }}">@endif
+  @if (request('motivo'))<input type="hidden" name="motivo" value="{{ request('motivo') }}">@endif
   <input type="search" name="q" value="{{ request('q') }}" placeholder="Nombre, email, teléfono o documento…">
   <select name="estado" data-autosubmit>
     <option value="">Todos los estados</option>
@@ -76,6 +77,13 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
     <option value="no" @selected(request('tarjeta') === 'no')>Sin tarjeta</option>
     <option value="caduca" @selected(request('tarjeta') === 'caduca')>Caduca pronto</option>
   </select>
+  @if ($discounts->isNotEmpty())
+  <select name="descuento" data-autosubmit aria-label="Descuento">
+    <option value="">Descuento</option>
+    <option value="si" @selected(request('descuento') === 'si')>Con descuento</option>
+    @foreach ($discounts as $d)<option value="{{ $d->id }}" @selected(request('descuento') == $d->id)>{{ $d->label() }}</option>@endforeach
+  </select>
+  @endif
   <label class="filters__date">Alta desde <input type="date" name="desde" value="{{ request('desde') }}" data-autosubmit></label>
   <div class="filters__end">
     @if (count(request()->except('page')))<a class="btn btn--ghost" href="/admin/alumnos">Quitar filtros</a>@endif
@@ -115,8 +123,8 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
               <td class="t-mail"><a href="/admin/alumnos/{{ $s->id }}?tab=acceso" title="{{ $s->guardian->email }}">{{ $s->guardian->email }}</a><small>{{ $s->guardian->phone }}@unless ($s->guardian->hasCard() || $s->status === 'cancelled'){{ $s->guardian->phone ? ' · ' : '' }}Sin tarjeta @endunless</small></td>
               <td class="t-nowrap">{{ ucfirst(str_replace('Patinaje ', '', modality_label($s->modality))) }}<small>{{ $s->level?->name ?? 'Sin nivel' }}</small></td>
               <td class="t-nowrap">@if ($s->groups->isEmpty())<span class="muted">—</span>@else{{ $s->groups->sortBy('weekday')->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }}@endif</td>
-              <td><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span>@if ($sub && in_array($sub->status, ['past_due', 'paused'], true))<small><span class="tag tag--{{ $sub->status }} tag--xs">{{ $sub->statusLabel() }}</span></small>@elseif ($sub?->ends_on && $s->status !== 'cancelled')<small>Baja el {{ fmt_date($sub->ends_on) }}</small>@endif</td>
-              <td class="num">@if ($sub && $s->status !== 'cancelled'){{ money($sub->amount_cents) }}<small>{{ $sub->weekly }}/sem · {{ config('school.period_labels')[$sub->period] ?? $sub->period }}</small>@else<span class="muted">—</span>@endif</td>
+              <td><span class="tag tag--{{ $s->status }}">{{ $s->statusLabel() }}</span>@if ($sub && in_array($sub->status, ['past_due', 'paused'], true))<small><span class="tag tag--{{ $sub->status }} tag--xs">{{ $sub->statusLabel() }}</span></small>@elseif ($sub?->ends_on && $s->status !== 'cancelled')<small>Baja el {{ fmt_date($sub->ends_on) }}</small>@elseif ($s->status === 'cancelled' && $s->cancel_reason)<small>{{ \App\Models\Student::LEAVE_REASONS[$s->cancel_reason] ?? '' }}</small>@endif</td>
+              <td class="num">@if ($sub && $s->status !== 'cancelled'){{ money($sub->amount_cents) }}<small>{{ $sub->weekly }}/sem · {{ config('school.period_labels')[$sub->period] ?? $sub->period }}@if ($sub->discount_id && $sub->discount) · <span title="{{ $sub->discount->name }}">{{ $sub->discount->valueLabel() }}</span>@endif</small>@else<span class="muted">—</span>@endif</td>
             </tr>
           @empty
             <tr><td colspan="7" class="muted">No hay alumnos con estos filtros.</td></tr>
@@ -136,6 +144,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
     <div class="bulkbar__act">
       <button type="button" class="btn btn--sm" data-dialog="dlg-bulk-clase">Asignar clase y nivel</button>
       <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-etiqueta">Etiqueta</button>
+      <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-descuento">Descuento</button>
       <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-bulk-tarjeta">Pedir tarjeta</button>
       <button type="submit" class="btn btn--sm btn--ghost" name="action" value="aviso" formnovalidate>Escribir aviso</button>
     </div>
@@ -171,6 +180,27 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
       <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
       <button class="btn" type="submit" name="action" value="etiqueta">Aplicar</button>
     </div>
+  </dialog>
+
+  <dialog class="sheet sheet--sm" id="dlg-bulk-descuento" aria-labelledby="bulk-disc-title">
+    <header class="sheet__head">
+      <div><p class="sheet__eyebrow"><span data-bulk-count>0</span> <span data-bulk-noun>alumnos marcados</span></p><h2 class="h3" id="bulk-disc-title">Descuento en la cuota</h2></div>
+      <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+    </header>
+    @if ($discounts->isEmpty())
+      <p>Todavía no hay ningún tipo de descuento. Créalo primero en <a href="/admin/ajustes">Tarifas y condiciones</a> (por ejemplo, «Hermanos» con un 10 %).</p>
+      <div class="sheet__actions mt-s"><button type="button" class="btn" data-close>Entendido</button></div>
+    @else
+      <label class="field"><span>Descuento</span>
+        <select name="discount_id"><option value="">Quitar el que tengan</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($loop->first)>{{ $d->label() }}</option>@endforeach</select></label>
+      <label class="field"><span>Hasta <small>opcional; después vuelve a la tarifa normal</small></span><input type="date" name="discount_until" min="{{ today()->toDateString() }}"></label>
+      <p class="small muted">Se resta de la tarifa de cada uno y vale desde su próxima cuota; lo ya cobrado no cambia. Los que están de baja se quedan igual.</p>
+      <p class="small muted">No se envía ningún email.</p>
+      <div class="sheet__actions mt-s">
+        <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+        <button class="btn" type="submit" name="action" value="descuento">Aplicar</button>
+      </div>
+    @endif
   </dialog>
 
   <dialog class="sheet sheet--sm" id="dlg-bulk-tarjeta" aria-labelledby="bulk-card-title">

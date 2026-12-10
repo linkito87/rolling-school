@@ -16,7 +16,8 @@ class Student extends Model
 
     protected $fillable = ['guardian_id', 'is_self', 'first_name', 'last_name', 'birthdate', 'email', 'phone', 'modality',
         'level_id', 'status', 'trial_session_id', 'notes', 'health_notes', 'image_consent',
-        'document_type', 'document_number', 'gender', 'enrolled_on', 'contact_first_name', 'contact_last_name', 'contact_phone', 'tags', 'external_ref'];
+        'document_type', 'document_number', 'gender', 'enrolled_on', 'contact_first_name', 'contact_last_name', 'contact_phone', 'tags', 'external_ref',
+        'cancel_reason', 'cancel_note', 'cancelled_on'];
 
     public const DOCUMENTS = ['dni' => 'DNI', 'nie' => 'NIE', 'pasaporte' => 'Pasaporte', 'otro' => 'Otro'];
 
@@ -26,9 +27,16 @@ class Student extends Model
         'pending_payment' => 'Pendiente de pago', 'trial' => 'Clase de prueba', 'active' => 'Activo', 'cancelled' => 'De baja',
     ];
 
+    /** Motivos de baja (para saber por qué se van). */
+    public const LEAVE_REASONS = [
+        'horario' => 'No le encajan los horarios', 'precio' => 'Precio', 'mudanza' => 'Cambio de domicilio', 'salud' => 'Lesión o salud',
+        'interes' => 'Ha perdido el interés', 'otra_escuela' => 'Se va a otra escuela', 'temporada' => 'Fin de temporada',
+        'impago' => 'Impago', 'otro' => 'Otro motivo',
+    ];
+
     protected function casts(): array
     {
-        return ['birthdate' => 'date', 'enrolled_on' => 'date', 'is_self' => 'boolean', 'image_consent' => 'boolean', 'tags' => 'array'];
+        return ['cancelled_on' => 'date', 'birthdate' => 'date', 'enrolled_on' => 'date', 'is_self' => 'boolean', 'image_consent' => 'boolean', 'tags' => 'array'];
     }
 
     /** Persona de contacto (nombre y apellidos), si la hay. */
@@ -82,6 +90,26 @@ class Student extends Model
         return $this->hasMany(Attendance::class)->latest('checked_at');
     }
 
+    public function leaveReason(): ?string
+    {
+        if (! $this->cancel_reason && ! $this->cancel_note) {
+            return null;
+        }
+
+        return trim((self::LEAVE_REASONS[$this->cancel_reason] ?? '').($this->cancel_note ? ': '.$this->cancel_note : ''), ': ');
+    }
+
+    /** Con la cuota en pausa no viene a clase: desde que acaba lo que tiene pagado hasta el mes en que vuelve. */
+    public function isPausedOn(Carbon $date): bool
+    {
+        $sub = $this->subscription;
+        if (! $sub || $sub->status !== 'paused') {
+            return false;
+        }
+
+        return (! $sub->current_period_end || $date->gt($sub->current_period_end)) && (! $sub->paused_until || $date->lt($sub->paused_until));
+    }
+
     public function fullName(): string
     {
         return trim($this->first_name.' '.$this->last_name);
@@ -127,6 +155,9 @@ class Student extends Model
         if ($this->status === 'active') {
             foreach ($this->groups()->with('level')->where('active', true)->get() as $group) {
                 foreach ($group->datesBetween($from, $to) as $date) {
+                    if ($this->isPausedOn($date)) {
+                        continue;
+                    }
                     $session = ClassSession::findFor($group->id, $date);
                     $out[] = ['group' => $group, 'date' => $date, 'session' => $session, 'kind' => 'regular',
                         'absence' => $session ? $this->absences()->where('class_session_id', $session->id)->first() : null];

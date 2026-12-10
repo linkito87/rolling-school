@@ -91,7 +91,8 @@ class Billing
             }
             $item->update([
                 'amount_cents' => Proration::amount($sub->amount_cents, $sub->months(), $today),
-                'description' => 'Cuota '.$item->student->first_name.' · '.Proration::label($today, $sub->months()),
+                'description' => 'Cuota '.$item->student->first_name.' · '.Proration::label($today, $sub->months())
+                    .($sub->discount_id && $sub->discount ? ' · '.$sub->discount->label() : ''),
                 'period_start' => $today->toDateString(),
                 'period_end' => Proration::blockEnd($today, $sub->months())->toDateString(),
             ]);
@@ -315,6 +316,17 @@ class Billing
         Subscription::whereNotNull('ends_on')->whereDate('ends_on', '<', $today)->where('status', '!=', 'cancelled')
             ->with('student')->get()->each(fn (Subscription $s) => $this->cancel($s->student));
 
+        // Pausas que terminan: vuelven a estar activas y se cobran en su día.
+        Subscription::where('status', 'paused')->whereNotNull('paused_until')->whereDate('paused_until', '<=', $today)->whereHas('student')
+            ->with('student')->get()->each(fn (Subscription $s) => $this->resume($s->student, true));
+
+        // Descuentos con fecha de fin: la cuota vuelve a la tarifa.
+        Subscription::whereNotNull('discount_id')->whereNotNull('discount_until')->whereDate('discount_until', '<', $today)->whereHas('student')
+            ->with('student')->get()->each(function (Subscription $s) {
+                $s->setDiscount(null);
+                Audit::student($s->student, 'student.discount', 'Fin del descuento: vuelve a '.money($s->amount_cents));
+            });
+
         $due = Subscription::whereIn('status', ['active'])->whereNotNull('next_charge_on')->whereHas('student')
             ->whereDate('next_charge_on', '<=', $today)->with('student')->get()
             ->filter(fn (Subscription $s) => $s->student && $s->student->status !== 'cancelled');
@@ -335,7 +347,7 @@ class Billing
                     $label = $sub->months() === 1 ? fmt_month($start) : fmt_month($start).' – '.fmt_month($end);
                     $payment->items()->create([
                         'student_id' => $sub->student_id, 'kind' => 'period', 'amount_cents' => $sub->amount_cents,
-                        'description' => 'Cuota '.$sub->student->first_name.' · '.$label,
+                        'description' => 'Cuota '.$sub->student->first_name.' · '.$label.($sub->discount_id && $sub->discount ? ' · '.$sub->discount->label() : ''),
                         'period_start' => $start->toDateString(), 'period_end' => $end->toDateString(),
                     ]);
                     $sub->update([
@@ -419,11 +431,34 @@ class Billing
 
     /* ---------------- Bajas ---------------- */
 
-    public function cancel(Student $student): void
+    public function cancel(Student $student, ?string $reason = null, ?string $note = null): void
     {
-        $student->update(['status' => 'cancelled']);
-        $student->subscription?->update(['status' => 'cancelled', 'next_charge_on' => null]);
+        $student->update(['status' => 'cancelled', 'cancelled_on' => today(),
+            'cancel_reason' => $reason ?? $student->cancel_reason, 'cancel_note' => $note ?? $student->cancel_note]);
+        $student->subscription?->update(['status' => 'cancelled', 'next_charge_on' => null, 'paused_until' => null]);
         $student->groups()->detach();
+        Audit::student($student, 'student.cancel', $student->leaveReason());
+    }
+
+    /* ---------------- Pausas ---------------- */
+
+    /** Deja la cuota en pausa hasta el mes indicado: no se cobra y conserva su plaza. */
+    public function pause(Student $student, Carbon $returnMonth, ?string $reason = null): void
+    {
+        $from = $returnMonth->copy()->startOfMonth();
+        $student->subscription->update([
+            'status' => 'paused', 'paused_until' => $from, 'pause_reason' => $reason ? mb_substr($reason, 0, 190) : null,
+            'next_charge_on' => $from->copy()->day(config('school.billing_day')),
+        ]);
+        Audit::student($student, 'student.pause', 'Hasta '.fmt_month($from).($reason ? ' · '.$reason : ''));
+    }
+
+    public function resume(Student $student, bool $auto = false): void
+    {
+        $sub = $student->subscription;
+        $next = $auto && $sub->next_charge_on ? $sub->next_charge_on : Alerts::nextBillingDay();
+        $sub->update(['status' => 'active', 'paused_until' => null, 'pause_reason' => null, 'next_charge_on' => $next]);
+        Audit::student($student, 'student.resume', $auto ? 'Fin de la pausa' : null);
     }
 
     /* ---------------- Recibos y avisos ---------------- */

@@ -8,6 +8,11 @@ $tabs = ['clases' => 'Clases', 'pagos' => 'Cuota y pagos', 'datos' => 'Datos', '
 $tab = array_key_exists((string) request('tab'), $tabs) ? request('tab') : 'clases';
 $open = $payments->filter(fn ($p) => $p->isOpen());
 $termsV = \App\Support\Terms::version();
+$disc = $sub?->discount_id ? $sub->discount : null;
+$paused = $sub?->isPaused();
+// Primer mes sin pagar: pausar es saltarse, como mínimo, ese.
+$unpaid = $sub?->current_period_end?->isFuture() ? $sub->current_period_end->copy()->addDay()->startOfMonth() : today()->startOfMonth()->addMonth();
+$months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
 @endphp
 
 @section('content')
@@ -36,8 +41,8 @@ $termsV = \App\Support\Terms::version();
 </header>
 
 <dl class="sf__facts">
-  <div><dt>Cuota</dt><dd>@if ($sub){{ money($sub->amount_cents) }} <small>{{ $sub->planLabel() }}</small>@else — @endif</dd></div>
-  <div><dt>Próximo cobro</dt><dd>@if ($sub?->next_charge_on){{ fmt_date($sub->next_charge_on) }} <small>{{ \App\Models\Subscription::MODES[$sub->billing_mode] ?? '' }}</small>@elseif ($sub?->ends_on) Baja el {{ fmt_date($sub->ends_on) }} @else — @endif</dd></div>
+  <div><dt>Cuota</dt><dd>@if ($sub){{ money($sub->amount_cents) }} <small>{{ $sub->planLabel() }}@if ($disc) · {{ $disc->label() }}@endif</small>@else — @endif</dd></div>
+  <div><dt>Próximo cobro</dt><dd>@if ($paused && $sub->next_charge_on){{ fmt_date($sub->next_charge_on) }} <small>Cuota en pausa hasta {{ fmt_month($sub->paused_until ?? $sub->next_charge_on) }}</small>@elseif ($sub?->next_charge_on){{ fmt_date($sub->next_charge_on) }} <small>{{ \App\Models\Subscription::MODES[$sub->billing_mode] ?? '' }}</small>@elseif ($sub?->ends_on) Baja el {{ fmt_date($sub->ends_on) }} @else — @endif</dd></div>
   <div><dt>{{ $student->groups->count() > 1 ? 'Clases' : 'Clase' }}</dt><dd>@if ($student->groups->isEmpty())<span class="muted">Sin clase asignada</span>@else{{ $student->groups->sortBy('weekday')->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->join(' · ') }} <small>{{ $student->groups->first()->level?->name ?? 'Todos los niveles' }}{{ $student->groups->first()->monitor ? ' · '.$student->groups->first()->monitor->displayName() : '' }}</small>@endif</dd></div>
   <div><dt>Pendiente</dt><dd>@if ($open->isNotEmpty())<a href="?tab=pagos" class="sf__due">{{ money($open->sum('amount_cents')) }}</a>@else <span class="muted">Nada</span> @endif</dd></div>
 </dl>
@@ -186,13 +191,29 @@ $termsV = \App\Support\Terms::version();
         </div>
         <dl class="sf__kv">
           <div><dt>Tarifa</dt><dd>{{ $sub->planLabel() }}</dd></div>
-          <div><dt>Importe</dt><dd>{{ money($sub->amount_cents) }}</dd></div>
+          <div><dt>Importe</dt><dd>{{ money($sub->amount_cents) }}@if ($disc) <small class="muted">tarifa {{ money($sub->baseCents()) }}</small>@endif</dd></div>
+          <div><dt>Descuento</dt><dd>@if ($disc){{ $disc->label() }}@if ($sub->discount_until) <small class="muted">hasta el {{ fmt_date($sub->discount_until) }}</small>@endif @else<span class="muted">Ninguno</span>@endif</dd></div>
           <div><dt>Periodo pagado</dt><dd>{{ $sub->current_period_start ? fmt_date($sub->current_period_start).' – '.fmt_date($sub->current_period_end) : '—' }}</dd></div>
           <div><dt>Próximo cobro</dt><dd>{{ fmt_date($sub->next_charge_on) ?: '—' }}</dd></div>
           <div><dt>Forma de cobro</dt><dd>{{ \App\Models\Subscription::MODES[$sub->billing_mode] ?? $sub->billing_mode }}</dd></div>
           <div><dt>Tarjeta</dt><dd>{{ $acc->cardLabel() }}</dd></div>
-          @if ($sub->ends_on)<div><dt>Baja</dt><dd>{{ fmt_date($sub->ends_on) }}</dd></div>@endif
+          @if ($paused)<div><dt>En pausa</dt><dd>Hasta {{ fmt_month($sub->paused_until ?? $sub->next_charge_on) }}@if ($sub->pause_reason) <small class="muted">{{ $sub->pause_reason }}</small>@endif</dd></div>@endif
+          @if ($sub->ends_on)<div><dt>Baja programada</dt><dd>{{ fmt_date($sub->ends_on) }}@if ($student->leaveReason()) <small class="muted">{{ $student->leaveReason() }}</small>@endif</dd></div>@endif
         </dl>
+        @if ($paused)
+          <div class="sf__note">
+            <p><strong>Cuota en pausa hasta {{ fmt_month($sub->paused_until ?? $sub->next_charge_on) }}.</strong> No se cobra y conserva su plaza. Mientras tanto no aparece en la lista de los monitores. Se reanuda sola: el siguiente cobro es el {{ fmt_date($sub->next_charge_on) }}.</p>
+            <div class="actions">
+              <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-pause">Cambiar el mes</button>
+              <form method="post" action="/admin/alumnos/{{ $student->id }}/reanudar" data-confirm-title="¿Reanudar la cuota ahora?" data-confirm="Vuelve a estar activa y el siguiente cobro será el {{ fmt_date(\App\Services\Alerts::nextBillingDay()) }}. No se envía ningún email." data-confirm-ok="Reanudar" data-confirm-tone="neutral">@csrf<button class="btn btn--sm" type="submit">Reanudar ahora</button></form>
+            </div>
+          </div>
+        @elseif ($sub->status === 'active' && ! $sub->ends_on)
+          <div class="actions sf__cardacts">
+            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-pause">Pausar cuota…</button>
+            <span class="small muted">Para lesiones o meses fuera: no se cobra y conserva su plaza.</span>
+          </div>
+        @endif
         <details class="sf__more">
           <summary>Editar suscripción</summary>
           <form method="post" action="/admin/alumnos/{{ $student->id }}/suscripcion">
@@ -200,13 +221,15 @@ $termsV = \App\Support\Terms::version();
             <div class="sf__grid sf__grid--4">
               <label class="field"><span>Clases/semana</span><select name="weekly">@foreach ([1, 2] as $w)<option value="{{ $w }}" @selected($sub->weekly == $w)>{{ $w }}</option>@endforeach</select></label>
               <label class="field"><span>Periodo</span><select name="period">@foreach (config('school.period_labels') as $k => $v)<option value="{{ $k }}" @selected($sub->period === $k)>{{ $v }}</option>@endforeach</select></label>
-              <label class="field"><span>Importe (€)</span><input type="number" step="0.01" name="amount" value="{{ number_format($sub->amount_cents / 100, 2, '.', '') }}"></label>
+              <label class="field"><span>Tarifa (€) <small>sin descuento</small></span><input type="number" step="0.01" min="0" name="amount" value="{{ number_format($sub->baseCents() / 100, 2, '.', '') }}"></label>
               <label class="field"><span>Estado</span><select name="status">@foreach (\App\Models\Subscription::STATUSES as $k => $v)<option value="{{ $k }}" @selected($sub->status === $k)>{{ $v }}</option>@endforeach</select></label>
               <label class="field"><span>Próximo cobro</span><input type="date" name="next_charge_on" value="{{ $sub->next_charge_on?->toDateString() }}"></label>
               <label class="field"><span>Forma de cobro</span><select name="billing_mode">@foreach (\App\Models\Subscription::MODES as $k => $v)<option value="{{ $k }}" @selected($sub->billing_mode === $k)>{{ $v }}</option>@endforeach</select></label>
               <label class="field"><span>Baja programada</span><input type="date" name="ends_on" value="{{ $sub->ends_on?->toDateString() }}"></label>
+              <label class="field"><span>Descuento</span><select name="discount_id"><option value="">Ninguno</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($sub->discount_id === $d->id)>{{ $d->label() }}</option>@endforeach @if ($disc && $disc->trashed())<option value="{{ $disc->id }}" selected>{{ $disc->label() }} · eliminado</option>@endif</select></label>
+              <label class="field"><span>Descuento hasta <small>opcional</small></span><input type="date" name="discount_until" value="{{ $sub->discount_until?->toDateString() }}"></label>
             </div>
-            <p class="small muted">Si cambias clases o periodo se aplica la tarifa vigente, salvo que pongas otro importe.</p>
+            <p class="small muted">Si cambias clases o periodo se aplica la tarifa vigente. El descuento se resta de la tarifa y vale desde la próxima cuota; lo ya cobrado no cambia. @if ($discounts->isEmpty())Los tipos de descuento se crean en <a href="/admin/ajustes">Tarifas y condiciones</a>.@endif No se envía ningún email.</p>
             <button class="btn btn--sm" type="submit">Guardar suscripción</button>
           </form>
         </details>
@@ -296,15 +319,14 @@ $termsV = \App\Support\Terms::version();
     <section class="card adm__danger">
       <h2 class="h3">Baja</h2>
       @if ($student->status === 'cancelled')
-        <p class="small muted">Está de baja. Si vuelve, reactívalo y revisa su suscripción.</p>
+        <p class="small muted">Está de baja{{ $student->cancelled_on ? ' desde el '.fmt_date($student->cancelled_on) : '' }}.@if ($student->leaveReason()) Motivo: {{ mb_strtolower($student->leaveReason()) }}{{ $student->cancel_note ? ' («'.$student->cancel_note.'»)' : '' }}.@endif Si vuelve, reactívalo y revisa su suscripción.</p>
         <form method="post" action="/admin/alumnos/{{ $student->id }}/reactivar">@csrf<button class="btn btn--sm" type="submit">Reactivar alumno</button></form>
+      @elseif ($sub?->ends_on)
+        <p class="small muted">Baja programada para el {{ fmt_date($sub->ends_on) }}{{ $student->leaveReason() ? ' · '.mb_strtolower($student->leaveReason()) : '' }}. Hasta entonces sigue viniendo a clase y no se cobrarán más cuotas. Para anularla, borra la fecha en Cuota y pagos → Editar suscripción.</p>
+        <button type="button" class="btn btn--sm btn--danger btn--ghost" data-dialog="dlg-leave">Dar de baja ya…</button>
       @else
-        <div class="actions">
-          @if ($sub?->current_period_end)
-            <form method="post" action="/admin/alumnos/{{ $student->id }}/baja" data-confirm-title="¿Programar la baja?" data-confirm="Seguirá activo hasta el {{ fmt_date($sub->current_period_end) }} y después no se cobrarán más cuotas." data-confirm-ok="Programar baja">@csrf<input type="hidden" name="when" value="end"><button class="btn btn--sm btn--ghost" type="submit">Baja a fin de periodo</button></form>
-          @endif
-          <form method="post" action="/admin/alumnos/{{ $student->id }}/baja" data-confirm-title="¿Dar de baja ahora?" data-confirm="Se quitará de sus clases y no se cobrarán más cuotas." data-confirm-ok="Dar de baja">@csrf<input type="hidden" name="when" value="now"><button class="btn btn--sm btn--danger btn--ghost" type="submit">Baja inmediata</button></form>
-        </div>
+        <p class="small muted">Deja de cobrarse la cuota. Eliges cuándo y apuntas el motivo, que luego se ve en los informes.</p>
+        <button type="button" class="btn btn--sm btn--danger btn--ghost" data-dialog="dlg-leave">Dar de baja…</button>
       @endif
       <form method="post" action="/admin/alumnos/{{ $student->id }}/eliminar" class="mt-s" data-confirm-title="¿Eliminar a {{ $student->fullName() }}?" data-confirm="Desaparecerá de los listados y no se le cobrará más. Sus pagos, recibos y asistencia se conservan." data-confirm-ok="Eliminar alumno">@csrf<button class="link link--danger" type="submit">Eliminar alumno</button></form>
     </section>
@@ -377,4 +399,52 @@ $termsV = \App\Support\Terms::version();
 </div>
 
 @include('admin.payments._cash')
+@if ($sub && $student->status !== 'cancelled')
+<dialog class="sheet sheet--sm" id="dlg-pause" aria-labelledby="pause-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">{{ $student->fullName() }}</p><h2 class="h3" id="pause-title">{{ $paused ? 'Cambiar la pausa' : 'Pausar la cuota' }}</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/alumnos/{{ $student->id }}/pausa">
+    @csrf
+    <label class="field"><span>Vuelve en</span><select name="until" required>@foreach ($months as $m)<option value="{{ $m->format('Y-m') }}" @selected($paused && $sub->paused_until?->isSameMonth($m))>{{ ucfirst(fmt_month($m)) }} · cobro el {{ fmt_date($m->copy()->day(config('school.billing_day'))) }}</option>@endforeach</select></label>
+    <label class="field"><span>Motivo <small>opcional, solo lo ves tú</small></span><input type="text" name="reason" maxlength="190" value="{{ $sub->pause_reason }}" placeholder="p. ej. Lesión de tobillo"></label>
+    <p class="small muted">No se cobra ninguna cuota hasta ese mes y conserva su plaza en clase.@if ($sub->current_period_end?->isFuture()) Lo que ya tiene pagado (hasta el {{ fmt_date($sub->current_period_end) }}) sigue valiendo.@endif Mientras esté en pausa no aparece en la lista de los monitores. Se reanuda sola.</p>
+    <div class="sheet__actions mt-s">
+      <button class="btn btn--ghost" type="submit" name="notify" value="0">Guardar</button>
+      <button class="btn" type="submit" name="notify" value="1">Guardar y avisar por email</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sheet sheet--sm" id="dlg-leave" aria-labelledby="leave-title">
+  <header class="sheet__head">
+    <div><p class="sheet__eyebrow">{{ $student->fullName() }}</p><h2 class="h3" id="leave-title">Dar de baja</h2></div>
+    <button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button>
+  </header>
+  <form method="post" action="/admin/alumnos/{{ $student->id }}/baja">
+    @csrf
+    @if ($sub->current_period_end?->isFuture() && ! $sub->ends_on)
+      <div class="paycards paycards--2" role="radiogroup" aria-label="Cuándo">
+        <label class="paycard"><input type="radio" name="when" value="end" checked>
+          <span><strong>Al acabar lo pagado</strong><small>Sigue viniendo hasta el {{ fmt_date($sub->current_period_end) }} y no se le cobra más.</small></span></label>
+        <label class="paycard"><input type="radio" name="when" value="now">
+          <span><strong>Hoy mismo</strong><small>Se le quita de sus clases y deja libre la plaza. No se devuelve nada.</small></span></label>
+      </div>
+    @else
+      <input type="hidden" name="when" value="now">
+      <p class="small muted">Hoy mismo: se le quita de sus clases, deja libre la plaza y no se le cobra más.</p>
+    @endif
+    <div class="sf__grid">
+      <label class="field"><span>Motivo</span><select name="reason"><option value="">Sin indicar</option>@foreach (\App\Models\Student::LEAVE_REASONS as $k => $v)<option value="{{ $k }}" @selected($student->cancel_reason === $k)>{{ $v }}</option>@endforeach</select></label>
+      <label class="field"><span>Nota <small>opcional</small></span><input type="text" name="note" maxlength="190" value="{{ $student->cancel_note }}"></label>
+    </div>
+    <p class="small muted">El motivo solo lo ves tú. Sus pagos, recibos y asistencia se conservan, y puedes reactivarlo cuando quieras.</p>
+    <div class="sheet__actions mt-s">
+      <button class="btn btn--ghost btn--danger" type="submit" name="notify" value="0">Dar de baja</button>
+      <button class="btn btn--danger" type="submit" name="notify" value="1">Dar de baja y avisar por email</button>
+    </div>
+  </form>
+</dialog>
+@endif
 @endsection

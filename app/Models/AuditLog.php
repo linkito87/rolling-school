@@ -24,6 +24,8 @@ class AuditLog extends Model
         'team.remove' => 'Quita del equipo', 'import' => 'Importa alumnos',
         'student.groups' => 'Cambia de clase', 'student.level' => 'Cambia de nivel', 'student.bulk' => 'Acción en bloque',
         'student.trial' => 'Clase de prueba', 'student.sub' => 'Cambia la suscripción', 'student.reactivate' => 'Reactiva al alumno',
+        'student.cancel' => 'Baja', 'student.leave' => 'Programa la baja', 'student.pause' => 'Pausa la cuota', 'student.resume' => 'Reanuda la cuota',
+        'student.discount' => 'Descuento', 'discount.remove' => 'Elimina un descuento',
         'broadcast.send' => 'Envía un aviso', 'broadcast.remove' => 'Descarta un aviso',
     ];
 

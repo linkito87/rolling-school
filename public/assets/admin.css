@@ -842,3 +842,16 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 @media (max-width: 600px) { .adm .tl__item { grid-template-columns: 72px 14px minmax(0, 1fr); gap: 0 8px; } .adm .tl__item::before { left: 86px; } }
 
 .adm .adm__search input::-webkit-search-cancel-button { filter: invert(1); }
+
+/* Dos tarjetas iguales lado a lado (Descuentos y Niveles) */
+.adm__grid--half { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; }
+@media (max-width: 1100px) { .adm__grid--half { grid-template-columns: minmax(0, 1fr); } }
+.adm .paycards--2 { grid-template-columns: 1fr; margin-top: 0; gap: 8px; }
+.adm .sf__note { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--a-line); border-left: 3px solid var(--a-amber); border-radius: 8px; background: var(--a-amber-soft); }
+.adm .sf__note p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.5; color: var(--a-text); }
+.adm .sf__note .actions, .adm .sf__cardacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.adm .sf__cardacts { margin-top: 14px; }
+.adm .sheet .btn--danger:not(.btn--ghost) { background: var(--a-ko); border-color: var(--a-ko); color: #fff; }
+.adm .sheet .btn--danger:not(.btn--ghost):hover { filter: brightness(.92); }
+.adm__grid--half .crud__head { flex-wrap: nowrap; }
+.adm__grid--half .crud__head > div:first-child { flex-basis: 0; }

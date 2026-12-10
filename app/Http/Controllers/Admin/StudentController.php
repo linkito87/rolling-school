@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ClassGroup;
 use App\Models\ClassSession;
+use App\Models\Discount;
 use App\Models\Holiday;
 use App\Models\Level;
 use App\Models\Price;
@@ -54,16 +55,19 @@ class StudentController extends Controller
     {
         $live = fn () => Student::query()->where('status', '!=', 'cancelled');
 
-        return [
+        $paused = $live()->whereHas('subscription', fn ($q) => $q->where('status', 'paused'))->count();
+
+        return array_values(array_filter([
             ['Todos', [], Student::count()],
             ['Sin clase fija', ['estado' => 'active', 'grupo' => 'none'], Student::where('status', 'active')->whereDoesntHave('groups')->count()],
             ['Prueba por asignar', ['estado' => 'trial'], Student::where('status', 'trial')->count()],
             ['Pendientes de pago', ['estado' => 'pending_payment'], Student::where('status', 'pending_payment')->count()],
             ['Impagados', ['cuota' => 'past_due'], $live()->whereHas('subscription', fn ($q) => $q->where('status', 'past_due'))->count()],
+            $paused ? ['Cuota en pausa', ['cuota' => 'paused'], $paused] : null,
             ['Sin tarjeta', ['estado' => 'active', 'tarjeta' => 'no'], Student::where('status', 'active')->whereHas('guardian', fn ($g) => $g->whereNull('stripe_pm_id'))->count()],
             ['Sin fecha de nacimiento', ['nacimiento' => 'no'], $live()->whereNull('birthdate')->count()],
             ['De baja', ['estado' => 'cancelled'], Student::where('status', 'cancelled')->count()],
-        ];
+        ]));
     }
 
     public function index(Request $request)
@@ -86,7 +90,7 @@ class StudentController extends Controller
             'title' => 'Alumnos', 'students' => $students, 'levels' => Level::ordered(), 'sort' => $sort, 'dir' => $dir,
             'tags' => Student::whereNotNull('tags')->pluck('tags')->flatten()->unique()->sort()->values(),
             'groups' => ClassGroup::where('active', true)->with('level')->withCount('activeStudents')->orderBy('weekday')->orderBy('starts_at')->get(),
-            'quick' => self::quick(),
+            'quick' => self::quick(), 'discounts' => Discount::ordered(),
         ]);
     }
 
@@ -94,7 +98,7 @@ class StudentController extends Controller
     public function bulk(Request $request, Enrollment $enrollment, Broadcaster $broadcaster)
     {
         $data = $request->validate([
-            'action' => 'required|in:clase,etiqueta,tarjeta,aviso', 'ids' => 'array', 'ids.*' => 'integer', 'todos' => 'nullable|boolean',
+            'action' => 'required|in:clase,etiqueta,tarjeta,aviso,descuento', 'discount_id' => 'nullable|integer|exists:discounts,id', 'discount_until' => 'nullable|date', 'ids' => 'array', 'ids.*' => 'integer', 'todos' => 'nullable|boolean',
             'filtro' => 'nullable|string|max:2000', 'group_id' => 'nullable|integer|exists:class_groups,id', 'level_id' => 'nullable|integer|exists:levels,id',
             'tag' => 'nullable|string|max:40', 'tag_mode' => 'nullable|in:add,remove',
         ]);
@@ -102,7 +106,7 @@ class StudentController extends Controller
             parse_str((string) ($data['filtro'] ?? ''), $filter);
             $students = $this->filtered($filter)->get();
         } else {
-            $students = Student::with('guardian', 'subscription', 'groups')->whereKey($data['ids'] ?? [])->get();
+            $students = Student::with('guardian', 'subscription.discount', 'groups')->whereKey($data['ids'] ?? [])->get();
         }
         if ($students->isEmpty()) {
             return back()->with('error', 'Marca antes algún alumno.');
@@ -152,6 +156,22 @@ class StudentController extends Controller
 
                 return back()->with('ok', 'Etiqueta «'.$tag.'» '.($remove ? 'quitada a ' : 'puesta a ').$who.'.');
 
+            case 'descuento':
+                $discount = ! empty($data['discount_id']) ? Discount::find($data['discount_id']) : null;
+                $until = ! empty($data['discount_until']) ? Carbon::parse($data['discount_until']) : null;
+                $done = 0;
+                foreach ($students as $s) {
+                    if (! $s->subscription || $s->status === 'cancelled' || (int) $s->subscription->discount_id === (int) $discount?->id) {
+                        continue;
+                    }
+                    $s->subscription->setDiscount($discount, $until);
+                    Audit::student($s, 'student.discount', $discount ? $discount->label().' · queda en '.money($s->subscription->amount_cents) : 'Quitado: vuelve a '.money($s->subscription->amount_cents));
+                    $done++;
+                }
+
+                return back()->with('ok', ($discount ? 'Descuento '.$discount->label().' aplicado a ' : 'Descuento quitado a ').$done.' '.($done === 1 ? 'alumno' : 'alumnos')
+                    .'. Vale desde la próxima cuota; lo ya cobrado no cambia. No se ha enviado ningún email.');
+
             case 'tarjeta':
                 $users = User::whereKey($students->pluck('guardian_id')->unique())->orderBy('name')->get();
                 $b = $broadcaster->cardDraft($users, 'Cuentas sin tarjeta de '.$who, $request->user());
@@ -177,7 +197,7 @@ class StudentController extends Controller
         $adult = today()->subYears((int) config('school.adult_age'));
         $has = fn (string $k) => $f[$k] ?? null;
 
-        return Student::query()->with('guardian', 'level', 'subscription', 'groups')
+        return Student::query()->with('guardian', 'level', 'subscription.discount', 'groups')
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
                 $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like)
@@ -196,6 +216,8 @@ class StudentController extends Controller
             ->when($has('edad') === 'menor', fn ($x) => $x->whereDate('birthdate', '>', $adult))
             ->when($has('edad') === 'adulto', fn ($x) => $x->whereDate('birthdate', '<=', $adult))
             ->when($has('nacimiento') === 'no', fn ($x) => $x->whereNull('birthdate'))
+            ->when($has('descuento'), fn ($x, $v) => $x->whereHas('subscription', fn ($q) => $v === 'si' ? $q->whereNotNull('discount_id') : $q->where('discount_id', (int) $v)))
+            ->when($has('motivo'), fn ($x, $v) => $x->where('cancel_reason', $v))
             ->when($has('tarjeta') === 'no', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNull('stripe_pm_id')))
             ->when($has('tarjeta') === 'si', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereNotNull('stripe_pm_id')))
             ->when($has('tarjeta') === 'caduca', fn ($x) => $x->whereHas('guardian', fn ($g) => $g->whereIn('card_exp',
@@ -230,6 +252,8 @@ class StudentController extends Controller
             'groups' => $s->groups->map(fn ($g) => DAY_SHORT[$g->weekday].' '.substr($g->starts_at, 0, 5))->implode(', '),
             'plan' => $s->subscription?->planLabel(), 'sub' => $s->subscription?->statusLabel(),
             'fee_eur' => $s->subscription ? $s->subscription->amount_cents / 100 : null, 'next' => $s->subscription?->next_charge_on,
+            'discount' => $s->subscription?->discount_id ? $s->subscription->discount?->label() : null,
+            'left' => $s->cancelled_on, 'why' => $s->leaveReason(),
             'guardian' => $s->guardian->displayName(), 'email' => $s->guardian->email, 'phone' => $s->guardian->phone,
             'card' => $s->guardian->hasCard() ? $s->guardian->cardLabel() : '', 'since' => $s->enrolled_on ?? $s->created_at,
             'gender' => Student::GENDERS[$s->gender] ?? null, 'doc_type' => Student::DOCUMENTS[$s->document_type] ?? null,
@@ -239,9 +263,10 @@ class StudentController extends Controller
 
         return Xlsx::download('alumnos', ['id' => 'ID', 'first' => 'Nombre', 'last' => 'Apellidos', 'birth' => 'Nacimiento', 'age' => 'Edad',
             'status' => 'Estado', 'modality' => 'Modalidad', 'level' => 'Nivel', 'groups' => 'Clases', 'plan' => 'Plan', 'sub' => 'Suscripción',
-            'fee_eur' => 'Cuota', 'next' => 'Próximo cobro', 'guardian' => 'Cuenta', 'email' => 'Email', 'phone' => 'Teléfono',
+            'fee_eur' => 'Cuota', 'discount' => 'Descuento', 'next' => 'Próximo cobro', 'guardian' => 'Cuenta', 'email' => 'Email', 'phone' => 'Teléfono',
             'card' => 'Tarjeta', 'since' => 'Fecha de alta', 'gender' => 'Género', 'doc_type' => 'Tipo de documento', 'doc' => 'Documento',
-            'contact' => 'Persona de contacto', 'contact_phone' => 'Teléfono de contacto', 'tags' => 'Etiquetas', 'notes' => 'Notas'], $rows);
+            'contact' => 'Persona de contacto', 'contact_phone' => 'Teléfono de contacto', 'tags' => 'Etiquetas',
+            'left' => 'Fecha de baja', 'why' => 'Motivo de baja', 'notes' => 'Notas'], $rows);
     }
 
     public function create(Request $request)
@@ -323,7 +348,7 @@ class StudentController extends Controller
 
     public function show(Student $student)
     {
-        $student->load('guardian.students', 'level', 'subscription', 'groups.level', 'trialSession.group.level');
+        $student->load('guardian.students', 'level', 'subscription.discount', 'groups.level', 'trialSession.group.level');
         $payments = $student->guardian->payments()->whereHas('items', fn ($q) => $q->where('student_id', $student->id))->with('items')->get();
         $groups = ClassGroup::where('active', true)->with('level', 'monitor')->orderBy('modality')->orderBy('weekday')->orderBy('starts_at')->get();
         $trialDates = [];
@@ -342,7 +367,7 @@ class StudentController extends Controller
             'groups' => $groups, 'trialDates' => $trialDates, 'levels' => Level::ordered(), 'prices' => Price::matrix(),
             'attendances' => $student->attendances()->with('session.group')->limit(30)->get(),
             'absences' => $student->absences()->with('session.group', 'recoverySession.group')->limit(20)->get(),
-            'timeline' => Timeline::for($student),
+            'timeline' => Timeline::for($student), 'discounts' => Discount::ordered(),
         ]);
     }
 
@@ -419,29 +444,95 @@ class StudentController extends Controller
             'weekly' => 'required|integer|in:1,2', 'period' => ['required', Rule::in(array_keys(config('school.periods')))],
             'amount' => 'nullable|numeric|min:0|max:10000', 'status' => ['required', Rule::in(array_keys(Subscription::STATUSES))],
             'next_charge_on' => 'nullable|date', 'ends_on' => 'nullable|date', 'billing_mode' => ['required', Rule::in(array_keys(Subscription::MODES))],
+            'discount_id' => 'nullable|integer|exists:discounts,id', 'discount_until' => 'nullable|date',
         ]);
         $planChanged = $data['weekly'] != $sub->weekly || $data['period'] !== $sub->period;
         $price = Price::for($student->modality, (int) $data['weekly'], $data['period']);
-        $amount = ($data['amount'] ?? '') !== '' && ! $planChanged ? (int) round($data['amount'] * 100) : ($price?->amount_cents ?? $sub->amount_cents);
+        // «Importe» es la tarifa sin descuento: el descuento se aplica encima.
+        $base = ($data['amount'] ?? '') !== '' && ! $planChanged ? (int) round($data['amount'] * 100) : ($price?->amount_cents ?? $sub->baseCents());
+        $discount = ! empty($data['discount_id']) ? Discount::find($data['discount_id']) : null;
+        $before = $sub->discount_id;
         $sub->update([
-            'weekly' => $data['weekly'], 'period' => $data['period'], 'amount_cents' => $amount, 'status' => $data['status'],
+            'weekly' => $data['weekly'], 'period' => $data['period'], 'status' => $data['status'],
             'next_charge_on' => $data['next_charge_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null, 'billing_mode' => $data['billing_mode'],
         ]);
+        $sub->setDiscount($discount, ! empty($data['discount_until']) ? Carbon::parse($data['discount_until']) : null, $base);
+        if ($data['status'] !== 'paused') {
+            $sub->update(['paused_until' => null, 'pause_reason' => null]);
+        }
         Audit::student($student, 'student.sub', $sub->planLabel().' · '.money($sub->amount_cents).' · '.$sub->statusLabel());
+        if ((int) $before !== (int) $sub->discount_id) {
+            Audit::student($student, 'student.discount', $discount ? $discount->label().' · queda en '.money($sub->amount_cents) : 'Quitado: vuelve a '.money($sub->amount_cents));
+        }
 
-        return back()->with('ok', 'Suscripción actualizada.');
+        return back()->with('ok', 'Suscripción actualizada: '.money($sub->amount_cents).' cada periodo'.($discount ? ' con el descuento '.$discount->label() : '').'.');
+    }
+
+    /** Pausa la cuota hasta un mes: no se cobra y conserva su plaza. */
+    public function pause(Request $request, Student $student)
+    {
+        $sub = $student->subscription;
+        abort_unless($sub, 404);
+        $data = $request->validate(['until' => 'required|date_format:Y-m', 'reason' => 'nullable|string|max:190'], ['until.required' => 'Elige el mes en que vuelve.']);
+        $month = Carbon::createFromFormat('Y-m-d', $data['until'].'-01')->startOfDay();
+        $unpaid = $sub->current_period_end?->isFuture() ? $sub->current_period_end->copy()->addDay()->startOfMonth() : today()->startOfMonth()->addMonth();
+        if ($month->lte($unpaid)) {
+            return back()->with('error', 'Elige un mes posterior a '.fmt_month($unpaid).': hasta entonces ya tiene la cuota pagada o se cobraría con normalidad.');
+        }
+        if (! in_array($sub->status, ['active', 'paused'], true)) {
+            return back()->with('error', 'Solo se puede pausar una cuota activa.');
+        }
+        $this->billing->pause($student, $month, $data['reason'] ?? null);
+        $next = $sub->refresh()->next_charge_on;
+        $sent = $request->boolean('notify');
+        if ($sent) {
+            $this->billing->notify($student->guardian, 'Cuota en pausa hasta '.fmt_month($month), [
+                'Hemos dejado en pausa la cuota de '.$student->first_name.'. No se cobrará nada hasta '.fmt_month($month).'.',
+                'Conserva su plaza en clase. El siguiente cobro será el '.fmt_date($next).'.',
+                'Si vuelve antes, dínoslo y la reactivamos.',
+            ], url('/app'), 'Abrir mi app');
+        }
+
+        return back()->with('ok', 'Cuota en pausa hasta '.fmt_month($month).'. Próximo cobro: '.fmt_date($next).'.'
+            .($sent ? ' Le hemos avisado a '.$student->guardian->email.'.' : ' No se ha enviado ningún email.'));
+    }
+
+    public function resume(Student $student)
+    {
+        abort_unless($student->subscription?->status === 'paused', 404);
+        $this->billing->resume($student);
+
+        return back()->with('ok', 'Cuota activa de nuevo. Próximo cobro: '.fmt_date($student->subscription->refresh()->next_charge_on).'. No se ha enviado ningún email.');
     }
 
     public function cancel(Request $request, Student $student)
     {
-        if ($request->input('when') === 'end' && $student->subscription?->current_period_end) {
-            $student->subscription->update(['ends_on' => $student->subscription->current_period_end, 'next_charge_on' => null]);
+        $data = $request->validate(['when' => 'nullable|in:end,now', 'reason' => ['nullable', Rule::in(array_keys(Student::LEAVE_REASONS))], 'note' => 'nullable|string|max:190']);
+        $sent = $request->boolean('notify');
+        $sub = $student->subscription;
+        if (($data['when'] ?? 'now') === 'end' && $sub?->current_period_end) {
+            $sub->update(['ends_on' => $sub->current_period_end, 'next_charge_on' => null]);
+            $student->update(['cancel_reason' => $data['reason'] ?? null, 'cancel_note' => $data['note'] ?? null]);
+            Audit::student($student, 'student.leave', 'El '.fmt_date($sub->current_period_end).($student->leaveReason() ? ' · '.$student->leaveReason() : ''));
+            if ($sent) {
+                $this->billing->notify($student->guardian, 'Baja tramitada', [
+                    'Hemos tramitado la baja de '.$student->first_name.'. Puede seguir viniendo a clase hasta el '.fmt_date($sub->current_period_end).'.',
+                    'No se cobrará ninguna cuota más. Si cambias de idea, escríbenos antes de esa fecha.',
+                ]);
+            }
 
-            return back()->with('ok', 'Baja programada para el '.fmt_date($student->subscription->current_period_end).'. No se cobrarán más cuotas.');
+            return back()->with('ok', 'Baja programada para el '.fmt_date($sub->current_period_end).'. No se cobrarán más cuotas.'
+                .($sent ? ' Le hemos avisado a '.$student->guardian->email.'.' : ' No se ha enviado ningún email.'));
         }
-        $this->billing->cancel($student);
+        $this->billing->cancel($student, $data['reason'] ?? null, $data['note'] ?? null);
+        if ($sent) {
+            $this->billing->notify($student->guardian, 'Baja tramitada', [
+                'Hemos tramitado la baja de '.$student->first_name.' en Rolling School. No se cobrará ninguna cuota más.',
+                'Gracias por haber patinado con nosotros. Si quieres volver, aquí estaremos.',
+            ]);
+        }
 
-        return back()->with('ok', 'Alumno dado de baja.');
+        return back()->with('ok', 'Alumno dado de baja.'.($sent ? ' Le hemos avisado a '.$student->guardian->email.'.' : ' No se ha enviado ningún email.'));
     }
 
     /** Eliminar (borrado suave): deja de cobrarse y desaparece de listados; pagos y asistencia se conservan. */
@@ -459,7 +550,7 @@ class StudentController extends Controller
     public function reactivate(Student $student)
     {
         $sub = $student->subscription;
-        $student->update(['status' => $student->groups()->exists() ? 'active' : 'trial']);
+        $student->update(['status' => $student->groups()->exists() ? 'active' : 'trial', 'cancel_reason' => null, 'cancel_note' => null, 'cancelled_on' => null]);
         $sub?->update(['status' => 'active', 'ends_on' => null, 'next_charge_on' => $sub->next_charge_on ?? $this->billing->chargeDateAfter(today()->endOfMonth())]);
         Audit::student($student, 'student.reactivate');
 

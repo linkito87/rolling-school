@@ -54,10 +54,13 @@
       @if ($s->subscription)
         <dl class="facts2">
           <div><dt>Tarifa</dt><dd>{{ $s->subscription->planLabel() }}</dd></div>
-          <div><dt>Cuota</dt><dd>{{ money($s->subscription->amount_cents) }}</dd></div>
+          <div><dt>Cuota</dt><dd>{{ money($s->subscription->amount_cents) }}@if ($s->subscription->discount_id && $s->subscription->discount) <small class="muted">{{ $s->subscription->discount->label() }}</small>@endif</dd></div>
           <div><dt>Suscripción</dt><dd><span class="tag tag--{{ $s->subscription->status }}">{{ $s->subscription->statusLabel() }}</span></dd></div>
           <div><dt>Próximo cobro</dt><dd>{{ $s->subscription->ends_on ? 'Baja el '.fmt_date($s->subscription->ends_on) : fmt_date($s->subscription->next_charge_on) }}</dd></div>
         </dl>
+        @if ($s->subscription->isPaused())
+          <p class="small muted">Cuota en pausa hasta {{ fmt_month($s->subscription->paused_until ?? $s->subscription->next_charge_on) }}: no se cobra nada y {{ $s->is_self ? 'conservas tu plaza' : $s->first_name.' conserva su plaza' }}. Si {{ $s->is_self ? 'vuelves' : 'vuelve' }} antes, escríbenos.</p>
+        @endif
       @endif
       @if ($s->status === 'active')
         <a class="btn btn--ghost btn--sm" href="/app/clases">Ver clases y avisar ausencias</a>

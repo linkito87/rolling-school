@@ -4,11 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class Subscription extends Model
 {
     protected $fillable = ['student_id', 'weekly', 'period', 'amount_cents', 'status',
-        'current_period_start', 'current_period_end', 'next_charge_on', 'ends_on', 'billing_mode'];
+        'current_period_start', 'current_period_end', 'next_charge_on', 'ends_on', 'billing_mode',
+        'discount_id', 'base_cents', 'discount_until', 'paused_until', 'pause_reason'];
 
     public const MODES = ['card' => 'Tarjeta (cobro automático)', 'manual' => 'Manual (efectivo o transferencia)'];
 
@@ -19,12 +21,39 @@ class Subscription extends Model
 
     protected function casts(): array
     {
-        return ['current_period_start' => 'date', 'current_period_end' => 'date', 'next_charge_on' => 'date', 'ends_on' => 'date'];
+        return ['current_period_start' => 'date', 'current_period_end' => 'date', 'next_charge_on' => 'date', 'ends_on' => 'date',
+            'discount_until' => 'date', 'paused_until' => 'date'];
     }
 
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class)->withTrashed();
+    }
+
+    public function discount(): BelongsTo
+    {
+        return $this->belongsTo(Discount::class)->withTrashed();
+    }
+
+    /** Tarifa sin descuento. */
+    public function baseCents(): int
+    {
+        return (int) ($this->discount_id ? ($this->base_cents ?? $this->amount_cents) : $this->amount_cents);
+    }
+
+    /** Pone (o quita, con null) un descuento sobre la tarifa. $baseCents: tarifa nueva, si cambia a la vez. */
+    public function setDiscount(?Discount $discount, ?Carbon $until = null, ?int $baseCents = null): void
+    {
+        $base = $baseCents ?? $this->baseCents();
+        $this->update($discount
+            ? ['discount_id' => $discount->id, 'base_cents' => $base, 'amount_cents' => $discount->apply($base), 'discount_until' => $until]
+            : ['discount_id' => null, 'base_cents' => null, 'amount_cents' => $base, 'discount_until' => null]);
+        $this->unsetRelation('discount');
+    }
+
+    public function isPaused(): bool
+    {
+        return $this->status === 'paused';
     }
 
     public function months(): int

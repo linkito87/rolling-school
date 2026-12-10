@@ -126,7 +126,10 @@ class Agenda
         $checks = $session->attendances()->get()->keyBy('student_id');
         $absent = $session->absences()->pluck('student_id')->flip();
         $rows = [];
-        foreach ($session->group->activeStudents()->with('level')->orderBy('first_name')->get() as $s) {
+        foreach ($session->group->activeStudents()->with('level', 'subscription')->orderBy('first_name')->get() as $s) {
+            if ($s->isPausedOn($session->date)) {
+                continue; // cuota en pausa: ese día no se le espera
+            }
             $rows[$s->id] = ['student' => $s, 'kind' => 'regular', 'notified' => isset($absent[$s->id])];
         }
         foreach ($session->recoveries()->with('student.level')->get() as $a) {

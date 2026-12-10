@@ -12,8 +12,8 @@
     <ul class="keylist mb-0">
       @foreach ($subs as $s)
         <li>
-          <div><strong>{{ $s->first_name }}</strong><small>{{ modality_label($s->modality) }} · {{ $s->subscription->planLabel() }}</small></div>
-          <div style="text-align:right"><strong>{{ money($s->subscription->amount_cents) }}</strong><small>{{ $s->subscription->next_charge_on ? 'Próximo: '.fmt_date($s->subscription->next_charge_on) : $s->subscription->statusLabel() }}</small></div>
+          <div><strong>{{ $s->first_name }}</strong><small>{{ modality_label($s->modality) }} · {{ $s->subscription->planLabel() }}@if ($s->subscription->discount_id && $s->subscription->discount) · {{ $s->subscription->discount->label() }}@endif</small></div>
+          <div style="text-align:right"><strong>{{ money($s->subscription->amount_cents) }}</strong><small>{{ $s->subscription->isPaused() ? 'En pausa hasta '.fmt_month($s->subscription->paused_until ?? $s->subscription->next_charge_on) : ($s->subscription->next_charge_on ? 'Próximo: '.fmt_date($s->subscription->next_charge_on) : $s->subscription->statusLabel()) }}</small></div>
         </li>
       @endforeach
     </ul>

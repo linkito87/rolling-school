@@ -50,7 +50,7 @@ $icons = [
   </div>
 </header>
 <main id="contenido" class="pwa__main">
-  @if (\App\Support\TestMode::on())<div class="testbar" role="status"><strong>Modo test</strong> Los emails a alumnos y familias no se envían: llegan a {{ config('school.superadmin') }}.</div>@endif
+  @if (\App\Support\TestMode::on())<div class="testbar" role="status">Modo test</div>@endif
   @include('partials.flash')
   @yield('content')
 </main>

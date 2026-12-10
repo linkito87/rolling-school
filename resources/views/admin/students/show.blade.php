@@ -53,6 +53,8 @@ $termsV = \App\Support\Terms::version();
   <section class="sf__panel" data-panel="clases" role="tabpanel" @if ($tab !== 'clases') hidden @endif>
     <div class="sf__cols">
       <div>
+        @php $showTrial = $student->trialSession || in_array($student->status, ['trial', 'pending_payment'], true); @endphp
+        @if ($showTrial && $student->status !== 'active')
         <section class="card" id="prueba">
           <h2 class="h3">Clase de prueba</h2>
           @if ($student->trialSession)
@@ -87,6 +89,7 @@ $termsV = \App\Support\Terms::version();
           </details>
         </section>
 
+        @endif
         <section class="card" id="grupos">
           <h2 class="h3">Nivel y clase fija</h2>
           <form method="post" action="/admin/alumnos/{{ $student->id }}/grupos">
@@ -112,6 +115,42 @@ $termsV = \App\Support\Terms::version();
             </div>
           </form>
         </section>
+        @if ($showTrial && $student->status === 'active')
+        <section class="card" id="prueba">
+          <h2 class="h3">Clase de prueba</h2>
+          @if ($student->trialSession)
+            @php $att = $student->attendances->firstWhere('class_session_id', $student->trial_session_id); @endphp
+            <div class="sf__line">
+              <div><strong>{{ $student->trialSession->label() }}</strong><small>{{ modality_label($student->trialSession->group->modality) }} · {{ $student->trialSession->group->level?->name ?? 'Todos los niveles' }}</small></div>
+              {!! $att ? '<span class="tag tag--ok">Asistió</span>' : ($student->trialSession->date->isPast() ? '<span class="tag tag--ko">Sin asistencia marcada</span>' : '<span class="tag">Pendiente</span>') !!}
+            </div>
+          @else
+            <p class="muted">Sin clase de prueba asignada.</p>
+          @endif
+          <details class="sf__more" @if (! $student->trialSession && $student->status !== 'active') open @endif>
+            <summary>{{ $student->trialSession ? 'Cambiar clase de prueba' : 'Elegir clase de prueba' }}</summary>
+            <form method="post" action="/admin/alumnos/{{ $student->id }}/prueba">
+              @csrf
+              <div class="slotpick">
+                @foreach ($trialDates as $t)
+                  @php $g = $t['group']; @endphp
+                  @if ($g->modality === $student->modality)
+                    <label><input type="radio" name="slot" value="{{ $g->id }}|{{ $t['date']->toDateString() }}" required><span>{{ DAY_SHORT[$t['date']->dayOfWeekIso] }} {{ fmt_day($t['date']) }} · {{ $g->time() }} · {{ $g->level?->name ?? 'Todos' }}{{ $g->monitor ? ' · '.$g->monitor->displayName() : '' }}</span></label>
+                  @endif
+                @endforeach
+              </div>
+              <div class="sf__save">
+                <button class="btn btn--sm btn--ghost" type="submit" name="notify" value="0">Guardar</button>
+                <button class="btn btn--sm" type="submit" name="notify" value="1">Guardar y avisar por email</button>
+              </div>
+            </form>
+            @if ($student->trialSession)
+              <form method="post" action="/admin/alumnos/{{ $student->id }}/prueba" data-confirm-title="¿Quitar la clase de prueba?" data-confirm="No se avisa a la familia." data-confirm-ok="Quitar" data-confirm-tone="neutral">@csrf<button class="link link--danger" type="submit">Quitar clase de prueba</button></form>
+            @endif
+          </details>
+        </section>
+
+        @endif
       </div>
 
       <section class="card">

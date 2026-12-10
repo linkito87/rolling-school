@@ -7,11 +7,11 @@
 <div class="adm__grid">
   <form method="post" action="/admin/clases{{ $group->exists ? '/'.$group->id : '' }}" class="card">
     @csrf
-    <p class="field"><span>Modalidad</span></p>
+    <p class="field field--label"><span>Modalidad</span></p>
     <div class="radios">@foreach (config('school.modalities') as $k => $v)<label><input type="radio" name="modality" value="{{ $k }}" @checked(old('modality', $group->modality) === $k)><span>{{ $v }}</span></label>@endforeach</div>
-    <p class="field"><span>Día de la semana</span></p>
-    <div class="daypick">@foreach (DAY_NAMES as $d => $n)<label><input type="radio" name="weekday" value="{{ $d }}" @checked((int) old('weekday', $group->weekday) === $d)><span>{{ $n }}</span></label>@endforeach</div>
-    <div class="cols mt-s">
+    <p class="field field--label"><span>Día de la semana</span></p>
+    <div class="daypick mb-field">@foreach (DAY_NAMES as $d => $n)<label><input type="radio" name="weekday" value="{{ $d }}" @checked((int) old('weekday', $group->weekday) === $d)><span>{{ $n }}</span></label>@endforeach</div>
+    <div class="cols">
       <label class="field"><span>Empieza</span><input type="time" name="starts_at" value="{{ old('starts_at', substr((string) $group->starts_at, 0, 5)) }}" required></label>
       <label class="field"><span>Termina</span><input type="time" name="ends_at" value="{{ old('ends_at', substr((string) $group->ends_at, 0, 5)) }}" required></label>
       <label class="field"><span>Nivel</span><select name="level_id"><option value="">Todos los niveles</option>@foreach ($levels as $l)<option value="{{ $l->id }}" @selected(old('level_id', $group->level_id) == $l->id)>{{ $l->name }}</option>@endforeach</select></label>

@@ -23,6 +23,7 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
 <body class="adm {{ $bodyClass ?? '' }}">
 <aside class="adm__side">
   <a class="brand" href="/admin"><img class="brand__logo" src="{{ rd_asset('logo.svg') }}" alt="Rolling Dance" width="164" height="124"><span class="brand__tag">Escuela</span></a>
+  @if (\App\Support\TestMode::on())<div class="testbar" role="status">Modo test</div>@endif
   <nav class="adm__nav" aria-label="Administración">
     @foreach ($nav as $href => $label)
       @if ($href === '/admin/equipo')<div class="adm__navsep"></div>@endif
@@ -37,7 +38,6 @@ $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_s
   </div>
 </aside>
 <main class="adm__main">
-  @if (\App\Support\TestMode::on())<div class="testbar" role="status"><strong>Modo test</strong> Los emails a alumnos y familias no se envían: llegan a {{ config('school.superadmin') }}.</div>@endif
   @include('partials.flash')
   @yield('content')
 </main>

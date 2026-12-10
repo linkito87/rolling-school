@@ -3,7 +3,7 @@
 @section('content')
 <a class="back" href="/admin/pagos">← Pagos</a>
 <div class="adm__head">
-  <div><h1 class="h1">{{ money($payment->amount_cents) }}</h1><span class="tag tag--{{ $payment->status }}">{{ $payment->statusLabel() }}</span> <span class="tag">{{ \App\Models\Payment::KINDS[$payment->kind] ?? $payment->kind }}</span></div>
+  <div><p class="eyebrow">{{ \App\Models\Payment::KINDS[$payment->kind] ?? 'Pago' }} · {{ $payment->user->displayName() }}</p><h1 class="h1">{{ money($payment->amount_cents) }} <span class="tag tag--{{ $payment->status }}">{{ $payment->statusLabel() }}</span></h1></div>
   @if ($payment->number)<a class="btn btn--sm btn--ghost" href="/admin/pagos/{{ $payment->id }}/recibo" target="_blank">Recibo {{ $payment->number }}</a>@endif
 </div>
 
@@ -18,8 +18,8 @@
     <dl class="dl">
       <dt>Cuenta</dt><dd><a href="/admin/titulares/{{ $payment->user_id }}">{{ $payment->user->displayName() }}</a> · {{ $payment->user->email }}</dd>
       <dt>Creado</dt><dd>{{ fmt_date($payment->created_at, true) }}</dd>
-      <dt>Pagado</dt><dd>{{ fmt_date($payment->paid_at, true) }}{{ $payment->method ? ' · '.$payment->method : '' }}</dd>
-      <dt>Intentos</dt><dd>{{ $payment->attempts }}{{ $payment->last_attempt_at ? ' · último '.fmt_date($payment->last_attempt_at, true) : '' }}</dd>
+      @if ($payment->paid_at)<dt>Pagado</dt><dd>{{ fmt_date($payment->paid_at, true) }} · {{ $payment->method ?: 'tarjeta' }}</dd>@endif
+      @if ($payment->attempts)<dt>Intentos con tarjeta</dt><dd>{{ $payment->attempts }}{{ $payment->last_attempt_at ? ' · último '.fmt_date($payment->last_attempt_at, true) : '' }}</dd>@endif
       @if ($payment->collector)<dt>Cobrado por</dt><dd>{{ $payment->collector->displayName() }}</dd>@endif
       @if ($payment->refunded_cents)<dt>Devuelto</dt><dd>{{ money($payment->refunded_cents) }} · {{ fmt_date($payment->refunded_at, true) }}{{ $payment->refunder ? ' · '.$payment->refunder->displayName() : '' }}<small class="muted" style="display:block">{{ $payment->refund_reason }}</small></dd>@endif
       @if ($payment->failure_message && $payment->isOpen())<dt>Error</dt><dd>{{ $payment->failure_message }}</dd>@endif
@@ -34,13 +34,14 @@
           <form method="post" action="/admin/pagos/{{ $payment->id }}/cobrar" data-confirm="¿Cobrar {{ money($payment->amount_cents) }} con la tarjeta {{ $payment->user->cardLabel() }}?" data-confirm-ok="Cobrar" data-confirm-tone="neutral">@csrf<button class="btn btn--block" type="submit">Cobrar con tarjeta ({{ $payment->user->cardLabel() }})</button></form>
         @endif
         <button type="button" class="btn btn--ghost btn--block" data-cash="/admin/pagos/{{ $payment->id }}/pagado" data-cash-amount="{{ money($payment->amount_cents) }}" data-cash-email="{{ $payment->user->email }}">Registrar pago en mano</button>
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/reenviar">@csrf<button class="btn btn--ghost btn--block" type="submit">Enviar enlace de pago por email</button></form>
+        <form method="post" action="/admin/pagos/{{ $payment->id }}/reenviar" data-confirm-title="¿Enviar el enlace de pago?" data-confirm="Le llegará a {{ $payment->user->email }} un email con el botón para pagar {{ money($payment->amount_cents) }} con tarjeta." data-confirm-ok="Enviar email" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--block" type="submit">Enviar enlace de pago por email</button></form>
+        <button type="button" class="btn btn--ghost btn--block" data-copy="{{ $payment->payUrl() }}">Copiar enlace de pago</button>
         @if ($payment->status === 'failed')
           <form method="post" action="/admin/pagos/{{ $payment->id }}/pendiente" data-confirm-title="¿Dejar pendiente de pago?" data-confirm="Dejará de reintentarse con la tarjeta." data-confirm-ok="Dejar pendiente" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--block" type="submit">Dejar pendiente de pago</button></form>
         @endif
         <form method="post" action="/admin/pagos/{{ $payment->id }}/anular" data-confirm-title="¿Anular este cobro?" data-confirm="No se cobrará." data-confirm-ok="Anular cobro">@csrf<button class="link link--danger" type="submit">Anular cobro</button></form>
       </div>
-      <p class="small muted mt-s">Enlace de pago: <code style="overflow-wrap:anywhere">{{ $payment->payUrl() }}</code></p>
+      <p class="small muted mt-s">«En mano» es efectivo, Bizum, transferencia o datáfono: indicas el día y si se envía el recibo.</p>
     @elseif ($payment->refundable() > 0)
       <a class="btn btn--danger" href="/admin/pagos/{{ $payment->id }}/devolver">Devolver…</a>
       <p class="small muted mt-s">Puedes devolver todo o una parte. Te pediremos confirmar tu identidad.</p>

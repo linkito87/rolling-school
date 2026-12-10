@@ -618,8 +618,7 @@ dialog.search::backdrop { background: rgba(10,0,0,.55); }
 .lockbox .btn { flex: none; }
 fieldset.bare { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.bare:disabled input, fieldset.bare:disabled textarea { opacity: .7; }
-.pwa .testbar { margin-bottom: 1rem; padding: .55rem .85rem; border-radius: 12px; background: rgba(242,169,0,.14); border: 1px dashed rgba(242,169,0,.6); font-size: .9rem; }
-.pwa .testbar strong { color: var(--amber); margin-right: .35rem; text-transform: uppercase; letter-spacing: .06em; }
+.pwa .testbar { display: inline-block; margin-bottom: .75rem; padding: .2rem .7rem; border-radius: 999px; background: rgba(242,169,0,.14); border: 1px dashed rgba(242,169,0,.6); color: var(--amber); font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 
 /* ---------- Condiciones (casilla que se activa al abrir el PDF) ---------- */
 .terms { display: grid; gap: .7rem; margin: .4rem 0 1rem; }

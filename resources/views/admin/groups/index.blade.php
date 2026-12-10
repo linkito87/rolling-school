@@ -132,6 +132,7 @@
 
 @else
   <div class="filters">
+    <span class="filters__label">Exportar a Excel</span>
     <div class="filters__end">
       <a class="btn btn--ghost" href="/admin/clases?{{ http_build_query(array_merge(request()->query(), ['export' => 'xlsx'])) }}">Excel de clases</a>
       <form method="get" action="/admin/exportar/asistencia" class="exportm">

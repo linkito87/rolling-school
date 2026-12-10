@@ -162,7 +162,7 @@ class ChargesTest extends TestCase
         $this->assertSame('extra', $p->items()->first()->kind);
         Mail::assertSent(Notice::class, fn ($m) => str_contains($m->heading, 'Tienes un pago pendiente: 45 €'));
         $this->assertTrue(AuditLog::where('action', 'payment.new')->where('student_id', $s->id)->exists());
-        $this->get('/pago/'.$p->token)->assertOk()->assertSee('Tienes un pago pendiente')->assertSee('Cuota de noviembre · Hija');
+        $this->get('/pago/'.$p->token)->assertOk()->assertSee('Tienes un pago pendiente')->assertSee('Qué vas a pagar')->assertSee('Cuota de noviembre')->assertSee('Cuenta de Padre Nuevo');
         $this->actingAs($this->admin)->get('/admin/alumnos/'.$s->id.'?tab=pagos')->assertOk()->assertSee('Cuota de noviembre · Hija')->assertSee('Extra');
         $this->actingAs($this->admin)->get('/admin/pagos?tipo=manual')->assertOk()->assertSee('Cuota de noviembre · Hija')->assertSee('Nuevo cobro');
 

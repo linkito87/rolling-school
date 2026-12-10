@@ -88,24 +88,46 @@ class SettingsController extends Controller
         return back()->with('ok', 'Nivel «'.$level->name.'» eliminado.');
     }
 
-    /** Crea un tipo de descuento o lo edita mientras nadie lo haya usado: después ya no se toca (se crea otro). */
+    /**
+     * Crea un tipo de descuento o lo edita. Lo que descuenta (nombre, importe, duración) solo se cambia mientras nadie
+     * lo haya usado; quién puede usarlo (código y usos máximos, o solo el equipo) se puede cambiar siempre.
+     */
     public function saveDiscount(Request $request, ?Discount $discount = null)
     {
-        if ($discount?->isUsed()) {
-            return back()->with('error', 'El descuento «'.$discount->name.'» ya se ha usado y no se puede editar. Crea uno nuevo y, si quieres, elimina este.');
-        }
-        $data = $request->validate([
+        $locked = (bool) $discount?->isUsed();
+        $data = $request->validate(($locked ? [] : [
             'name' => 'required|string|max:60', 'type' => 'required|in:percent,amount', 'value' => 'required|numeric|min:0.01|max:1000',
             'duration' => ['required', Rule::in(array_keys(Discount::DURATIONS))],
-        ], ['name.required' => 'Ponle un nombre al descuento.', 'value.required' => 'Indica cuánto se descuenta.', 'duration.required' => 'Elige si es recurrente o de una sola vez.']);
-        if ($data['type'] === 'percent' && $data['value'] > 100) {
+        ]) + ['access' => 'required|in:code,manual', 'code' => 'nullable|string|max:40', 'max_uses' => 'nullable|integer|min:1|max:100000'],
+            ['name.required' => 'Ponle un nombre al descuento.', 'value.required' => 'Indica cuánto se descuenta.', 'duration.required' => 'Elige si es recurrente o de una sola vez.',
+                'access.required' => 'Elige quién puede usar el descuento.', 'max_uses.min' => 'Los usos máximos tienen que ser 1 o más; déjalo vacío si no hay límite.']);
+        if (! $locked && $data['type'] === 'percent' && $data['value'] > 100) {
             return back()->with('error', 'Un porcentaje no puede pasar de 100.');
         }
-        $attrs = ['name' => trim($data['name']), 'percent' => $data['type'] === 'percent' ? (int) round($data['value']) : null,
+        $access = ['code' => null, 'max_uses' => null];
+        if ($data['access'] === 'code') {
+            $code = Discount::normalizeCode($data['code'] ?? '');
+            if (! preg_match('/^[A-Z0-9][A-Z0-9_-]{2,29}$/', $code)) {
+                return back()->withInput()->with('error', 'El código tiene que tener entre 3 y 30 letras o números, sin espacios ni acentos (por ejemplo, VERANO26).');
+            }
+            if (Discount::where('code', $code)->when($discount, fn ($q) => $q->whereKeyNot($discount->id))->exists()) {
+                return back()->withInput()->with('error', 'Ya hay otro descuento con el código '.$code.'. Elige uno distinto.');
+            }
+            $max = ! empty($data['max_uses']) ? (int) $data['max_uses'] : null;
+            if ($max !== null && $discount && $max < $discount->times_used) {
+                return back()->withInput()->with('error', 'Ya lo '.($discount->times_used === 1 ? 'ha usado 1 alumno' : 'han usado '.$discount->times_used.' alumnos').': el máximo no puede ser menor.');
+            }
+            $access = ['code' => $code, 'max_uses' => $max];
+        }
+        $attrs = $locked ? $access : $access + ['name' => trim($data['name']), 'percent' => $data['type'] === 'percent' ? (int) round($data['value']) : null,
             'amount_cents' => $data['type'] === 'amount' ? (int) round($data['value'] * 100) : null, 'duration' => $data['duration']];
+        $new = ! $discount;
         $discount ? $discount->update($attrs) : $discount = Discount::create($attrs);
+        Audit::log('discount.save', $discount->label(), ($new ? 'Nuevo · ' : '').($discount->isManual() ? 'Lo asigna el equipo' : 'Código '.$discount->code.' · '.($discount->max_uses ? 'máximo '.$discount->max_uses.' usos' : 'sin límite de usos')));
 
-        return back()->with('ok', 'Descuento «'.$discount->label().'» guardado: se aplica a '.$discount->durationHint().'. Elígelo al dar de alta, en la ficha de un alumno o marcando varios en Alumnos.');
+        return back()->with('ok', 'Descuento «'.$discount->label().'» guardado: se aplica a '.$discount->durationHint().'. '.($discount->isManual()
+            ? 'Solo lo asigna el equipo: elígelo al dar de alta, en la ficha de un alumno o marcando varios en Alumnos.'
+            : 'Código '.$discount->code.': las familias lo escriben al inscribirse o en Pagos, dentro de su app'.($discount->max_uses ? ', hasta '.($discount->max_uses === 1 ? '1 alumno' : $discount->max_uses.' alumnos') : ', sin límite de usos').'. También puedes ponerlo tú.'));
     }
 
     /** Elimina el tipo de descuento. Quienes lo tienen ahora lo conservan o lo pierden, según se elija. */

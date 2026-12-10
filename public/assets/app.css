@@ -218,6 +218,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .as-user { background: var(--cream); border-radius: 10px; padding: .6rem .9rem; margin-bottom: .9rem; overflow-wrap: anywhere; }
 .hint { margin-top: 1rem; font-size: 1.05rem; color: var(--muted); }
 .legal { margin-top: 1rem; font-size: .98rem; color: var(--muted); line-height: 1.35; }
+/* Código de descuento en el resumen de la inscripción */
+.promo { margin-top: 1rem; padding-top: 1rem; border-top: 2px dashed var(--line); }
+.promo > summary { cursor: pointer; font-weight: 700; color: var(--black); }
+.promo__row { display: flex; gap: .5rem; margin-top: .7rem; }
+.promo__row input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.promo__row input::placeholder { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.promo__msg { margin: .5rem 0 0; font-size: .98rem; line-height: 1.35; color: var(--ok); font-weight: 600; }
+.promo__msg.is-bad { color: var(--ko); }
+.promo + .total { margin-top: 1rem; }
+.sum__row--off { color: var(--ok); font-size: 1rem; font-weight: 600; }
+
 
 /* ---------- Formularios ---------- */
 .field { display: block; border: 0; padding: 0; margin: 0 0 .9rem; min-width: 0; }

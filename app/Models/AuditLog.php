@@ -30,7 +30,7 @@ class AuditLog extends Model
         'discount.restore' => 'Recupera un descuento', 'broadcast.restore' => 'Recupera un borrador de aviso', 'payment.reopen' => 'Reabre un pago anulado',
         'student.move' => 'Cambia de cuenta', 'waitlist.add' => 'Lista de espera', 'waitlist.place' => 'Plaza de la lista de espera', 'waitlist.remove' => 'Sale de la lista de espera',
         'waitlist.notify' => 'Aviso de plaza libre', 'session.substitute' => 'Sustitución',
-        'student.discount' => 'Descuento', 'student.plan' => 'Forma de pago', 'student.stay' => 'Anula la baja', 'student.card' => 'Tarjeta', 'terms.accept' => 'Acepta las condiciones', 'discount.remove' => 'Elimina un descuento',
+        'student.discount' => 'Descuento', 'student.plan' => 'Forma de pago', 'student.stay' => 'Anula la baja', 'student.card' => 'Tarjeta', 'terms.accept' => 'Acepta las condiciones', 'discount.remove' => 'Elimina un descuento', 'discount.save' => 'Guarda un descuento',
         'student.purge' => 'Elimina un alumno para siempre', 'level.purge' => 'Elimina un nivel para siempre', 'holiday.purge' => 'Elimina un festivo para siempre',
         'discount.purge' => 'Elimina un descuento para siempre', 'broadcast.purge' => 'Elimina un borrador de aviso para siempre', 'payment.purge' => 'Elimina un pago anulado para siempre',
         'attendance.add' => 'Marca asistencia', 'attendance.remove' => 'Quita asistencia',

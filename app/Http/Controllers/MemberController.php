@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Absence;
 use App\Models\ClassGroup;
+use App\Models\Discount;
 use App\Models\Payment;
 use App\Models\Student;
 use App\Services\Agenda;
@@ -162,6 +163,27 @@ class MemberController extends Controller
 
         return view('member.payments', ['title' => 'Pagos', 'payments' => $payments, 'students' => $this->students(), 'tab' => 'payments',
             'needsCard' => Welcome::needsCard($user)]);
+    }
+
+    /** La familia escribe un código de descuento: vale desde la próxima cuota y ahora no se cobra nada. */
+    public function redeem(Request $request)
+    {
+        $data = $request->validate(['code' => 'required|string|max:40', 'student' => 'required|integer'],
+            ['code.required' => 'Escribe el código de descuento.', 'student.required' => 'Elige para quién es el descuento.']);
+        $student = $this->ownStudent((int) $data['student']);
+        if ($why = $this->locked($student)) {
+            return back()->withInput()->with('error', $why);
+        }
+        $discount = Discount::byCode($data['code']);
+        if ($why = $discount ? $discount->assignTo($student, 'app') : 'Ese código no existe o ya no se puede usar. Revisa que esté bien escrito.') {
+            return back()->withInput()->with('error', $why);
+        }
+        $sub = $student->subscription()->first();
+        Audit::student($student, 'student.discount', $discount->label().' · '.$discount->durationHint().' · con el código '.$discount->code.' desde la app · queda en '.money($sub->amount_cents));
+        $whose = $student->is_self ? 'tu cuota' : 'la cuota de '.$student->first_name;
+
+        return back()->with('ok', 'Código '.$discount->code.' aplicado: '.$whose.' queda en '.money($sub->amount_cents).' '
+            .($discount->isOnce() ? 'solo en el próximo cobro' : 'desde el próximo cobro').($sub->next_charge_on ? ' ('.fmt_date($sub->next_charge_on).')' : '').'. Ahora no se cobra nada.');
     }
 
     /* ---------------- Forma de pago y baja, por alumno ---------------- */

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Discount;
 use App\Models\Payment;
 use App\Models\Price;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Billing;
 use App\Services\Proration;
+use App\Support\Audit;
 use App\Support\Terms;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -61,6 +63,7 @@ class PublicController extends Controller
             'students.*.period' => ['required', Rule::in(array_keys(config('school.periods')))],
             'students.*.health_notes' => 'nullable|string|max:500',
             'image_consent' => 'nullable|boolean',
+            'discount_code' => 'nullable|string|max:40',
             'terms' => 'accepted',
         ], [
             'terms.accepted' => 'Debes aceptar las condiciones de inscripción.',
@@ -80,6 +83,17 @@ class PublicController extends Controller
             }
         }
 
+        // El código se comprueba antes de crear nada; los usos se gastan al crear cada alumno.
+        $discount = null;
+        if (Discount::normalizeCode($data['discount_code'] ?? '') !== '') {
+            $discount = Discount::byCode($data['discount_code']);
+            if (! $discount || $discount->isManual() || $discount->isSpent()) {
+                return back()->withInput()->withErrors(['discount_code' => ! $discount || $discount->isManual()
+                    ? 'Ese código de descuento no existe o ya no se puede usar. Revísalo o bórralo para seguir sin él.'
+                    : 'Ese código ya se ha usado todas las veces que se podía. Bórralo para seguir sin él.']);
+            }
+        }
+
         if ($me) {
             $payer = $me;
         } else {
@@ -93,7 +107,8 @@ class PublicController extends Controller
             $payer = new User(['email' => $email]);
         }
 
-        $payment = DB::transaction(function () use ($payer, $data, $request) {
+        $without = []; // alumnos que se quedan sin el descuento porque se acabaron los usos
+        $payment = DB::transaction(function () use ($payer, $data, $request, $discount, &$without) {
             $payer->fill(['name' => $data['name'], 'phone' => $data['phone'], 'tax_id' => $data['tax_id'] ?? null, 'address' => $data['address'] ?? null])->save();
             $students = [];
             foreach ($data['students'] as $s) {
@@ -105,6 +120,11 @@ class PublicController extends Controller
                     'status' => 'pending_payment',
                 ]);
                 $this->billing->subscribe($student, (int) $s['weekly'], $s['period']);
+                if ($discount && $discount->assignTo($student, 'signup')) {
+                    $without[] = $student->first_name;
+                } elseif ($discount) {
+                    Audit::student($student, 'student.discount', $discount->label().' · '.$discount->durationHint().' · con el código '.$discount->code.' al inscribirse');
+                }
                 $students[] = $student;
             }
 
@@ -113,7 +133,28 @@ class PublicController extends Controller
             return $this->billing->createSignupPayment($payer, $students, true);
         });
 
-        return redirect('/pago/'.$payment->token);
+        $to = redirect('/pago/'.$payment->token);
+        if (! $discount) {
+            return $to;
+        }
+
+        return $without
+            ? $to->with('error', 'El código '.$discount->code.' no tenía usos para todos: '.implode(', ', $without).' '.(count($without) === 1 ? 'se queda' : 'se quedan').' sin el descuento. Los importes de abajo ya lo tienen en cuenta.')
+            : $to->with('ok', 'Código '.$discount->code.' aplicado: '.$discount->label().', '.$discount->durationHint().'.');
+    }
+
+    /** Comprueba un código de descuento para enseñarlo en el resumen de la inscripción. No gasta ningún uso. */
+    public function discountCode(Request $request)
+    {
+        $discount = Discount::byCode((string) $request->query('codigo'));
+        if (! $discount || $discount->isManual()) {
+            return response()->json(['ok' => false, 'error' => 'Ese código no existe o ya no se puede usar.']);
+        }
+        if ($discount->isSpent()) {
+            return response()->json(['ok' => false, 'error' => 'Ese código ya se ha usado todas las veces que se podía.']);
+        }
+
+        return response()->json(['ok' => true] + $discount->forSummary());
     }
 
     /* ---------------- Página de pago ---------------- */

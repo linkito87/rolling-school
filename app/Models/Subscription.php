@@ -41,11 +41,13 @@ class Subscription extends Model
         return (int) ($this->discount_id ? ($this->base_cents ?? $this->amount_cents) : $this->amount_cents);
     }
 
-    /** Pone (o quita, con null) un descuento sobre la tarifa. $baseCents: tarifa nueva, si cambia a la vez. */
-    public function setDiscount(?Discount $discount, ?Carbon $until = null, ?int $baseCents = null): void
+    /** Pone (o quita, con null) un descuento sobre la tarifa, sin mirar si le quedan usos: eso lo decide Discount::assignTo(). $baseCents: tarifa nueva, si cambia a la vez. */
+    public function setDiscount(?Discount $discount, ?Carbon $until = null, ?int $baseCents = null, string $source = 'team'): void
     {
         $base = $baseCents ?? $this->baseCents();
-        if ($discount && (int) $this->discount_id !== (int) $discount->id) {
+        // Cada alumno cuenta como un uso, una sola vez: volver a ponérselo no gasta otro.
+        if ($discount && (int) $this->discount_id !== (int) $discount->id && ! $discount->uses()->where('student_id', $this->student_id)->exists()) {
+            $discount->uses()->create(['student_id' => $this->student_id, 'source' => $source]);
             $discount->increment('times_used');
         }
         // El de una sola vez no tiene fecha de fin: se quita solo al hacer el siguiente cobro.

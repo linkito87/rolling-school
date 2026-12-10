@@ -226,6 +226,16 @@ body.pwa--light .fees__main .fees__when { color: var(--f-text); }
 body.pwa--light .fees__amt { flex: none; align-self: flex-start; font: 700 1.45rem/1.2 var(--display); color: var(--f-ink); }
 body.pwa--light .cardline { display: flex; align-items: center; gap: .6rem; margin: .7rem 0 0; padding-top: .8rem; border-top: 1px solid var(--f-line); color: var(--f-mu); font-size: .92rem; line-height: 1.4; }
 body.pwa--light .cardline .ico { color: var(--f-ink); }
+/* Código de descuento, plegado al final de las cuotas */
+body.pwa--light .codebox { margin-top: .8rem; padding-top: .8rem; border-top: 1px solid var(--f-line); }
+body.pwa--light .codebox > summary { display: flex; align-items: center; gap: .6rem; list-style: none; cursor: pointer; font-weight: 600; font-size: .92rem; color: var(--f-ink); }
+body.pwa--light .codebox > summary::-webkit-details-marker { display: none; }
+body.pwa--light .codebox > summary span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--f-amber); text-decoration-thickness: 2px; }
+body.pwa--light .codebox[open] > summary span { text-decoration: none; }
+body.pwa--light .codebox form { margin: .9rem 0 0; }
+body.pwa--light .codebox__in { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+body.pwa--light .codebox .legal { margin: .7rem 0 0; text-align: center; font-size: .9rem; }
+
 body.pwa--light .paylist { gap: .5rem; }
 body.pwa--light .payrow__main strong { font: 700 1.3rem/1.15 var(--display); color: var(--f-ink); }
 body.pwa--light .payrow__main small { color: var(--f-text); font-size: .9rem; line-height: 1.35; }

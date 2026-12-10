@@ -83,7 +83,7 @@ $cobro = old('cobro', 'tarjeta');
           @if ($discounts->isEmpty())
             <span class="small muted">No hay ninguno creado. Se crean en <a href="/admin/ajustes">Tarifas y condiciones</a>.</span>
           @else
-            <select name="discount_id" class="alta__select"><option value="">Sin descuento</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected(old('discount_id') == $d->id)>{{ $d->optionLabel() }}</option>@endforeach</select>
+            <select name="discount_id" class="alta__select"><option value="">Sin descuento</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected(old('discount_id') == $d->id) @disabled($d->isSpent())>{{ $d->optionLabel() }}</option>@endforeach</select>
           @endif</div>
       </div>
     </section>

@@ -760,6 +760,15 @@ body.adm .ask .btn--danger:hover { filter: brightness(.92); }
 .adm .bulkbar .btn--ghost:hover { background: rgba(255,255,255,.12); border-color: #fff; }
 
 /* Lista para elegir varios (dentro de un diálogo) */
+/* Descuentos: el código se ve como lo escribirá la familia, y sus campos se esconden si lo asigna solo el equipo. */
+.adm .codechip { display: inline-block; padding: 2px 8px; border: 1px dashed var(--a-line-strong, #C9CCD3); border-radius: 6px; background: var(--a-sunk); font: 600 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; color: var(--a-ink); }
+.adm .codeinput { text-transform: uppercase; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; }
+.adm .codeinput::placeholder { text-transform: none; }
+.adm .discaccess__code { margin-top: 12px; }
+.adm .disclocked { margin: 0 0 16px; padding: 12px; border-radius: 10px; background: var(--a-sunk); }
+.adm .disclocked small { display: block; margin-top: 4px; color: var(--a-muted); font-size: 12.5px; line-height: 1.4; }
+.adm .discaccess:has(input[value="manual"]:checked) .discaccess__code { display: none; }
+.adm .t-ko { color: var(--a-ko); font-weight: 600; }
 .adm .picklist__q { width: 100%; margin-bottom: 8px; }
 .adm .picklist { max-height: min(46vh, 380px); overflow-y: auto; border: 1px solid var(--a-line); border-radius: 10px; }
 .adm .picklist label { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--a-line); cursor: pointer; }

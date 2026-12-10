@@ -164,10 +164,13 @@ class TrashController extends Controller
                 return back()->with('ok', 'Nivel «'.$l->name.'» recuperado.');
             case 'descuentos':
                 $d = Discount::onlyTrashed()->findOrFail($id);
+                // Si mientras tanto otro descuento ha cogido su código, vuelve sin él: solo lo asigna el equipo.
+                $taken = ! $d->isManual() && Discount::where('code', $d->code)->exists() ? $d->code : null;
                 $d->restore();
+                $taken && $d->update(['code' => null, 'max_uses' => null]);
                 Audit::log('discount.restore', $d->label());
 
-                return back()->with('ok', 'Descuento «'.$d->name.'» recuperado.');
+                return back()->with('ok', 'Descuento «'.$d->name.'» recuperado.'.($taken ? ' Vuelve sin su código '.$taken.', que ahora usa otro descuento: de momento solo lo asigna el equipo. Ponle otro código en Tarifas y condiciones.' : ''));
             case 'avisos':
                 $b = Broadcast::onlyTrashed()->where('status', 'draft')->findOrFail($id);
                 $b->restore();

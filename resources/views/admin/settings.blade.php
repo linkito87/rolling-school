@@ -58,24 +58,21 @@
 
 <section class="card crud">
   <div class="crud__head">
-    <div><h2 class="h3">Descuentos <span class="tag">{{ $discounts->count() }}</span></h2><p class="small muted">En euros o en porcentaje, para todas las cuotas o solo para el próximo cobro. No se aplican solos: se eligen al dar de alta, en la ficha de cada alumno o marcando varios en Alumnos.</p></div>
+    <div><h2 class="h3">Descuentos <span class="tag">{{ $discounts->count() }}</span></h2><p class="small muted">En euros o en porcentaje, para todas las cuotas o solo para el próximo cobro. Con código, la familia lo escribe al inscribirse o en Pagos, dentro de su app, hasta agotar sus usos; sin código, solo los asigna el equipo (en el alta, en la ficha o marcando varios en Alumnos).</p></div>
     <button type="button" class="btn btn--sm" data-dialog="dlg-add-discount">@icon('plus') Añadir descuento</button>
   </div>
   <div class="tablewrap"><table class="table">
-    <thead><tr><th>Nombre</th><th>Descuento</th><th>Se aplica a</th><th>Lo tienen ahora</th><th></th></tr></thead>
+    <thead><tr><th>Nombre</th><th>Descuento</th><th>Se aplica a</th><th>Quién puede usarlo</th><th>Lo tienen ahora</th><th></th></tr></thead>
     <tbody>
       @forelse ($discounts as $d)
         <tr>
           <td><strong>{{ $d->name }}</strong></td>
           <td class="t-nowrap">{{ $d->valueLabel() }}</td>
           <td><span class="tag {{ $d->isOnce() ? 'tag--trial' : '' }}">{{ \App\Models\Discount::DURATIONS[$d->duration] ?? $d->duration }}</span></td>
+          <td>@if ($d->isManual())Lo asigna el equipo<small>{{ $d->usesLabel() }}</small>@else<code class="codechip">{{ $d->code }}</code><small>{{ $d->usesLabel() }}@if ($d->isSpent()) · <span class="t-ko">agotado</span>@endif</small>@endif</td>
           <td>@if ($d->subscriptions_count)<a href="/admin/alumnos?estado=todos&descuento={{ $d->id }}">{{ $d->subscriptions_count }} {{ $d->subscriptions_count === 1 ? 'alumno' : 'alumnos' }}</a>@else<span class="muted">{{ $d->isUsed() ? 'Nadie ahora' : 'Sin usar' }}</span>@endif</td>
           <td class="t-right crud__act">
-            @if ($d->isUsed())
-              <span class="small muted" title="Para cambiarlo, crea otro descuento y elimina este.">Ya usado: no se edita</span>
-            @else
-              <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">@icon('pencil') Editar</button>
-            @endif
+            <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">@icon('pencil') Editar</button>
             @if ($d->subscriptions_count)
               <button type="button" class="btn btn--sm btn--ghost btn--danger" data-dialog="dlg-discount-del-{{ $d->id }}">@icon('trash') Eliminar</button>
             @else
@@ -84,11 +81,11 @@
           </td>
         </tr>
       @empty
-        <tr><td colspan="5" class="muted">Todavía no hay descuentos. Crea, por ejemplo, «Hermanos» con un 10 % recurrente o «Bienvenida» con 10 € de una sola vez.</td></tr>
+        <tr><td colspan="6" class="muted">Todavía no hay descuentos. Crea, por ejemplo, «Hermanos» con un 10 % recurrente o «Bienvenida» con 10 € de una sola vez.</td></tr>
       @endforelse
     </tbody>
   </table></div>
-  <p class="crud__note">Un descuento que ya ha usado alguien no se puede editar, para que lo cobrado y lo acordado no cambien: crea otro y elimina el antiguo.</p>
+  <p class="crud__note">Lo que descuenta un descuento ya usado no se cambia, para que lo cobrado y lo acordado sigan igual: crea otro y elimina el antiguo. El código y los usos máximos sí se pueden cambiar siempre. Cada alumno cuenta como un uso, una sola vez.</p>
 </section>
 
 <section class="card crud">
@@ -117,7 +114,8 @@
   </table></div>
 </section>
 
-@foreach (collect([null])->concat($discounts->reject->isUsed()) as $d)
+@foreach (collect([null])->concat($discounts) as $d)
+@php $lockedDisc = (bool) $d?->isUsed(); @endphp
 <dialog class="sheet sheet--sm" id="{{ $d ? 'dlg-discount-'.$d->id : 'dlg-add-discount' }}" aria-labelledby="disc-{{ $d?->id ?? 'new' }}-title">
   <header class="sheet__head">
     <div><p class="sheet__eyebrow">Descuentos</p><h2 class="h3" id="disc-{{ $d?->id ?? 'new' }}-title">{{ $d ? 'Editar «'.$d->name.'»' : 'Añadir descuento' }}</h2></div>
@@ -125,6 +123,9 @@
   </header>
   <form method="post" action="/admin/ajustes/descuentos{{ $d ? '/'.$d->id : '' }}">
     @csrf
+    @if ($lockedDisc)
+      <p class="disclocked"><strong>{{ $d->label() }}</strong>, {{ $d->durationHint() }}.<small>Ya lo ha usado alguien: lo que descuenta no se cambia (para eso, crea otro y elimina este). Sí puedes cambiar quién puede usarlo.</small></p>
+    @else
     <label class="field"><span>Nombre <small>como lo verá la familia en su recibo</small></span><input type="text" name="name" maxlength="60" value="{{ $d?->name }}" placeholder="p. ej. Hermanos" required></label>
     <div class="sf__grid">
       <label class="field"><span>Tipo</span><select name="type"><option value="percent" @selected(! $d || $d->percent !== null)>Porcentaje (%)</option><option value="amount" @selected($d && $d->percent === null)>Importe fijo (€)</option></select></label>
@@ -136,7 +137,21 @@
         <label class="paycard"><input type="radio" name="duration" value="once" @checked($d?->isOnce())><span><strong>Solo el próximo cobro</strong><small>Una sola vez: en el primer pago si se pone en el alta, o en la siguiente cuota. Después paga la tarifa normal.</small></span></label>
       </div>
     </div>
-    <p class="small muted">En cuanto se lo pongas a alguien ya no se podrá editar.</p>
+    @endif
+    <div class="field discaccess"><span>Quién puede usarlo</span>
+      <div class="paycards paycards--2">
+        <label class="paycard"><input type="radio" name="access" value="code" @checked(! $d || ! $d->isManual())><span><strong>Quien tenga el código</strong><small>La familia lo escribe al inscribirse o en Pagos de su app. También se lo puedes poner tú.</small></span></label>
+        <label class="paycard"><input type="radio" name="access" value="manual" @checked($d?->isManual())><span><strong>Solo a quien yo se lo asigne</strong><small>Sin código y sin límite de usos: se lo pones tú en el alta, en la ficha o a varios a la vez.</small></span></label>
+      </div>
+      <div class="discaccess__code">
+        <div class="sf__grid">
+          <label class="field"><span>Código <small>sin espacios</small></span><input type="text" name="code" maxlength="30" value="{{ $d?->code }}" placeholder="VERANO26" autocapitalize="characters" autocomplete="off" spellcheck="false" class="codeinput"></label>
+          <label class="field"><span>Usos máximos <small>opcional</small></span><input type="number" name="max_uses" min="{{ max(1, (int) $d?->times_used) }}" max="100000" step="1" value="{{ $d?->max_uses }}" placeholder="Sin límite" inputmode="numeric"></label>
+        </div>
+        <p class="small muted">Cada alumno gasta un uso, una sola vez. Vacío: cualquiera que tenga el código. Con 1: un solo alumno, aunque sea recurrente.@if ($d?->isUsed()) Hasta ahora: {{ mb_strtolower($d->usesLabel()) }}.@endif</p>
+      </div>
+    </div>
+    @unless ($lockedDisc)<p class="small muted">En cuanto lo use alguien ya no se podrá cambiar lo que descuenta.</p>@endunless
     <div class="sheet__actions mt-s">
       <button class="btn btn--ghost" type="button" data-close>Cancelar</button>
       <button class="btn" type="submit">@icon($d ? 'check' : 'plus') {{ $d ? 'Guardar' : 'Añadir descuento' }}</button>

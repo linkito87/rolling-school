@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\Notice;
+use App\Models\Discount;
 use App\Models\Payment;
 use App\Models\Price;
 use App\Models\Student;
@@ -502,6 +503,7 @@ class Billing
 
     public function cancel(Student $student, ?string $reason = null, ?string $note = null): void
     {
+        Discount::releaseFor($student); // quien no llegó a pagar deja libre el uso de su código
         $student->update(['status' => 'cancelled', 'cancelled_on' => today(),
             'cancel_reason' => $reason ?? $student->cancel_reason, 'cancel_note' => $note ?? $student->cancel_note]);
         $student->subscription?->update(['status' => 'cancelled', 'next_charge_on' => null, 'paused_until' => null]);

@@ -6,7 +6,11 @@
   <p>Tus cuotas y los recibos de todo lo que has pagado.</p>
 </div>
 
-@php $subs = $students->filter(fn ($s) => $s->subscription && $s->status !== 'cancelled'); @endphp
+@php
+$subs = $students->filter(fn ($s) => $s->subscription && $s->status !== 'cancelled');
+// Un código vale para quien tiene la cuota en marcha y no ha tramitado la baja.
+$forCode = $subs->filter(fn ($s) => ! $s->subscription->ends_on && in_array($s->subscription->status, ['active', 'paused'], true))->values();
+@endphp
 @if ($subs->isNotEmpty())
   <div class="card">
     <h2 class="h3">{{ $subs->count() > 1 ? 'Vuestras cuotas' : 'Tu cuota' }}</h2>
@@ -40,6 +44,28 @@
       <p class="cardline">@icon('card')<span>Se cobra el día {{ config('school.billing_day') }} en tu tarjeta {{ auth()->user()->cardLabel() }}. <a class="link" href="/app/perfil#tarjeta">Cambiar tarjeta</a></span></p>
     @elseif ($needsCard)
       <p class="cardline">@icon('card')<span>No tienes tarjeta guardada. Con ella las cuotas se cobran solas el día {{ config('school.billing_day') }}, y al guardarla no se cobra nada. <a class="link" href="/app/perfil#tarjeta">Añadir tarjeta</a></span></p>
+    @endif
+    @if ($forCode->isNotEmpty())
+      <details class="codebox" @if (old('code')) open @endif>
+        <summary>@icon('percent')<span>¿Tienes un código de descuento?</span></summary>
+        <form method="post" action="/app/descuento">
+          @csrf
+          @if ($forCode->count() > 1)
+            <label class="field"><span>Para quién es</span>
+              <select name="student" required>
+                @foreach ($forCode as $s)<option value="{{ $s->id }}" @selected((int) old('student') === $s->id)>{{ $s->first_name }}</option>@endforeach
+              </select>
+            </label>
+          @else
+            <input type="hidden" name="student" value="{{ $forCode->first()->id }}">
+          @endif
+          <label class="field"><span>Código</span>
+            <input class="codebox__in" type="text" name="code" value="{{ old('code') }}" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          </label>
+          <button class="btn btn--block" type="submit">@icon('check')Aplicar el código</button>
+          <p class="legal">Vale desde {{ $forCode->count() > 1 ? 'su' : 'la' }} próxima cuota. Ahora no se cobra nada.</p>
+        </form>
+      </details>
     @endif
   </div>
 @endif

@@ -62,6 +62,14 @@ $old = old('students', $preset ? [$preset] : []);
       <div class="sum" data-summary>
         <h2 class="h3">Resumen</h2>
         <div data-lines></div>
+        <details class="promo" @if (old('discount_code')) open @endif>
+          <summary>¿Tienes un código de descuento?</summary>
+          <div class="promo__row">
+            <input type="text" name="discount_code" value="{{ old('discount_code') }}" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escríbelo aquí" aria-label="Código de descuento" data-code>
+            <button type="button" class="btn btn--ghost btn--sm" data-code-apply>Aplicar</button>
+          </div>
+          <p class="promo__msg" data-code-msg role="status" hidden></p>
+        </details>
         <div class="total"><span>Hoy pagas</span><strong data-total>—</strong></div>
         <button class="btn btn--lg btn--block" type="submit"><span class="spinner"></span><span class="btn__label">Continuar al pago</span></button>
         <p class="legal">Hoy pagas solo las semanas que quedan hasta el siguiente cobro. Después, la cuota se cobra en la misma tarjeta el día {{ config('school.billing_day') }} del mes, del trimestre o de octubre, según la forma de pago.</p>

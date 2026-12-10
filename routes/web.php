@@ -25,6 +25,7 @@ Route::post('/acceso', function (Request $request) {
 Route::get('/', [PublicController::class, 'home']);
 Route::get('/inscripcion', [PublicController::class, 'signupForm']);
 Route::post('/inscripcion', [PublicController::class, 'signup'])->middleware('throttle:10,1');
+Route::get('/api/descuento', [PublicController::class, 'discountCode'])->middleware('throttle:20,1');
 Route::get('/pago/{token}', [PublicController::class, 'pay'])->where('token', '[a-f0-9]{32}');
 Route::post('/pago/{token}/condiciones', [TermsController::class, 'acceptForPayment'])->where('token', '[a-f0-9]{32}')->middleware('throttle:20,1');
 Route::get('/condiciones', [TermsController::class, 'show']);
@@ -81,6 +82,7 @@ Route::middleware(['auth', 'terms'])->prefix('app')->group(function () {
     Route::get('/baja/{student}', [MemberController::class, 'leaveForm'])->whereNumber('student');
     Route::post('/baja/{student}', [MemberController::class, 'leave'])->whereNumber('student')->middleware('throttle:10,1');
     Route::post('/baja/{student}/anular', [MemberController::class, 'stay'])->whereNumber('student')->middleware('throttle:10,1');
+    Route::post('/descuento', [MemberController::class, 'redeem'])->middleware('throttle:10,1');
     Route::get('/recibo/{payment}', [MemberController::class, 'receipt'])->whereNumber('payment');
     Route::get('/perfil', [MemberController::class, 'profile']);
     // Cambios en la cuenta: piden código (o passkey) si no se ha confirmado en los últimos minutos.

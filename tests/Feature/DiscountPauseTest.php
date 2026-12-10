@@ -46,16 +46,16 @@ class DiscountPauseTest extends TestCase
     public function test_discount_types_are_managed_in_fees_page(): void
     {
         $this->actingAs($this->admin)->get('/admin/ajustes')->assertOk()->assertSee('Descuentos')->assertSee('Añadir descuento')->assertSee('Añadir nivel');
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Sin duración', 'type' => 'percent', 'value' => 10])->assertSessionHasErrors('duration');
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Hermanos', 'type' => 'percent', 'value' => 10, 'duration' => 'forever'])
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Sin duración', 'type' => 'percent', 'value' => 10, 'access' => 'manual'])->assertSessionHasErrors('duration');
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Hermanos', 'type' => 'percent', 'value' => 10, 'duration' => 'forever', 'access' => 'manual'])
             ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Hermanos (−10 %)') && str_contains($m, 'todas las cuotas'));
         $d = Discount::firstOrFail();
         $this->assertSame([4500, 'forever', false], [$d->apply(5000), $d->duration, $d->isUsed()]);
 
         // Mientras nadie lo haya usado se puede editar: importe, tipo y duración.
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$d->id, ['name' => 'Bienvenida', 'type' => 'amount', 'value' => '7.50', 'duration' => 'once'])->assertSessionHas('ok');
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$d->id, ['name' => 'Bienvenida', 'type' => 'amount', 'value' => '7.50', 'duration' => 'once', 'access' => 'manual'])->assertSessionHas('ok');
         $this->assertSame([4250, true, 'Bienvenida'], [$d->refresh()->apply(5000), $d->isOnce(), $d->name]);
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Mal', 'type' => 'percent', 'value' => 150, 'duration' => 'forever'])->assertSessionHas('error');
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos', ['name' => 'Mal', 'type' => 'percent', 'value' => 150, 'duration' => 'forever', 'access' => 'manual'])->assertSessionHas('error');
         $this->actingAs($this->admin)->get('/admin/ajustes')->assertSee('Una sola vez')->assertSee('dlg-discount-'.$d->id, false);
 
         $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$d->id.'/eliminar')->assertSessionHas('ok', fn ($m) => str_contains($m, 'Nadie lo tenía') && str_contains($m, 'Papelera'));
@@ -73,11 +73,11 @@ class DiscountPauseTest extends TestCase
         $otherSub->setDiscount($strip);
         $this->assertSame([1, true], [$keep->refresh()->times_used, $keep->isUsed()]);
 
-        // Ya lo ha usado alguien: ni el nombre ni el importe se pueden cambiar.
-        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$keep->id, ['name' => 'Hermanos', 'type' => 'percent', 'value' => 50, 'duration' => 'forever'])
-            ->assertSessionHas('error', fn ($m) => str_contains($m, 'no se puede editar'));
-        $this->assertSame(10, (int) $keep->refresh()->percent);
-        $this->actingAs($this->admin)->get('/admin/ajustes')->assertOk()->assertSee('Ya usado: no se edita')->assertSee('dlg-discount-del-'.$keep->id, false);
+        // Ya lo ha usado alguien: ni el nombre ni el importe cambian, aunque lleguen en el formulario.
+        $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$keep->id, ['name' => 'Otro nombre', 'type' => 'percent', 'value' => 50, 'duration' => 'once', 'access' => 'manual'])
+            ->assertSessionHas('ok');
+        $this->assertSame([10, 'Hermanos', 'forever'], [(int) $keep->refresh()->percent, $keep->name, $keep->duration]);
+        $this->actingAs($this->admin)->get('/admin/ajustes')->assertOk()->assertSee('lo que descuenta no se cambia')->assertSee('dlg-discount-del-'.$keep->id, false);
 
         // Para eliminarlo hay que decidir qué pasa con quien lo tiene.
         $this->actingAs($this->admin)->post('/admin/ajustes/descuentos/'.$keep->id.'/eliminar')->assertSessionHas('error');

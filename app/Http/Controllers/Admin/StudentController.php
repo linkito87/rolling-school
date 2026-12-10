@@ -166,17 +166,28 @@ class StudentController extends Controller
                 $discount = ! empty($data['discount_id']) ? Discount::find($data['discount_id']) : null;
                 $until = ! empty($data['discount_until']) ? Carbon::parse($data['discount_until']) : null;
                 $done = 0;
+                $left = 0; // se quedan sin él porque el descuento ya no tiene usos libres
                 foreach ($students as $s) {
                     if (! $s->subscription || $s->status === 'cancelled' || (int) $s->subscription->discount_id === (int) $discount?->id) {
                         continue;
                     }
-                    $s->subscription->setDiscount($discount, $until);
+                    if ($discount) {
+                        if ($discount->assignTo($s, 'team', $until)) {
+                            $left++;
+
+                            continue;
+                        }
+                        $s->unsetRelation('subscription');
+                    } else {
+                        $s->subscription->setDiscount(null);
+                    }
                     Audit::student($s, 'student.discount', $discount ? $discount->label().' · queda en '.money($s->subscription->amount_cents) : 'Quitado: vuelve a '.money($s->subscription->amount_cents));
                     $done++;
                 }
+                $out = $left ? ' '.($left === 1 ? '1 alumno se queda' : $left.' alumnos se quedan').' sin él: el descuento ya ha gastado sus usos ('.$discount->usesLabel().'). Súbele el máximo en Tarifas y condiciones.' : '';
 
-                return back()->with('ok', ($discount ? 'Descuento '.$discount->label().' aplicado a ' : 'Descuento quitado a ').$done.' '.($done === 1 ? 'alumno' : 'alumnos')
-                    .'. Vale desde la próxima cuota; lo ya cobrado no cambia. No se ha enviado ningún email.');
+                return back()->with($done || ! $left ? 'ok' : 'error', ($discount ? 'Descuento '.$discount->label().' aplicado a ' : 'Descuento quitado a ').$done.' '.($done === 1 ? 'alumno' : 'alumnos')
+                    .'. Vale desde la próxima cuota; lo ya cobrado no cambia.'.$out.' No se ha enviado ningún email.');
 
             case 'tarjeta':
                 $users = User::whereKey($students->pluck('guardian_id')->unique())->orderBy('name')->get();
@@ -313,6 +324,9 @@ class StudentController extends Controller
             'paid_on' => 'nullable|date|before_or_equal:today',
             'receipt' => 'nullable|boolean',
         ], ['paid_on.before_or_equal' => 'La fecha de pago no puede ser futura.']);
+        if (! empty($data['discount_id']) && ($chosen = Discount::find($data['discount_id'])) && $chosen->isSpent()) {
+            return back()->withInput()->with('error', 'El descuento «'.$chosen->name.'» ya ha gastado sus usos ('.$chosen->usesLabel().'). Elige otro o súbele el máximo en Tarifas y condiciones.');
+        }
         // El email es del propio alumno si es adulto (o no consta la edad) y no hay persona de contacto.
         $self = (empty($data['birthdate']) || Carbon::parse($data['birthdate'])->age >= config('school.adult_age')) && empty($data['contact_first_name']);
 
@@ -329,8 +343,8 @@ class StudentController extends Controller
                 'level_id' => $data['level_id'] ?? null, 'notes' => $data['notes'] ?? null, 'status' => 'pending_payment',
             ] + self::more($data));
             $sub = $this->billing->subscribe($student, (int) $data['weekly'], $data['period']);
-            if (! empty($data['discount_id']) && ($discount = Discount::find($data['discount_id']))) {
-                $sub->setDiscount($discount);
+            if (! empty($data['discount_id']) && ($discount = Discount::find($data['discount_id'])) && ! $discount->assignTo($student)) {
+                $sub->refresh();
                 Audit::student($student, 'student.discount', $discount->label().' · '.$discount->durationHint().' · en el alta');
             }
             if (($data['cobro'] ?? 'tarjeta') !== 'tarjeta' && $request->boolean('manual')) {
@@ -470,6 +484,10 @@ class StudentController extends Controller
             $discount = null;
         }
         $before = $sub->discount_id;
+        // Uno distinto del que tenía gasta un uso: si ya no le quedan, no se toca nada.
+        if ($discount && (int) $discount->id !== (int) $before && ($why = $discount->refusalFor($student))) {
+            return back()->withInput()->with('error', $why);
+        }
         $sub->update([
             'weekly' => $data['weekly'], 'period' => $data['period'], 'status' => $data['status'],
             'next_charge_on' => $data['next_charge_on'] ?? null, 'ends_on' => $data['ends_on'] ?? null, 'billing_mode' => $data['billing_mode'],

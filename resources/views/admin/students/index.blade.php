@@ -198,7 +198,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
       <div class="sheet__actions mt-s"><button type="button" class="btn" data-close>Entendido</button></div>
     @else
       <label class="field"><span>Descuento</span>
-        <select name="discount_id"><option value="">Quitar el que tengan</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($loop->first)>{{ $d->optionLabel() }}</option>@endforeach</select></label>
+        <select name="discount_id"><option value="">Quitar el que tengan</option>@foreach ($discounts as $d)<option value="{{ $d->id }}" @selected($loop->first && ! $d->isSpent()) @disabled($d->isSpent())>{{ $d->optionLabel() }}</option>@endforeach</select></label>
       <label class="field"><span>Hasta <small>opcional y solo para los recurrentes; después vuelve a la tarifa normal</small></span><input type="date" name="discount_until" min="{{ today()->toDateString() }}"></label>
       <p class="small muted">Se resta de la tarifa de cada uno y vale desde su próxima cuota (si es de una sola vez, solo en esa); lo ya cobrado no cambia. Los que están de baja se quedan igual.</p>
       <p class="small muted">No se envía ningún email.</p>

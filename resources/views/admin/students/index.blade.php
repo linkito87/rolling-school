@@ -13,6 +13,7 @@ $active = collect(request()->except('page', 'orden', 'dir'))->filter(fn ($v) => 
   <div class="actions">
     <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx'])) }}">Excel de alumnos</a>
     <a class="btn btn--ghost" href="/admin/alumnos?{{ http_build_query(array_merge(request()->except('page'), ['export' => 'xlsx', 'de' => 'titulares'])) }}">Excel de cuentas</a>
+    <a class="btn btn--ghost" href="/admin/alumnos/revisar">Revisar datos</a>
     <a class="btn btn--ghost" href="/admin/alumnos/importar">Importar</a>
     <a class="btn" href="/admin/alumnos/nuevo">Nueva alta</a>
   </div>

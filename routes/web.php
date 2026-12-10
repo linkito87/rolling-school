@@ -102,6 +102,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::post('/alumnos/importar', [Admin\ImportController::class, 'preview'])->middleware('throttle:20,1');
     Route::post('/alumnos/importar/confirmar', [Admin\ImportController::class, 'store']);
     Route::post('/alumnos', [Admin\StudentController::class, 'store']);
+    Route::get('/alumnos/revisar', [Admin\DataReviewController::class, 'index']);
+    Route::post('/alumnos/revisar/nombres', [Admin\DataReviewController::class, 'names']);
+    Route::post('/alumnos/revisar/nacimiento', [Admin\DataReviewController::class, 'births']);
     Route::post('/alumnos/bloque', [Admin\StudentController::class, 'bulk']);
     Route::get('/alumnos/{student}', [Admin\StudentController::class, 'show'])->whereNumber('student');
     Route::post('/alumnos/{student}', [Admin\StudentController::class, 'update'])->whereNumber('student');

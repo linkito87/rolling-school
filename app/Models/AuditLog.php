@@ -25,6 +25,7 @@ class AuditLog extends Model
         'student.groups' => 'Cambia de clase', 'student.level' => 'Cambia de nivel', 'student.bulk' => 'Acción en bloque',
         'student.trial' => 'Clase de prueba', 'student.sub' => 'Cambia la suscripción', 'student.reactivate' => 'Reactiva al alumno',
         'student.cancel' => 'Baja', 'student.leave' => 'Programa la baja', 'student.pause' => 'Pausa la cuota', 'student.resume' => 'Reanuda la cuota',
+        'student.rename' => 'Corrige el nombre', 'account.rename' => 'Corrige el nombre de una cuenta', 'student.birthdate' => 'Fecha de nacimiento',
         'holiday.restore' => 'Recupera un festivo', 'level.restore' => 'Recupera un nivel', 'group.restore' => 'Recupera una clase', 'student.restore' => 'Recupera un alumno',
         'discount.restore' => 'Recupera un descuento', 'broadcast.restore' => 'Recupera un borrador de aviso', 'payment.reopen' => 'Reabre un pago anulado',
         'student.move' => 'Cambia de cuenta', 'waitlist.add' => 'Lista de espera', 'waitlist.place' => 'Plaza de la lista de espera', 'waitlist.remove' => 'Sale de la lista de espera',

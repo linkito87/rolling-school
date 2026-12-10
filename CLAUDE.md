@@ -10,7 +10,7 @@ Portal de la escuela de patinaje de Rolling Dance (Laravel 13, PHP 8.3, sin buil
 - **Nada de diálogos del navegador.** Para confirmar usa `data-confirm`, `data-confirm-title`, `data-confirm-ok` y `data-confirm-tone` en el formulario (diálogo propio de `app.js`).
 - **Todo lo que se borra es borrado suave** (`SoftDeletes`), pide confirmación y queda en Actividad (`Audit::log`).
 - **Explica las consecuencias** en el propio botón o junto a él: si se envía un email, si se cobra, si queda pendiente.
-- Antes de dar algo por terminado: tests (`php artisan test`), Pint (`vendor/bin/pint`) y **capturas con Playwright** de cada pantalla tocada (admin a 1280 px, apps a 390 px). Mira las capturas y corrige lo que se vea suelto, desalineado o incoherente.
+- Antes de dar algo por terminado: tests (`php artisan test`), Pint (`vendor/bin/pint`) y **capturas con Playwright** de cada pantalla tocada (admin a 1280 px y a 390 px, apps a 390 px). Mira las capturas y corrige lo que se vea suelto, desalineado o incoherente.
 
 ## Patrones del admin (una sola forma de hacer cada cosa)
 
@@ -24,6 +24,12 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 - **Guardar con o sin aviso:** dos botones, «Guardar» y «Guardar y avisar por email» (`name="notify"` 0/1). El mensaje de confirmación dice siempre si se ha enviado un email o no.
 - **Emails a varias familias: nunca directos.** Se crea un borrador (`App\Services\Broadcaster`), se enseña la lista de cuentas y el texto en `/admin/avisos/{id}`, y lo envía una persona con su botón. Sale por lotes (`broadcast.js` y `school:send-broadcasts`). Todo email queda en `mail_logs` (`App\Support\MailRecorder`).
 - **Historial del alumno:** lo que le pasa a un alumno se apunta con `Audit::student($student, 'accion', 'detalle')` y la acción se añade a `AuditLog::ACTIONS`.
+- **Papelera** (`Admin\TrashController`, `/admin/papelera`): todo lo que se elimina se puede recuperar ahí. Si añades un modelo con `SoftDeletes`, añádelo también a la Papelera y dilo en el texto de confirmación («va a la Papelera»).
+- **Informes** (`/admin/informes`): cada informe es una pestaña de `admin/partials/report-tabs`, con filtros `.filters`, tabla con totales en `tfoot` y exportación a Excel (y PDF si son recibos).
+- **Gráficas:** se dibujan en el servidor como SVG (`admin/partials/chart-joins` es el modelo), con leyenda, detalle al pasar el ratón (`charts.js`, `data-tip`) y «Ver en tabla» debajo. Para proporciones por fila, `.meters`. Sin librerías de gráficas.
+- **Correcciones de datos en bloque** (`/admin/alumnos/revisar`): se enseña antes cómo quedará, la persona marca y confirma, y queda en el historial. Nada se corrige solo.
+- **Descuentos, pausa y baja:** los descuentos se definen en Tarifas y se aplican a mano (ficha o en bloque), nunca solos; la cuota se pausa por meses enteros y conserva la plaza; toda baja lleva motivo (`Student::LEAVE_REASONS`).
+- **Móvil:** el admin se usa también en el teléfono. Los ajustes para pantallas estrechas van al final de `admin.css` (para que ganen a las reglas generales) y las tablas se deslizan dentro de `.tablewrap`.
 - **Estados** siempre con `.tag tag--{estado}`; importes con `money()`; fechas con `fmt_date()`.
 
 ## Vocabulario
@@ -38,6 +44,10 @@ Antes de crear una pantalla, copia la que ya existe del mismo tipo. No inventes 
 | Avisos (emails a familias) | Comunicaciones, newsletter |
 | Clase fija | Grupo |
 | Condiciones de la escuela (PDF) | Aviso legal (eso es otra cosa: el pie de la web) |
+| Lista de espera | Cola, reservas |
+| Sustituto (de un día concreto) | Suplente, cambio de monitor |
+| Cuota en pausa | Congelada, suspendida |
+| Papelera | Eliminados, archivo |
 
 ## Reglas técnicas
 

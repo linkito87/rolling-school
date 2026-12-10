@@ -17,7 +17,7 @@
       var shown = whole ? total : n;
       if (bar) { bar.hidden = shown === 0; }
       $$('[data-bulk-count]', form).forEach(function (el) { el.textContent = shown; });
-      $$('[data-bulk-noun]', form).forEach(function (el) { el.textContent = shown === 1 ? 'alumno marcado' : 'alumnos marcados'; });
+      $$('[data-bulk-noun]', form).forEach(function (el) { el.textContent = shown === 1 ? (el.getAttribute('data-one') || 'alumno marcado') : (el.getAttribute('data-many') || 'alumnos marcados'); });
       if (page) { page.checked = items.length > 0 && n === items.length; page.indeterminate = n > 0 && n < items.length; }
       if (everything) { everything.hidden = whole || n < items.length; }
       items.forEach(function (i) { var tr = i.closest('tr'); if (tr) { tr.classList.toggle('is-picked', i.checked); } });

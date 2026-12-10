@@ -39,7 +39,7 @@
         @if ($payment->status === 'failed')
           <form method="post" action="/admin/pagos/{{ $payment->id }}/pendiente" data-confirm-title="¿Dejar pendiente de pago?" data-confirm="Dejará de reintentarse con la tarjeta." data-confirm-ok="Dejar pendiente" data-confirm-tone="neutral">@csrf<button class="btn btn--ghost btn--block" type="submit">Dejar pendiente de pago</button></form>
         @endif
-        <form method="post" action="/admin/pagos/{{ $payment->id }}/anular" data-confirm-title="¿Anular este cobro?" data-confirm="No se cobrará." data-confirm-ok="Anular cobro">@csrf<button class="link link--danger" type="submit">Anular cobro</button></form>
+        <form method="post" action="/admin/pagos/{{ $payment->id }}/anular" data-confirm-title="¿Anular este cobro?" data-confirm="No se cobrará. Si te equivocas, puedes reabrirlo desde la Papelera." data-confirm-ok="Anular cobro">@csrf<button class="link link--danger" type="submit">Anular cobro</button></form>
       </div>
       <p class="small muted mt-s">«En mano» es efectivo, Bizum, transferencia o datáfono: indicas el día y si se envía el recibo.</p>
     @elseif ($payment->refundable() > 0)

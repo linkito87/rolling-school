@@ -161,7 +161,7 @@ $enrolled = $students->where('status', 'active')->count();
         <section class="card adm__danger">
           <h2 class="h3">Eliminar</h2>
           <p class="small muted">Desaparece de los horarios; el historial de asistencia se conserva y se puede recuperar desde la Papelera. Antes hay que quitar a sus alumnos.</p>
-          <form method="post" action="/admin/clases/{{ $group->id }}/eliminar" data-confirm-title="¿Eliminar esta clase?" data-confirm="Desaparecerá de los horarios. El historial de asistencia se conserva." data-confirm-ok="Eliminar clase">@csrf<button class="link link--danger" type="submit">Eliminar clase</button></form>
+          <form method="post" action="/admin/clases/{{ $group->id }}/eliminar" data-confirm-title="¿Eliminar esta clase?" data-confirm="Desaparecerá de los horarios. El historial de asistencia se conserva y se puede recuperar desde la Papelera." data-confirm-ok="Eliminar clase">@csrf<button class="link link--danger" type="submit">Eliminar clase</button></form>
         </section>
       </div>
     </div>

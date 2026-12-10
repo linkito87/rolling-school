@@ -173,7 +173,7 @@
     @forelse ($upcomingHolidays as $h)
       <div class="offrow">
         <div><strong>{{ $h->name }}</strong><small>{{ $h->label() }}{{ $h->starts_on->equalTo($h->ends_on) ? '' : ' · '.($h->starts_on->diffInDays($h->ends_on) + 1).' días' }}</small></div>
-        <form method="post" action="/admin/calendario/festivos/{{ $h->id }}/borrar" data-confirm-title="¿Quitar el festivo «{{ $h->name }}»?" data-confirm="Las clases de esos días vuelven a estar activas." data-confirm-ok="Quitar festivo">@csrf<button class="link link--danger" type="submit">Quitar</button></form>
+        <form method="post" action="/admin/calendario/festivos/{{ $h->id }}/borrar" data-confirm-title="¿Quitar el festivo «{{ $h->name }}»?" data-confirm="Las clases de esos días vuelven a estar activas. Se puede recuperar desde la Papelera." data-confirm-ok="Quitar festivo">@csrf<button class="link link--danger" type="submit">Quitar</button></form>
       </div>
     @empty
       <p class="muted">No hay festivos próximos.</p>
@@ -276,7 +276,7 @@
 <dialog class="sheet sheet--sm" id="dlg-hol" aria-labelledby="holi-title">
   <header class="sheet__head"><div><p class="sheet__eyebrow" data-f="hol-label"></p><h2 class="h3" id="holi-title" data-f="hol-name"></h2></div><button type="button" class="sheet__x" data-close aria-label="Cerrar">×</button></header>
   <p class="small muted">No hay clase en estos días.</p>
-  <form method="post" data-hol-remove data-confirm-title="¿Quitar este festivo?" data-confirm="Las clases de esos días vuelven a estar activas." data-confirm-ok="Quitar festivo">
+  <form method="post" data-hol-remove data-confirm-title="¿Quitar este festivo?" data-confirm="Las clases de esos días vuelven a estar activas. Se puede recuperar desde la Papelera." data-confirm-ok="Quitar festivo">
     @csrf<button class="btn btn--danger" type="submit">Quitar festivo</button>
   </form>
 </dialog>

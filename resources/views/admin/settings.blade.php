@@ -72,7 +72,7 @@
           <td>@if ($d->subscriptions_count)<a href="/admin/alumnos?descuento={{ $d->id }}">{{ $d->subscriptions_count }} {{ $d->subscriptions_count === 1 ? 'alumno' : 'alumnos' }}</a>@else<span class="muted">Ninguno</span>@endif</td>
           <td class="t-right crud__act">
             <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-discount-{{ $d->id }}">Editar</button>
-            <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar" data-confirm-title="¿Eliminar el descuento «{{ $d->name }}»?" data-confirm="{{ $d->subscriptions_count ? ($d->subscriptions_count === 1 ? 'El alumno que lo tiene conserva' : 'Los '.$d->subscriptions_count.' alumnos que lo tienen conservan').' su cuota rebajada hasta que se la cambies. ' : '' }}Ya no se podrá elegir para nadie más." data-confirm-ok="Eliminar descuento">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
+            <form method="post" action="/admin/ajustes/descuentos/{{ $d->id }}/eliminar" data-confirm-title="¿Eliminar el descuento «{{ $d->name }}»?" data-confirm="{{ $d->subscriptions_count ? ($d->subscriptions_count === 1 ? 'El alumno que lo tiene conserva' : 'Los '.$d->subscriptions_count.' alumnos que lo tienen conservan').' su cuota rebajada hasta que se la cambies. ' : '' }}Ya no se podrá elegir para nadie más. Se puede recuperar desde la Papelera." data-confirm-ok="Eliminar descuento">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
           </td>
         </tr>
       @empty
@@ -98,7 +98,7 @@
           <td>@if ($levelGroups[$l->id] ?? 0){{ $levelGroups[$l->id] }}@else<span class="muted">0</span>@endif</td>
           <td class="t-right crud__act">
             <button type="button" class="btn btn--sm btn--ghost" data-dialog="dlg-level-{{ $l->id }}">Editar</button>
-            <form method="post" action="/admin/ajustes/niveles/{{ $l->id }}/eliminar" data-confirm-title="¿Eliminar el nivel «{{ $l->name }}»?" data-confirm="Los alumnos y clases con este nivel lo conservan en su historial, pero no se podrá elegir para nuevas altas." data-confirm-ok="Eliminar nivel">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
+            <form method="post" action="/admin/ajustes/niveles/{{ $l->id }}/eliminar" data-confirm-title="¿Eliminar el nivel «{{ $l->name }}»?" data-confirm="Los alumnos y clases con este nivel lo conservan en su historial, pero no se podrá elegir para nuevas altas. Se puede recuperar desde la Papelera." data-confirm-ok="Eliminar nivel">@csrf<button class="btn btn--sm btn--ghost btn--danger" type="submit">Eliminar</button></form>
           </td>
         </tr>
       @empty

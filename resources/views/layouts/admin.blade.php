@@ -2,7 +2,7 @@
 $path = '/'.trim(request()->path(), '/');
 $user = auth()->user();
 $alertCount = \App\Services\Alerts::count();
-$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases y calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/avisos' => 'Avisos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y condiciones'];
+$nav = ['/admin' => 'Resumen', '/admin/alumnos' => 'Alumnos', '/admin/clases' => 'Clases y calendario', '/admin/cuotas' => 'Cuotas', '/admin/pagos' => 'Pagos', '/admin/informes' => 'Informes', '/admin/avisos' => 'Avisos', '/admin/equipo' => 'Equipo', '/admin/ajustes' => 'Tarifas y condiciones', '/admin/papelera' => 'Papelera'];
 if ($user->isSuperAdmin()) { $nav += ['/admin/configuracion' => 'Configuración', '/admin/actividad' => 'Actividad']; }
 $isActive = fn(string $href) => $href === '/admin' ? $path === '/admin' : (str_starts_with($path, $href) || ($href === '/admin/alumnos' && str_starts_with($path, '/admin/titulares')));
 @endphp

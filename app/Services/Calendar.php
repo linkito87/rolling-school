@@ -29,15 +29,30 @@ class Calendar
     public function addHoliday(string $name, Carbon $from, Carbon $to, User $by): Holiday
     {
         $holiday = Holiday::create(['name' => $name, 'starts_on' => $from, 'ends_on' => $to]);
-        foreach ($this->sessionsBetween($from, $to) as $session) {
-            if (! $session->cancelled) {
-                // Solo se escribe a quien tenía reservada una recuperación o una prueba ese día.
-                $this->notifyReleased($this->switchOff($session, $name, $holiday), $session, 'Festivo ('.$name.')');
-            }
-        }
+        $this->applyHoliday($holiday);
         Audit::log('holiday.add', $holiday->label(), $name, $by->id);
 
         return $holiday;
+    }
+
+    /** Recupera un festivo eliminado: sus días (de hoy en adelante) vuelven a quedarse sin clase. */
+    public function restoreHoliday(Holiday $holiday, User $by): void
+    {
+        $holiday->restore();
+        Holiday::flush();
+        $this->applyHoliday($holiday, today());
+        Audit::log('holiday.restore', $holiday->label(), $holiday->name, $by->id);
+    }
+
+    private function applyHoliday(Holiday $holiday, ?Carbon $notBefore = null): void
+    {
+        $from = $notBefore && $notBefore->gt($holiday->starts_on) ? $notBefore : $holiday->starts_on;
+        foreach ($this->sessionsBetween($from->copy(), $holiday->ends_on->copy()) as $session) {
+            if (! $session->cancelled) {
+                // Solo se escribe a quien tenía reservada una recuperación o una prueba ese día.
+                $this->notifyReleased($this->switchOff($session, $holiday->name, $holiday), $session, 'Festivo ('.$holiday->name.')');
+            }
+        }
     }
 
     public function removeHoliday(Holiday $holiday, User $by): void

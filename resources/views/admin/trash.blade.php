@@ -1,0 +1,36 @@
+@extends('layouts.admin')
+
+@section('content')
+<div class="adm__head">
+  <div><h1 class="h1">Papelera</h1></div>
+</div>
+<p class="listmeta"><span>Nada se borra del todo: lo que eliminas en el panel queda aquí y se puede recuperar.</span><span class="muted">{{ $total }} {{ $total === 1 ? 'elemento' : 'elementos' }}</span></p>
+
+@if (! $total)
+  <div class="card"><p class="muted" style="margin:0">La papelera está vacía.</p></div>
+@endif
+
+@foreach ($sections as $type => [$title, $help, $rows])
+  @continue($rows->isEmpty())
+  <section class="card crud" id="{{ $type }}">
+    <div class="crud__head">
+      <div><h2 class="h3">{{ $title }} <span class="tag">{{ $rows->count() }}</span></h2><p class="small muted">{{ $help }}</p></div>
+    </div>
+    <div class="tablewrap"><table class="table table--trash">
+      <thead><tr><th>{{ $type === 'pagos' ? 'Pago' : 'Nombre' }}</th><th>Detalle</th><th>{{ $type === 'pagos' ? 'Anulado' : 'Eliminado' }}</th><th></th></tr></thead>
+      <tbody>
+        @foreach ($rows as $r)
+          <tr>
+            <td class="t-name">@if ($r['href'])<a href="{{ $r['href'] }}"><strong>{{ $r['name'] }}</strong></a>@else<strong>{{ $r['name'] }}</strong>@endif</td>
+            <td>{{ $r['detail'] ?: '—' }}</td>
+            <td class="t-nowrap">{{ fmt_date($r['when'], true) }}</td>
+            <td class="t-right crud__act">
+              <form method="post" action="/admin/papelera/{{ $type }}/{{ $r['id'] }}/restaurar" data-confirm-title="¿{{ $type === 'pagos' ? 'Reabrir este pago' : 'Recuperar «'.$r['name'].'»' }}?" data-confirm="{{ $r['confirm'] }}" data-confirm-ok="{{ $type === 'pagos' ? 'Reabrir' : 'Recuperar' }}" data-confirm-tone="neutral">@csrf<button class="btn btn--sm btn--ghost" type="submit">{{ $type === 'pagos' ? 'Reabrir' : 'Recuperar' }}</button></form>
+            </td>
+          </tr>
+        @endforeach
+      </tbody>
+    </table></div>
+  </section>
+@endforeach
+@endsection

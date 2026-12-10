@@ -328,7 +328,7 @@ $months = collect(range(1, 12))->map(fn ($i) => $unpaid->copy()->addMonths($i));
         <p class="small muted">Deja de cobrarse la cuota. Eliges cuándo y apuntas el motivo, que luego se ve en los informes.</p>
         <button type="button" class="btn btn--sm btn--danger btn--ghost" data-dialog="dlg-leave">Dar de baja…</button>
       @endif
-      <form method="post" action="/admin/alumnos/{{ $student->id }}/eliminar" class="mt-s" data-confirm-title="¿Eliminar a {{ $student->fullName() }}?" data-confirm="Desaparecerá de los listados y no se le cobrará más. Sus pagos, recibos y asistencia se conservan." data-confirm-ok="Eliminar alumno">@csrf<button class="link link--danger" type="submit">Eliminar alumno</button></form>
+      <form method="post" action="/admin/alumnos/{{ $student->id }}/eliminar" class="mt-s" data-confirm-title="¿Eliminar a {{ $student->fullName() }}?" data-confirm="Desaparecerá de los listados y no se le cobrará más. Sus pagos, recibos y asistencia se conservan, y se puede recuperar desde la Papelera." data-confirm-ok="Eliminar alumno">@csrf<button class="link link--danger" type="submit">Eliminar alumno</button></form>
     </section>
   </section>
 

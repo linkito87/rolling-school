@@ -160,6 +160,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     });
     Route::get('/pagos/{payment}/recibo', [Admin\PaymentController::class, 'receipt'])->whereNumber('payment');
 
+    Route::get('/informes', [Admin\ReportController::class, 'index']);
+    Route::get('/informes/recibos.pdf', [Admin\ReportController::class, 'receipts']);
+    Route::get('/papelera', [Admin\TrashController::class, 'index']);
+    Route::post('/papelera/{type}/{id}/restaurar', [Admin\TrashController::class, 'restore'])->whereAlpha('type')->whereNumber('id');
     Route::get('/ajustes', [Admin\SettingsController::class, 'index']);
     Route::post('/ajustes/tarifas', [Admin\SettingsController::class, 'prices']);
     Route::post('/ajustes/niveles', [Admin\SettingsController::class, 'levels']);
